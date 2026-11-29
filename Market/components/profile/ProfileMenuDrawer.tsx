@@ -29,10 +29,10 @@ export default function ProfileMenuDrawer({
 }: ProfileMenuDrawerProps) {
   const router = useRouter();
 
-  const allItems: ProfileGridItem[] = [
+   const allItems: ProfileGridItem[] = [
     ...BASE_MENU_ITEMS,
     {
-      id: 12,
+      id: 13,
       icon: 'settings-outline',
       title: 'Settings',
       color: '#374151',
@@ -41,14 +41,14 @@ export default function ProfileMenuDrawer({
     ...(isAdmin
       ? [
           {
-            id: 10,
+            id: 11,
             icon: 'shield-checkmark-outline' as const,
             title: 'Admin Console',
             color: '#DC2626',
             action: '/admin' as Href,
           },
           {
-            id: 11,
+            id: 12,
             icon: 'map-outline' as const,
             title: 'Regional Insights',
             color: '#2563EB',
@@ -57,6 +57,7 @@ export default function ProfileMenuDrawer({
         ]
       : []),
   ];
+
 
   const handleNavigate = (action: Href) => {
     onClose();

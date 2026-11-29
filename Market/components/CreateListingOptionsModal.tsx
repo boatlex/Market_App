@@ -63,7 +63,7 @@ export const CreateListingOptionsModal = ({ visible, onClose }: CreateListingOpt
 
           {/* Option 3: Recruiter Hiring Job */}
           <TouchableOpacity 
-            onPress={() => handleNavigation('/post-job')}
+            onPress={() => handleNavigation('/post-jobs')}
             className="flex-row items-center p-4 mb-3 bg-purple-50/50 border border-purple-100 rounded-xl active:bg-purple-50"
           >
             <View className="w-10 h-10 bg-purple-500 rounded-lg items-center justify-center mr-4">
@@ -77,7 +77,7 @@ export const CreateListingOptionsModal = ({ visible, onClose }: CreateListingOpt
 
           {/* Option 4: Candidate Seeking Job */}
           <TouchableOpacity 
-            onPress={() => handleNavigation('/post-seeking-job')}
+            onPress={() => handleNavigation('/apply-for-job')}
             className="flex-row items-center p-4 bg-teal-50/50 border border-teal-100 rounded-xl active:bg-teal-50"
           >
             <View className="w-10 h-10 bg-teal-500 rounded-lg items-center justify-center mr-4">
