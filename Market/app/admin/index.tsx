@@ -1,17 +1,19 @@
 import React, { useState } from 'react';
-import { Redirect } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/authContext';
 import {
     View,
     Text,
     TouchableOpacity,
-    TextInput,
     FlatList,
     ActivityIndicator,
-    ScrollView,
+    Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import SafeScreen from '../../components/SafeScreen';
+import useNotifications from '../../hooks/useNotifications';
+import ProfileMenuDrawer from '../../components/profile/ProfileMenuDrawer';
+import AdminTabsHeader, { AdminTab } from '../../components/admin/AdminTabsHeader';
 import {
     useAdminStats,
     useAdminUsers,
@@ -21,8 +23,16 @@ import {
     useAdminJobs,
     useAdminJobSeekers,
     useAdminFeedback,
+    useAdminListingReview,
 } from '../../hooks/useAdmin';
-import { ReportStatus, FeedbackStatus, PaginationMeta } from '../../types';
+import {
+    ReportStatus,
+    FeedbackStatus,
+    PaginationMeta,
+    ListingModerationType,
+    ModerationStatus,
+} from '../../types';
+import AdminListingReviewCard from '../../components/admin/AdminListingReviewCard';
 import AdminReportCard from '../../components/admin/AdminReportCard';
 import AdminFeedbackCard from '../../components/admin/AdminFeedBackCard';
 import AdminProductCard from '../../components/admin/AdminProductCard';
@@ -32,45 +42,20 @@ import AdminJobSeekerCard from '../../components/admin/AdminJobSeekerCard';
 import AdminUserCard from '../../components/admin/AdminUserCard';
 import RefreshButton from '../../components/admin/RefreshButton';
 
-type AdminTab =
-    | 'reports'
-    | 'feedback'
-    | 'products'
-    | 'providers'
-    | 'jobs'
-    | 'jobseekers'
-    | 'users';
-
-const ADMIN_TABS: { key: AdminTab; label: string }[] = [
-    { key: 'reports', label: 'Reports' },
-    { key: 'feedback', label: 'Feedback' },
-    { key: 'products', label: 'Products' },
-    { key: 'providers', label: 'Providers' },
-    { key: 'jobs', label: 'Jobs' },
-    { key: 'jobseekers', label: 'Job Seekers' },
-    { key: 'users', label: 'Users' },
-];
-
-const STATUS_FILTERS: { label: string; value?: ReportStatus }[] = [
-    { label: 'All', value: undefined },
-    { label: 'Pending', value: 'pending' },
-    { label: 'Under Review', value: 'under_review' },
-    { label: 'Resolved', value: 'resolved' },
-    { label: 'Dismissed', value: 'dismissed' },
-];
-
-const FEEDBACK_STATUS_FILTERS: { label: string; value?: FeedbackStatus }[] = [
-    { label: 'All', value: undefined },
-    { label: 'New', value: 'new' },
-    { label: 'Reviewed', value: 'reviewed' },
-    { label: 'Resolved', value: 'resolved' },
-];
-
 export default function AdminScreen() {
     const { user, isInitializing: isAuthLoading } = useAuth();
+    const router = useRouter();
+    const { unreadCount } = useNotifications();
 
-    // 1. All state hooks
-    const [activeTab, setActiveTab] = useState<AdminTab>('reports');
+    const isAdmin = user?.role === 'admin';
+
+    // 1. State hooks
+    const [activeTab, setActiveTab] = useState<AdminTab>('review');
+    const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+    const [reviewPage, setReviewPage] = useState(1);
+    const [reviewType, setReviewType] = useState<ListingModerationType>('product');
+    const [reviewStatus, setReviewStatus] = useState<ModerationStatus | 'all'>('pending');
 
     const [reportPage, setReportPage] = useState(1);
     const [reportStatus, setReportStatus] = useState<ReportStatus | undefined>('pending');
@@ -95,8 +80,25 @@ export default function AdminScreen() {
     const [userSearch, setUserSearch] = useState('');
     const [isRefreshing, setIsRefreshing] = useState(false);
 
-    // 2. All query hooks MUST run before any early return
+    // 2. Query hooks (must run before any early return)
     const { data: stats, isLoading: isLoadingStats, refetch: refetchStats } = useAdminStats();
+
+    const {
+        listings: reviewListings,
+        pagination: reviewPagination,
+        isLoadingListings: isLoadingReviewListings,
+        refetchListings: refetchReviewListings,
+        reviewListing,
+        isReviewingListing,
+        reviewingListingId,
+        reviewingAction,
+    } = useAdminListingReview({
+        type: reviewType,
+        status: reviewStatus,
+        page: reviewPage,
+        limit: 10,
+        enabled: activeTab === 'review',
+    });
 
     const {
         reports,
@@ -121,6 +123,7 @@ export default function AdminScreen() {
         updateFeedbackStatus,
         isUpdatingFeedbackStatus,
         updatingFeedbackId,
+        updatingFeedbackStatusValue,
     } = useAdminFeedback({
         page: feedbackPage,
         limit: 10,
@@ -213,9 +216,11 @@ export default function AdminScreen() {
     // 3. Auth & Role Guard
     if (isAuthLoading) {
         return (
-            <SafeAreaView className="flex-1 bg-gray-50 items-center justify-center">
-                <ActivityIndicator size="large" color="#2563EB" />
-            </SafeAreaView>
+            <SafeScreen>
+                <View className="flex-1 bg-gray-50 items-center justify-center">
+                    <ActivityIndicator size="large" color="#2563EB" />
+                </View>
+            </SafeScreen>
         );
     }
 
@@ -223,12 +228,21 @@ export default function AdminScreen() {
         return <Redirect href="/(tabs)" />;
     }
 
+    const handleBack = () => {
+        if (router.canGoBack()) {
+            router.back();
+        } else {
+            router.replace('/(tabs)');
+        }
+    };
+
     const handleRefresh = async () => {
         if (isRefreshing) return;
         setIsRefreshing(true);
         try {
             await Promise.all([
                 refetchStats(),
+                activeTab === 'review' ? refetchReviewListings() : Promise.resolve(),
                 activeTab === 'reports' ? refetchReports() : Promise.resolve(),
                 activeTab === 'feedback' ? refetchFeedback() : Promise.resolve(),
                 activeTab === 'products' ? refetchProducts() : Promise.resolve(),
@@ -242,7 +256,6 @@ export default function AdminScreen() {
         }
     };
 
-    // Active tab resolution helpers
     const getActiveListConfig = (): {
         data: any[];
         isLoading: boolean;
@@ -252,6 +265,15 @@ export default function AdminScreen() {
         emptyMessage: string;
     } => {
         switch (activeTab) {
+            case 'review':
+                return {
+                    data: reviewListings,
+                    isLoading: isLoadingReviewListings,
+                    pagination: reviewPagination,
+                    page: reviewPage,
+                    setPage: setReviewPage,
+                    emptyMessage: `No ${reviewStatus} listings to review in this category.`,
+                };
             case 'reports':
                 return {
                     data: reports,
@@ -268,7 +290,7 @@ export default function AdminScreen() {
                     pagination: feedbackPagination,
                     page: feedbackPage,
                     setPage: setFeedbackPage,
-                    emptyMessage: 'No feedback entries found.',
+                    emptyMessage: 'No feedback found for this filter.',
                 };
             case 'products':
                 return {
@@ -277,9 +299,9 @@ export default function AdminScreen() {
                     pagination: productsPagination,
                     page: productPage,
                     setPage: setProductPage,
-                    emptyMessage: 'No products found.',
+                    emptyMessage: productSearch ? 'No matching products found.' : 'No products available.',
                 };
-            case 'providers':
+                      case 'providers':
                 return {
                     data: providers,
                     isLoading: isLoadingProviders,
@@ -295,7 +317,7 @@ export default function AdminScreen() {
                     pagination: jobsPagination,
                     page: jobPage,
                     setPage: setJobPage,
-                    emptyMessage: 'No jobs found.',
+                    emptyMessage: jobSearch ? 'No matching jobs found.' : 'No jobs available.',
                 };
             case 'jobseekers':
                 return {
@@ -304,7 +326,7 @@ export default function AdminScreen() {
                     pagination: seekersPagination,
                     page: seekerPage,
                     setPage: setSeekerPage,
-                                     emptyMessage: 'No job seekers found.',
+                    emptyMessage: seekerSearch ? 'No matching job seekers found.' : 'No job seekers found.',
                 };
             case 'users':
                 return {
@@ -313,530 +335,276 @@ export default function AdminScreen() {
                     pagination: usersPagination,
                     page: userPage,
                     setPage: setUserPage,
-                    emptyMessage: 'No users found.',
+                    emptyMessage: userSearch ? 'No matching users found.' : 'No users found.',
                 };
-        }
-    };
-
-    const renderActiveItem = ({ item }: { item: any }) => {
-        switch (activeTab) {
-            case 'reports':
-                           case 'reports':
-                return (
-                    <AdminReportCard
-                        report={item}
-                        onUpdateStatus={updateReportStatus}
-                        isBusy={isUpdatingStatus && updatingReportId === item._id}
-                    />
-                );
-
-            case 'feedback':
-                return (
-                    <AdminFeedbackCard
-                        item={item}
-                        onUpdateStatus={(feedbackId, nextStatus) =>
-                            updateFeedbackStatus({ feedbackId, nextStatus })
-                        }
-                        isUpdating={
-                            isUpdatingFeedbackStatus && updatingFeedbackId === item._id
-                        }
-                    />
-                );
-            case 'products':
-                return (
-                    <AdminProductCard
-                        product={item}
-                        onDelete={(productId) => deleteProduct(productId)}
-                        isDeleting={isDeletingProduct && deletingProductId === item._id}
-                    />
-                );
-            case 'providers':
-                          case 'providers':
-                return (
-                    <AdminProviderCard
-                        provider={item}
-                        onToggleVerify={toggleVerification}
-                        isToggling={
-                            isTogglingVerification && togglingProviderId === item._id
-                        }
-                        onDelete={deleteProvider}
-                        isDeleting={isDeletingProvider && deletingProviderId === item._id}
-                    />
-                );
-
-            case 'jobs':
-                return (
-                    <AdminJobCard
-                        job={item}
-                        onDelete={(jobId) => deleteJob(jobId)}
-                        isDeleting={isDeletingJob && deletingJobId === item._id}
-                    />
-                );
-            case 'jobseekers':
-            
-                return (
-                    <AdminJobSeekerCard
-                        seeker={item}
-                        onDelete={deleteJobSeeker}
-                        isDeleting={
-                            isDeletingJobSeeker && deletingJobSeekerId === item._id
-                        }
-                    />
-                );
-
-            case 'users':
-                return (
-                    <AdminUserCard
-                        user={item}
-                        onToggleVerify={toggleUserVerification}
-                        isToggling={
-                            isTogglingUserVerification && togglingUserId === item._id
-                        }
-                        onDelete={deleteUser}
-                        isDeleting={isDeletingUser && deletingUserId === item._id}
-                    />
-                );
-
         }
     };
 
     const activeConfig = getActiveListConfig();
 
-    const headerElement = (
-        <View className="mb-3">
-            {/* Top Bar */}
-            <View className="flex-row justify-between items-center mb-4">
-                <View>
-                    <Text className="text-2xl font-bold text-gray-900">Admin Console</Text>
-                    <Text className="text-xs text-gray-500 mt-0.5">
-                        Marketplace moderation & insights
-                    </Text>
-                </View>
-                <RefreshButton isRefreshing={isRefreshing} onRefresh={handleRefresh} />
-            </View>
-
-            {/* Stats Grid (6 Cards in 2 Rows) */}
-            {isLoadingStats ? (
-                <ActivityIndicator size="small" color="#2563EB" className="my-4" />
-            ) : (
-                stats && (
-                    <View className="flex-row flex-wrap justify-between gap-y-2.5 mb-4">
-                        {/* 1. Users */}
-                        <TouchableOpacity
-                            onPress={() => setActiveTab('users')}
-                            activeOpacity={0.7}
-                            style={{ width: '31.5%' }}
-                            className="bg-white p-3 rounded-2xl border border-gray-200"
-                        >
-                            <View className="w-8 h-8 rounded-lg bg-blue-50 items-center justify-center mb-1.5">
-                                <Ionicons name="people" size={17} color="#2563EB" />
-                            </View>
-                            <Text className="text-lg font-bold text-gray-900">
-                                {stats.totalUsers}
-                            </Text>
-                            <Text className="text-[11px] text-gray-500 mt-0.5">Users</Text>
-                        </TouchableOpacity>
-
-                        {/* 2. Products */}
-                        <TouchableOpacity
-                            onPress={() => setActiveTab('products')}
-                            activeOpacity={0.7}
-                            style={{ width: '31.5%' }}
-                            className="bg-white p-3 rounded-2xl border border-gray-200"
-                        >
-                            <View className="w-8 h-8 rounded-lg bg-emerald-50 items-center justify-center mb-1.5">
-                                <Ionicons name="bag-handle" size={17} color="#059669" />
-                            </View>
-                            <Text className="text-lg font-bold text-gray-900">
-                                {stats.totalProducts}
-                            </Text>
-                            <Text className="text-[11px] text-gray-500 mt-0.5">Products</Text>
-                        </TouchableOpacity>
-
-                        {/* 3. Service Providers */}
-                        <TouchableOpacity
-                            onPress={() => setActiveTab('providers')}
-                            activeOpacity={0.7}
-                            style={{ width: '31.5%' }}
-                            className="bg-white p-3 rounded-2xl border border-gray-200"
-                        >
-                            <View className="w-8 h-8 rounded-lg bg-purple-50 items-center justify-center mb-1.5">
-                                <Ionicons name="construct" size={17} color="#7C3AED" />
-                            </View>
-                            <Text className="text-lg font-bold text-gray-900">
-                                {stats.totalProviders}
-                            </Text>
-                            <Text className="text-[11px] text-gray-500 mt-0.5">Providers</Text>
-                        </TouchableOpacity>
-
-                        {/* 4. Jobs */}
-                        <TouchableOpacity
-                            onPress={() => setActiveTab('jobs')}
-                            activeOpacity={0.7}
-                            style={{ width: '31.5%' }}
-                            className="bg-white p-3 rounded-2xl border border-gray-200"
-                        >
-                            <View className="w-8 h-8 rounded-lg bg-indigo-50 items-center justify-center mb-1.5">
-                                <Ionicons name="briefcase" size={17} color="#4F46E5" />
-                            </View>
-                            <Text className="text-lg font-bold text-gray-900">
-                                {stats.totalJobs}
-                            </Text>
-                            <Text className="text-[11px] text-gray-500 mt-0.5">Jobs</Text>
-                        </TouchableOpacity>
-
-                        {/* 5. Job Seekers */}
-                        <TouchableOpacity
-                            onPress={() => setActiveTab('jobseekers')}
-                            activeOpacity={0.7}
-                            style={{ width: '31.5%' }}
-                            className="bg-white p-3 rounded-2xl border border-gray-200"
-                        >
-                            <View className="w-8 h-8 rounded-lg bg-amber-50 items-center justify-center mb-1.5">
-                                <Ionicons name="document-text" size={17} color="#D97706" />
-                            </View>
-                            <Text className="text-lg font-bold text-gray-900">
-                                {stats.totalJobSeekers}
-                            </Text>
-                            <Text className="text-[11px] text-gray-500 mt-0.5">Seekers</Text>
-                        </TouchableOpacity>
-
-                        {/* 6. Pending Reports */}
-                        <TouchableOpacity
-                            onPress={() => {
-                                setActiveTab('reports');
-                                setReportStatus('pending');
-                            }}
-                            activeOpacity={0.7}
-                            style={{ width: '31.5%' }}
-                            className="bg-white p-3 rounded-2xl border border-gray-200"
-                        >
-                            <View className="w-8 h-8 rounded-lg bg-red-50 items-center justify-center mb-1.5">
-                                <Ionicons name="flag" size={17} color="#DC2626" />
-                            </View>
-                            <Text className="text-lg font-bold text-gray-900">
-                                {stats.reportBreakdown.pending}
-                            </Text>
-                            <Text className="text-[11px] text-gray-500 mt-0.5">Pending</Text>
-                        </TouchableOpacity>
-                    </View>
-                )
-            )}
-
-            {/* Horizontal Scrollable Tabs */}
-            <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                className="mb-3"
-                contentContainerStyle={{
-                    backgroundColor: '#E5E7EB',
-                    borderRadius: 12,
-                    padding: 4,
-                    gap: 4,
-                }}
-            >
-                {ADMIN_TABS.map((tab) => {
-                    const isActive = activeTab === tab.key;
+    const renderItem = ({ item }: { item: any }) => {
+        const cardContent = (() => {
+            switch (activeTab) {
+                case 'review':
                     return (
-                        <TouchableOpacity
-                            key={tab.key}
-                            className={`px-3.5 py-2 rounded-lg items-center ${
-                                isActive ? 'bg-white' : ''
-                            }`}
-                            onPress={() => setActiveTab(tab.key)}
-                        >
-                            <Text
-                                className={`text-xs font-semibold ${
-                                    isActive ? 'text-gray-900' : 'text-gray-600'
-                                }`}
-                            >
-                                {tab.label}
-                            </Text>
-                        </TouchableOpacity>
+                        <AdminListingReviewCard
+                            item={item}
+                            listingType={reviewType}
+                            onApprove={(listingId) =>
+                                reviewListing({ listingId, action: 'approved' })
+                            }
+                            onReject={(listingId, rejectionReason) =>
+                                reviewListing({ listingId, action: 'rejected', rejectionReason })
+                            }
+                            isReviewing={isReviewingListing && reviewingListingId === item._id}
+                            reviewingAction={
+                                reviewingListingId === item._id ? reviewingAction : null
+                            }
+                        />
                     );
-                })}
-            </ScrollView>
+                case 'reports':
+                    return (
+                        <AdminReportCard
+                            report={item}
+                            onUpdateStatus={updateReportStatus}
+                            isBusy={isUpdatingStatus && updatingReportId === item._id}
+                        />
+                    );
+                case 'feedback':
+                    return (
+                        <AdminFeedbackCard
+                            item={item}
+                            onUpdateStatus={(feedbackId, nextStatus) =>
+                                updateFeedbackStatus({ feedbackId, status: nextStatus })
+                            }
+                            isUpdating={isUpdatingFeedbackStatus && updatingFeedbackId === item._id}
+                            updatingStatus={
+                                updatingFeedbackId === item._id ? updatingFeedbackStatusValue : null
+                            }
+                        />
+                    );
+                case 'products':
+                    return (
+                        <AdminProductCard
+                            product={item}
+                            onDelete={(productId) => deleteProduct(productId)}
+                            isDeleting={isDeletingProduct && deletingProductId === item._id}
+                        />
+                    );
+                case 'providers':
+                    return (
+                        <AdminProviderCard
+                            provider={item}
+                            onToggleVerify={(providerId) => toggleVerification(providerId)}
+                            isToggling={isTogglingVerification && togglingProviderId === item._id}
+                            onDelete={(providerId) => deleteProvider(providerId)}
+                            isDeleting={isDeletingProvider && deletingProviderId === item._id}
+                        />
+                    );
+                case 'jobs':
+                    return (
+                        <AdminJobCard
+                            job={item}
+                            onDelete={(jobId) => deleteJob(jobId)}
+                            isDeleting={isDeletingJob && deletingJobId === item._id}
+                        />
+                    );
+                case 'jobseekers':
+                    return (
+                        <AdminJobSeekerCard
+                            seeker={item}
+                            onDelete={(seekerId) => deleteJobSeeker(seekerId)}
+                            isDeleting={isDeletingJobSeeker && deletingJobSeekerId === item._id}
+                        />
+                    );
+                case 'users':
+                    return (
+                        <AdminUserCard
+                            user={item}
+                            onToggleVerify={(userId) => toggleUserVerification(userId)}
+                            isToggling={isTogglingUserVerification && togglingUserId === item._id}
+                            onDelete={(userId) => deleteUser(userId)}
+                            isDeleting={isDeletingUser && deletingUserId === item._id}
+                        />
+                    );
+                default:
+                    return null;
+            }
+        })();
 
-            {/* Reports Filter */}
-            {activeTab === 'reports' && (
-                <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    keyboardShouldPersistTaps="handled"
-                    contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
-                >
-                    {STATUS_FILTERS.map((filter) => {
-                        const active = reportStatus === filter.value;
-                        return (
-                            <TouchableOpacity
-                                key={filter.label}
-                                className={`px-3.5 py-1.5 rounded-full border ${
-                                    active
-                                        ? 'bg-gray-900 border-gray-900'
-                                        : 'bg-white border-gray-200'
-                                }`}
-                                onPress={() => {
-                                    setReportStatus(filter.value);
-                                    setReportPage(1);
-                                }}
-                            >
-                                <Text
-                                    className={`text-xs font-semibold ${
-                                        active ? 'text-white' : 'text-gray-600'
-                                    }`}
-                                >
-                                    {filter.label}
-                                </Text>
-                            </TouchableOpacity>
-                        );
-                    })}
-                </ScrollView>
-            )}
+        return <View className="w-full max-w-2xl self-center px-4">{cardContent}</View>;
+    };
 
-            {/* Feedback Filter */}
-            {activeTab === 'feedback' && (
-                <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    keyboardShouldPersistTaps="handled"
-                    contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
-                >
-                    {FEEDBACK_STATUS_FILTERS.map((filter) => {
-                        const active = feedbackStatus === filter.value;
-                        return (
-                            <TouchableOpacity
-                                key={filter.label}
-                                className={`px-3.5 py-1.5 rounded-full border ${
-                                    active
-                                        ? 'bg-gray-900 border-gray-900'
-                                        : 'bg-white border-gray-200'
-                                }`}
-                                onPress={() => {
-                                    setFeedbackStatus(filter.value);
-                                    setFeedbackPage(1);
-                                }}
-                            >
-                                <Text
-                                    className={`text-xs font-semibold ${
-                                        active ? 'text-white' : 'text-gray-600'
-                                    }`}
-                                >
-                                    {filter.label}
-                                </Text>
-                            </TouchableOpacity>
-                        );
-                    })}
-                </ScrollView>
-            )}
+    const renderListFooter = () => {
+        const pagination = activeConfig.pagination;
+        if (!pagination || pagination.totalPages <= 1) return <View className="h-12" />;
 
-            {/* Products Search */}
-            {activeTab === 'products' && (
-                <SearchInputBar
-                    value={productSearch}
-                    onChangeText={(text) => {
-                        setProductSearch(text);
-                        setProductPage(1);
-                    }}
-                    placeholder="Search products by name or category..."
-                />
-            )}
+        return (
+            <View className="w-full max-w-2xl self-center px-4">
+                <View className="flex-row items-center justify-between bg-white border border-gray-100 rounded-2xl px-4 py-3 mt-2 mb-12 shadow-xs">
+                    <TouchableOpacity
+                        disabled={activeConfig.page <= 1}
+                        onPress={() => activeConfig.setPage((p) => Math.max(1, p - 1))}
+                        className={`flex-row items-center px-3 py-1.5 rounded-xl ${
+                            activeConfig.page <= 1 ? 'opacity-40' : 'bg-gray-100'
+                        }`}
+                    >
+                        <Ionicons name="chevron-back" size={16} color="#374151" />
+                        <Text className="text-xs font-semibold text-gray-700 ml-1">Prev</Text>
+                    </TouchableOpacity>
 
-            {/* Providers Search & Verified Filter */}
-            {activeTab === 'providers' && (
-                <View>
-                    <SearchInputBar
-                        value={providerSearch}
-                        onChangeText={(text) => {
-                            setProviderSearch(text);
-                            setProviderPage(1);
-                        }}
-                        placeholder="Search service providers..."
-                    />
-                    <View className="flex-row gap-2 mt-2">
-                        {(
-                            [
-                                { label: 'All', val: undefined },
-                                { label: 'Verified', val: 'true' },
-                                { label: 'Unverified', val: 'false' },
-                            ] as const
-                        ).map((item) => {
-                            const active = providerVerified === item.val;
-                            return (
-                                <TouchableOpacity
-                                    key={item.label}
-                                    onPress={() => {
-                                        setProviderVerified(item.val);
-                                        setProviderPage(1);
-                                    }}
-                                    className={`px-3 py-1 rounded-full border ${
-                                        active
-                                            ? 'bg-gray-900 border-gray-900'
-                                            : 'bg-white border-gray-200'
-                                    }`}
-                                >
-                                    <Text
-                                        className={`text-xs font-semibold ${
-                                            active ? 'text-white' : 'text-gray-600'
-                                        }`}
-                                    >
-                                        {item.label}
-                                    </Text>
-                                </TouchableOpacity>
-                            );
-                        })}
+                    <Text className="text-xs font-medium text-gray-600">
+                        Page {pagination.currentPage} of {pagination.totalPages} ({pagination.totalItems})
+                    </Text>
+
+                    <TouchableOpacity
+                        disabled={!pagination.hasNextPage}
+                        onPress={() => activeConfig.setPage((p) => p + 1)}
+                        className={`flex-row items-center px-3 py-1.5 rounded-xl ${
+                            !pagination.hasNextPage ? 'opacity-40' : 'bg-gray-100'
+                        }`}
+                    >
+                        <Text className="text-xs font-semibold text-gray-700 mr-1">Next</Text>
+                        <Ionicons name="chevron-forward" size={16} color="#374151" />
+                    </TouchableOpacity>
+                </View>
+            </View>
+        );
+    };
+
+    return (
+        <SafeScreen>
+            <View
+                className="flex-1 bg-gray-50 overflow-hidden"
+                style={Platform.OS === 'web' ? { height: '100vh' as any } : undefined}
+            >
+                {/* Sticky Top Bar (Matches FeedbackScreen) */}
+                <View className="px-5 pt-12 pb-4 bg-white border-b border-gray-100 flex-row items-center justify-between">
+                    <View className="flex-row items-center flex-1 pr-3">
+                        <TouchableOpacity
+                            onPress={handleBack}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                            className="mr-3 p-1"
+                        >
+                            <Ionicons name="arrow-back" size={24} color="#111827" />
+                        </TouchableOpacity>
+                        <Text className="text-xl font-bold text-gray-900" numberOfLines={1}>
+                            Admin Dashboard
+                        </Text>
+                    </View>
+
+                    <View className="flex-row items-center gap-2.5">
+                        <RefreshButton onRefresh={handleRefresh} isRefreshing={isRefreshing} />
+
+                        <TouchableOpacity
+                            onPress={() => setIsMenuOpen(true)}
+                            activeOpacity={0.75}
+                            style={{ width: 42, height: 42 }}
+                            className="bg-gray-900 rounded-xl items-center justify-center relative"
+                        >
+                            <Ionicons name="menu" size={24} color="#FFFFFF" />
+                            {unreadCount > 0 && (
+                                <View className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-red-500 border border-white" />
+                            )}
+                        </TouchableOpacity>
                     </View>
                 </View>
-            )}
 
-            {/* Jobs Search */}
-            {activeTab === 'jobs' && (
-                <SearchInputBar
-                    value={jobSearch}
-                    onChangeText={(text) => {
-                        setJobSearch(text);
-                        setJobPage(1);
-                    }}
-                    placeholder="Search jobs by title or company..."
-                />
-            )}
-
-            {/* Job Seekers Search */}
-            {activeTab === 'jobseekers' && (
-                <SearchInputBar
-                    value={seekerSearch}
-                    onChangeText={(text) => {
-                        setSeekerSearch(text);
-                        setSeekerPage(1);
-                    }}
-                    placeholder="Search job seekers by headline or skills..."
-                />
-            )}
-
-            {/* Users Search */}
-            {activeTab === 'users' && (
-                <SearchInputBar
-                    value={userSearch}
-                    onChangeText={(text) => {
-                        setUserSearch(text);
-                        setUserPage(1);
-                    }}
-                    placeholder="Search users by name or email..."
-                />
-            )}
-        </View>
-    );
-
-       return (
-        <SafeAreaView className="flex-1 bg-gray-50 px-4 pt-2" edges={['top']}>
-            <FlatList
-                data={activeConfig.isLoading ? [] : activeConfig.data}
-                keyExtractor={(item) => item._id || item.id}
-                renderItem={renderActiveItem}
-                ListHeaderComponent={headerElement}
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={{ paddingBottom: 36 }}
-                ListEmptyComponent={
-                    activeConfig.isLoading ? (
-                        <ActivityIndicator size="large" color="#2563EB" className="my-10" />
-                    ) : (
-                        <View className="bg-white rounded-2xl border border-gray-200 p-8 items-center mt-2">
-                            <Ionicons name="folder-open-outline" size={32} color="#9CA3AF" />
-                            <Text className="text-sm font-semibold text-gray-800 mt-2">
-                                {activeConfig.emptyMessage}
-                            </Text>
+                               <FlatList
+                    data={activeConfig.data}
+                    keyExtractor={(item, index) => item?._id || `${activeTab}-${index}`}
+                    renderItem={renderItem}
+                    ListHeaderComponent={
+                        <AdminTabsHeader
+                            activeTab={activeTab}
+                            onSelectTab={setActiveTab}
+                            stats={stats}
+                            isLoadingStats={isLoadingStats}
+                            reviewType={reviewType}
+                            onChangeReviewType={(type) => {
+                                setReviewType(type);
+                                setReviewPage(1);
+                            }}
+                            reviewStatus={reviewStatus}
+                            onChangeReviewStatus={(status) => {
+                                setReviewStatus(status);
+                                setReviewPage(1);
+                            }}
+                            reportStatus={reportStatus}
+                            onChangeReportStatus={(status) => {
+                                setReportStatus(status);
+                                setReportPage(1);
+                            }}
+                            feedbackStatus={feedbackStatus}
+                            onChangeFeedbackStatus={(status) => {
+                                setFeedbackStatus(status);
+                                setFeedbackPage(1);
+                            }}
+                            productSearch={productSearch}
+                            onChangeProductSearch={(text) => {
+                                setProductSearch(text);
+                                setProductPage(1);
+                            }}
+                            providerSearch={providerSearch}
+                            onChangeProviderSearch={(text) => {
+                                setProviderSearch(text);
+                                setProviderPage(1);
+                            }}
+                            providerVerified={providerVerified}
+                            onChangeProviderVerified={(verified) => {
+                                setProviderVerified(verified);
+                                setProviderPage(1);
+                            }}
+                            jobSearch={jobSearch}
+                            onChangeJobSearch={(text) => {
+                                setJobSearch(text);
+                                setJobPage(1);
+                            }}
+                            seekerSearch={seekerSearch}
+                            onChangeSeekerSearch={(text) => {
+                                setSeekerSearch(text);
+                                setSeekerPage(1);
+                            }}
+                            userSearch={userSearch}
+                            onChangeUserSearch={(text) => {
+                                setUserSearch(text);
+                                setUserPage(1);
+                            }}
+                        />
+                    }
+                    ListFooterComponent={renderListFooter}
+                    contentContainerStyle={{ paddingTop: 16, paddingBottom: 140 }}
+                    showsVerticalScrollIndicator={Platform.OS === 'web'}
+                    ItemSeparatorComponent={() => <View className="h-3" />}
+                    keyboardShouldPersistTaps="handled"
+                    ListEmptyComponent={
+                        <View className="w-full max-w-2xl self-center px-4">
+                            {activeConfig.isLoading ? (
+                                <View className="py-16 items-center justify-center">
+                                    <ActivityIndicator size="large" color="#2563EB" />
+                                    <Text className="text-xs text-gray-500 mt-3">
+                                        Loading {activeTab}...
+                                    </Text>
+                                </View>
+                            ) : (
+                                <View className="py-16 items-center justify-center bg-white rounded-3xl border border-gray-100 shadow-xs">
+                                    <Ionicons name="folder-open-outline" size={36} color="#9CA3AF" />
+                                    <Text className="text-sm text-gray-500 mt-2">
+                                        {activeConfig.emptyMessage}
+                                    </Text>
+                                </View>
+                            )}
                         </View>
-                    )
-                }
-                ListFooterComponent={
-                    !activeConfig.isLoading &&
-                    activeConfig.pagination &&
-                    activeConfig.pagination.totalPages > 1 ? (
-                        <View className="flex-row justify-between items-center mt-2 bg-white p-3 rounded-2xl border border-gray-200">
-                            <TouchableOpacity
-                                disabled={activeConfig.page <= 1}
-                                onPress={() =>
-                                    activeConfig.setPage((p) => Math.max(1, p - 1))
-                                }
-                                className={`px-3.5 py-2 rounded-xl border ${
-                                    activeConfig.page <= 1
-                                        ? 'border-gray-100 bg-gray-50'
-                                        : 'border-gray-200 bg-white'
-                                }`}
-                            >
-                                <Text
-                                    className={`text-xs font-semibold ${
-                                        activeConfig.page <= 1
-                                            ? 'text-gray-300'
-                                            : 'text-gray-700'
-                                    }`}
-                                >
-                                    Previous
-                                </Text>
-                            </TouchableOpacity>
+                    }
+                />
 
-                            <Text className="text-xs font-medium text-gray-600">
-                                Page {activeConfig.pagination.currentPage} of{' '}
-                                {activeConfig.pagination.totalPages}
-                            </Text>
-
-                            <TouchableOpacity
-                                disabled={!activeConfig.pagination.hasNextPage}
-                                onPress={() => activeConfig.setPage((p) => p + 1)}
-                                className={`px-3.5 py-2 rounded-xl border ${
-                                    !activeConfig.pagination.hasNextPage
-                                        ? 'border-gray-100 bg-gray-50'
-                                        : 'border-gray-200 bg-white'
-                                }`}
-                            >
-                                <Text
-                                    className={`text-xs font-semibold ${
-                                        !activeConfig.pagination.hasNextPage
-                                            ? 'text-gray-300'
-                                            : 'text-gray-700'
-                                    }`}
-                                >
-                                    Next
-                                </Text>
-                            </TouchableOpacity>
-                        </View>
-                    ) : undefined
-                }
-            />
-        </SafeAreaView>
+                <ProfileMenuDrawer
+                    visible={isMenuOpen}
+                    onClose={() => setIsMenuOpen(false)}
+                    isAdmin={isAdmin}
+                    unreadCount={unreadCount}
+                />
+            </View>
+        </SafeScreen>
     );
 }
-
-function SearchInputBar({
-    value,
-    onChangeText,
-    placeholder,
-}: {
-    value: string;
-    onChangeText: (text: string) => void;
-    placeholder: string;
-}) {
-    return (
-        <View className="flex-row items-center bg-white border border-gray-200 rounded-xl px-3 py-2">
-            <Ionicons name="search" size={16} color="#9CA3AF" />
-            <TextInput
-                value={value}
-                onChangeText={onChangeText}
-                placeholder={placeholder}
-                placeholderTextColor="#9CA3AF"
-                autoCorrect={false}
-                className="flex-1 ml-2 text-xs text-gray-900"
-            />
-            {value.length > 0 && (
-                <TouchableOpacity onPress={() => onChangeText('')}>
-                    <Ionicons name="close-circle" size={16} color="#9CA3AF" />
-                </TouchableOpacity>
-            )}
-        </View>
-    );
-}
-
-
-
-

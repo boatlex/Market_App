@@ -151,19 +151,17 @@ const ProductDetailsScreen = () => {
     }
     Linking.openURL(`tel:${product.phoneNumber}`);
   }
+ const targetWhatsApp = product?.whatsappNumber || product?.phoneNumber;
 
   const handleWhatsAppSeller = () => {
-    if (!product?.isAvailable) {
-      Alert.alert("Notice", "This product has already been sold.");
-      return;
-    }
-    if (!product?.phoneNumber) {
-      Alert.alert("Error", "Seller phone number is unavailable.");
+        const targetWhatsApp = product?.whatsappNumber || product?.phoneNumber;
+    if (!targetWhatsApp) {
+      Alert.alert("Error", "Seller WhatsApp number is unavailable.");
       return;
     }
 
     // Format phone number for WhatsApp (converts '0XXXXXXXXX' to '233XXXXXXXXX')
-    let cleanPhone = product.phoneNumber.replace(/\D/g, '');
+    let cleanPhone = targetWhatsApp.replace(/\D/g, '');
     if (cleanPhone.startsWith('0')) {
       cleanPhone = `233${cleanPhone.slice(1)}`;
     }
@@ -482,6 +480,121 @@ const ProductDetailsScreen = () => {
                 </TouchableOpacity>
               </View>
             )}
+
+                       {/* Vehicle / Car Specifications Section */}
+            {product.carDetails &&
+              (product.carDetails.model ||
+                product.carDetails.yearOfManufacture ||
+                product.carDetails.fuelType ||
+                product.carDetails.engineSize ||
+                product.carDetails.isRegistered !== undefined ||
+                product.carDetails.exchangePossible ||
+                (product.carDetails.keyFeatures &&
+                  product.carDetails.keyFeatures.length > 0)) && (
+                <View className="bg-gray-50 border border-gray-200/80 rounded-2xl p-4 mb-6">
+                  <View className="flex-row items-center gap-2 mb-3">
+                    <Ionicons name="car-sport-outline" size={20} color="#16A34A" />
+                    <Text className="text-gray-900 text-base font-bold">
+                      Vehicle Specifications
+                    </Text>
+                  </View>
+
+                  <View className="flex-row flex-wrap gap-2.5">
+                    {Boolean(product.carDetails.model) && (
+                      <View className="w-[48%] bg-white border border-gray-100 rounded-xl p-3">
+                        <Text className="text-[11px] text-gray-400 font-medium">Model</Text>
+                        <Text className="text-sm font-bold text-gray-900 mt-0.5">
+                          {product.carDetails.model}
+                        </Text>
+                      </View>
+                    )}
+
+                    {Boolean(product.carDetails.yearOfManufacture) && (
+                      <View className="w-[48%] bg-white border border-gray-100 rounded-xl p-3">
+                        <Text className="text-[11px] text-gray-400 font-medium">
+                          Year of Manufacture
+                        </Text>
+                        <Text className="text-sm font-bold text-gray-900 mt-0.5">
+                          {product.carDetails.yearOfManufacture}
+                        </Text>
+                      </View>
+                    )}
+
+                    {Boolean(product.carDetails.fuelType) && (
+                      <View className="w-[48%] bg-white border border-gray-100 rounded-xl p-3">
+                        <Text className="text-[11px] text-gray-400 font-medium">Fuel Type</Text>
+                        <Text className="text-sm font-bold text-gray-900 mt-0.5">
+                          {product.carDetails.fuelType}
+                        </Text>
+                      </View>
+                    )}
+
+                    {Boolean(product.carDetails.engineSize) && (
+                      <View className="w-[48%] bg-white border border-gray-100 rounded-xl p-3">
+                        <Text className="text-[11px] text-gray-400 font-medium">
+                          Engine Size
+                        </Text>
+                        <Text className="text-sm font-bold text-gray-900 mt-0.5">
+                          {product.carDetails.engineSize}
+                        </Text>
+                      </View>
+                    )}
+
+                    {product.carDetails.isRegistered !== undefined && (
+                      <View className="w-[48%] bg-white border border-gray-100 rounded-xl p-3">
+                        <Text className="text-[11px] text-gray-400 font-medium">
+                          Registration
+                        </Text>
+                        <Text
+                          className={`text-sm font-bold mt-0.5 ${
+                            product.carDetails.isRegistered
+                              ? 'text-emerald-600'
+                              : 'text-amber-600'
+                          }`}
+                        >
+                          {product.carDetails.isRegistered ? 'Registered' : 'Unregistered'}
+                        </Text>
+                      </View>
+                    )}
+
+                    <View className="w-[48%] bg-white border border-gray-100 rounded-xl p-3">
+                      <Text className="text-[11px] text-gray-400 font-medium">
+                        Exchange Possible
+                      </Text>
+                      <Text className="text-sm font-bold text-gray-900 mt-0.5">
+                        {product.carDetails.exchangePossible ? 'Yes' : 'No'}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {product.carDetails.keyFeatures &&
+                    product.carDetails.keyFeatures.length > 0 && (
+                      <View className="mt-3.5 pt-3 border-t border-gray-200/70">
+                        <Text className="text-xs font-bold text-gray-700 mb-2">
+                          Key Features
+                        </Text>
+                        <View className="flex-row flex-wrap gap-1.5">
+                          {product.carDetails.keyFeatures.map((feature: string, idx: number) => (
+                            <View
+                              key={`${feature}-${idx}`}
+                              className="flex-row items-center bg-white border border-gray-200 px-2.5 py-1 rounded-full"
+                            >
+                              <Ionicons
+                                name="checkmark-circle"
+                                size={13}
+                                color="#16A34A"
+                              />
+                              <Text className="text-xs font-medium text-gray-800 ml-1">
+                                {feature}
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
+                      </View>
+                    )}
+                </View>
+              )}
+
 
             {/* Management Control Box (Renders conditionally for the item owner) */}
             {owner ? (

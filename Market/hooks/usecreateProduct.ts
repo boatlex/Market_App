@@ -1,5 +1,6 @@
 import { api } from "../lib/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { CarDetails } from "../types";
 
 interface PickerImage {
     uri: string;
@@ -12,16 +13,18 @@ interface CreateProductVariables {
     description: string;
     price: number | string;
     phoneNumber: string;
+    whatsappNumber?: string;
     category: string;
     productType: string;
     region: string;
     district: string; 
     location: string;
-    condition: string; // 🛠️ FIX 1: Add missing condition property to types
+    condition: string;
     images: PickerImage[]; 
     warranty?: string;
     brand?: string;
     color?: string;
+    carDetails?: CarDetails;
     delivery?: {
         from?: string;
         to?: string;
@@ -39,6 +42,9 @@ export const useCreateProduct = () => {
             formData.append("description", data.description);
             formData.append("price", String(data.price));
             formData.append("phoneNumber", data.phoneNumber);
+            if (data.whatsappNumber) {
+                formData.append("whatsappNumber", data.whatsappNumber);
+            }
             formData.append("category", data.category);
             formData.append("productType", data.productType);
             formData.append("region", data.region);
@@ -50,6 +56,10 @@ export const useCreateProduct = () => {
             if (data.brand) formData.append("brand", data.brand);
             if (data.color) formData.append("color", data.color);
             
+            if (data.carDetails) {
+                formData.append("carDetails", JSON.stringify(data.carDetails));
+            }
+
             if (data.delivery) {
                 formData.append("delivery", JSON.stringify(data.delivery));
             }
@@ -76,6 +86,7 @@ export const useCreateProduct = () => {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["products"] });
             queryClient.invalidateQueries({ queryKey: ["products", "my-listings"] });
+            queryClient.invalidateQueries({ queryKey: ["my-all-ads"] });
         },
     });
 

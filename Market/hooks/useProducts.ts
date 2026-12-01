@@ -1,6 +1,6 @@
 import { api } from '../lib/api';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Product } from '../types';
+import { Product } from '../types'
 
 interface GetProductsResponse {
   success: boolean;
@@ -14,6 +14,7 @@ interface GetProductsResponse {
 }
 
 export interface ProductFilters {
+  page?: number;
   limit?: number;
   search?: string;
   category?: string;
@@ -23,8 +24,14 @@ export interface ProductFilters {
   condition?: string;
   minPrice?: string;
   maxPrice?: string;
-  isAvailable?:string;
+  isAvailable?: string;
+  fuelType?: string;
+  minYear?: string;
+  maxYear?: string;
+  isRegistered?: string;
+  exchangePossible?: string;
 }
+
 
 const useProducts = (filters: ProductFilters) => {
   const {

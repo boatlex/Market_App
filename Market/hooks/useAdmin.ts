@@ -15,6 +15,10 @@ import {
   PaginationMeta,
   DashboardStatsResponse,
   RegionalStatsResponse,
+  RegionStat,
+  ListingModerationType,
+  ModerationStatus,
+  ModeratableListing,
 } from '../types';
 
 
@@ -78,6 +82,7 @@ interface AdminProvidersParams {
   verified?: 'true' | 'false';
   enabled?: boolean;
 }
+
 interface UseAdminFeedbackParams {
   page?: number;
   limit?: number;
@@ -89,6 +94,26 @@ interface PaginatedFeedbackResponse {
   success: boolean;
   feedback: FeedbackItem[];
   pagination: PaginationMeta;
+}
+
+interface PaginatedListingReviewResponse<T = ModeratableListing> {
+  success: boolean;
+  listings: T[];
+  pagination: PaginationMeta;
+}
+
+interface AdminListingReviewParams {
+  type: ListingModerationType;
+  status?: ModerationStatus | 'all';
+  page?: number;
+  limit?: number;
+  enabled?: boolean;
+}
+
+interface ReviewListingPayload {
+  listingId: string;
+  action: 'approved' | 'rejected';
+  rejectionReason?: string;
 }
 
 const DEFAULT_STALE_TIME = 1000 * 30; // 30 seconds
@@ -115,7 +140,23 @@ export const useAdminStats = (enabled = true) => {
   });
 };
 
-// 2. Manage Users & Cascading Delete Hook (GET /admin/users & DELETE /admin/users/:id)
+// 2. Regional Stats Hook (GET /admin/regional-stats)
+export const useAdminRegionalStats = (enabled = true) => {
+  const canFetch = useCanFetchAdmin(enabled);
+
+  return useQuery<{ summary: RegionalStatsResponse['summary']; regions: RegionStat[] }>({
+    queryKey: ['admin-regional-stats'],
+    queryFn: async () => {
+      const { data } = await api.get<any>('/admin/regional-stats');
+      return data.regionalStats ?? data;
+    },
+    enabled: canFetch,
+    staleTime: DEFAULT_STALE_TIME,
+  });
+};
+
+
+// 3. Manage Users & Cascading Delete Hook (GET /admin/users & DELETE /admin/users/:id)
 export const useAdminUsers = (params: AdminListParams = {}) => {
   const queryClient = useQueryClient();
   const { page = 1, limit = 10, search = '', enabled = true } = params;
@@ -162,6 +203,7 @@ export const useAdminUsers = (params: AdminListParams = {}) => {
       queryClient.invalidateQueries({ queryKey: ['admin-providers'] });
       queryClient.invalidateQueries({ queryKey: ['admin-jobs'] });
       queryClient.invalidateQueries({ queryKey: ['admin-job-seekers'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-listing-review'] });
     },
   });
 
@@ -185,7 +227,65 @@ export const useAdminUsers = (params: AdminListParams = {}) => {
   };
 };
 
-// 3. Manage Products & Delete Hook (GET /admin/all-products & DELETE /admin/delete/:id)
+// 4. Pre-Publish Listing Review Hook (GET /admin/listings/review & PATCH /admin/listings/review/:type/:id)
+export const useAdminListingReview = <T extends ModeratableListing = ModeratableListing>(
+  params: AdminListingReviewParams
+) => {
+  const queryClient = useQueryClient();
+  const { type, status = 'pending', page = 1, limit = 10, enabled = true } = params;
+  const canFetch = useCanFetchAdmin(enabled);
+
+  const reviewQuery = useQuery<PaginatedListingReviewResponse<T>>({
+    queryKey: ['admin-listing-review', { type, status, page, limit }],
+    queryFn: async () => {
+      const { data } = await api.get<PaginatedListingReviewResponse<T>>('/admin/listings/review', {
+        params: { type, status, page, limit },
+      });
+      return data;
+    },
+    enabled: canFetch,
+    staleTime: DEFAULT_STALE_TIME,
+    placeholderData: (previousData) => previousData,
+  });
+
+  const reviewMutation = useMutation({
+    mutationFn: async ({ listingId, action, rejectionReason }: ReviewListingPayload) => {
+      const { data } = await api.patch<{
+        success: boolean;
+        message: string;
+        listing: T;
+      }>(`/admin/listings/review/${type}/${listingId}`, {
+        action,
+        rejectionReason,
+      });
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-listing-review'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-products'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-providers'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-jobs'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-job-seekers'] });
+    },
+  });
+
+  return {
+    listings: reviewQuery.data?.listings || [],
+    pagination: reviewQuery.data?.pagination,
+    isLoadingListings: reviewQuery.isLoading,
+    isListingsError: reviewQuery.isError,
+    refetchListings: reviewQuery.refetch,
+
+    reviewListing: reviewMutation.mutate,
+    reviewListingAsync: reviewMutation.mutateAsync,
+    isReviewingListing: reviewMutation.isPending,
+    reviewingListingId: reviewMutation.isPending ? reviewMutation.variables?.listingId : null,
+    reviewingAction: reviewMutation.isPending ? reviewMutation.variables?.action : null,
+  };
+};
+
+// 5. Manage Products & Delete Hook (GET /admin/all-products & DELETE /admin/delete/:id)
 export const useAdminProducts = (params: AdminListParams = {}) => {
   const queryClient = useQueryClient();
   const { page = 1, limit = 10, search = '', enabled = true } = params;
@@ -231,7 +331,7 @@ export const useAdminProducts = (params: AdminListParams = {}) => {
   };
 };
 
-// 4. Manage Reports & Status Updates Hook (GET /admin/reports & PATCH /admin/reports/:id)
+// 6. Manage Reports & Status Updates Hook (GET /admin/reports & PATCH /admin/reports/:id)
 export const useAdminReports = (params: AdminReportsParams = {}) => {
   const queryClient = useQueryClient();
   const { page = 1, limit = 10, status, targetType, enabled = true } = params;
@@ -268,18 +368,17 @@ export const useAdminReports = (params: AdminReportsParams = {}) => {
     reports: reportsQuery.data?.reports || [],
     pagination: reportsQuery.data?.pagination,
     isLoadingReports: reportsQuery.isLoading,
-    isReportsError: reportsQuery.isError,
     refetchReports: reportsQuery.refetch,
 
     updateReportStatus: updateStatusMutation.mutate,
-    updateReportStatusAsync: updateStatusMutation.mutateAsync,
     isUpdatingStatus: updateStatusMutation.isPending,
     updatingReportId: updateStatusMutation.isPending
       ? updateStatusMutation.variables?.reportId
       : null,
   };
 };
-// 5. Manage Service Providers, Verification & Delete Hook
+
+// 7. Manage Service Providers Hook (GET /admin/providers, PATCH /verify, DELETE /:id)
 export const useAdminProviders = (params: AdminProvidersParams = {}) => {
   const queryClient = useQueryClient();
   const { page = 1, limit = 10, search = '', verified, enabled = true } = params;
@@ -329,18 +428,15 @@ export const useAdminProviders = (params: AdminProvidersParams = {}) => {
     providers: providersQuery.data?.providers || [],
     pagination: providersQuery.data?.pagination,
     isLoadingProviders: providersQuery.isLoading,
-    isProvidersError: providersQuery.isError,
     refetchProviders: providersQuery.refetch,
 
     toggleVerification: toggleVerificationMutation.mutate,
-    toggleVerificationAsync: toggleVerificationMutation.mutateAsync,
     isTogglingVerification: toggleVerificationMutation.isPending,
     togglingProviderId: toggleVerificationMutation.isPending
       ? toggleVerificationMutation.variables
       : null,
 
     deleteProvider: deleteProviderMutation.mutate,
-    deleteProviderAsync: deleteProviderMutation.mutateAsync,
     isDeletingProvider: deleteProviderMutation.isPending,
     deletingProviderId: deleteProviderMutation.isPending
       ? deleteProviderMutation.variables
@@ -348,25 +444,7 @@ export const useAdminProviders = (params: AdminProvidersParams = {}) => {
   };
 };
 
-// 6. Delete Abusive Provider Review Hook (DELETE /admin/reviews/:id)
-export const useAdminDeleteReview = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (reviewId: string) => {
-      const { data } = await api.delete<{ success: boolean; message: string }>(
-        `/admin/reviews/${reviewId}`
-      );
-      return data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['provider-reviews'] });
-      queryClient.invalidateQueries({ queryKey: ['admin-providers'] });
-    },
-  });
-};
-
-// 7. Manage Jobs & Delete Hook
+// 8. Manage Jobs Hook (GET /admin/jobs & DELETE /admin/jobs/:id)
 export const useAdminJobs = (params: AdminListParams = {}) => {
   const queryClient = useQueryClient();
   const { page = 1, limit = 10, search = '', enabled = true } = params;
@@ -402,17 +480,15 @@ export const useAdminJobs = (params: AdminListParams = {}) => {
     jobs: jobsQuery.data?.jobs || [],
     pagination: jobsQuery.data?.pagination,
     isLoadingJobs: jobsQuery.isLoading,
-    isJobsError: jobsQuery.isError,
     refetchJobs: jobsQuery.refetch,
 
     deleteJob: deleteJobMutation.mutate,
-    deleteJobAsync: deleteJobMutation.mutateAsync,
     isDeletingJob: deleteJobMutation.isPending,
     deletingJobId: deleteJobMutation.isPending ? deleteJobMutation.variables : null,
   };
 };
 
-// 8. Manage Job Seekers & Delete Hook (GET /admin/job-seekers & DELETE /admin/job-seekers/:id)
+// 9. Manage Job Seekers Hook (GET /admin/job-seekers & DELETE /admin/job-seekers/:id)
 export const useAdminJobSeekers = (params: AdminListParams = {}) => {
   const queryClient = useQueryClient();
   const { page = 1, limit = 10, search = '', enabled = true } = params;
@@ -451,7 +527,6 @@ export const useAdminJobSeekers = (params: AdminListParams = {}) => {
     refetchJobSeekers: seekersQuery.refetch,
 
     deleteJobSeeker: deleteJobSeekerMutation.mutate,
-    deleteJobSeekerAsync: deleteJobSeekerMutation.mutateAsync,
     isDeletingJobSeeker: deleteJobSeekerMutation.isPending,
     deletingJobSeekerId: deleteJobSeekerMutation.isPending
       ? deleteJobSeekerMutation.variables
@@ -459,24 +534,7 @@ export const useAdminJobSeekers = (params: AdminListParams = {}) => {
   };
 };
 
-// 9. Regional & District Breakdown Hook (GET /admin/regional-stats)
-export const useAdminRegionalStats = (enabled = true) => {
-  const canFetch = useCanFetchAdmin(enabled);
-
-  return useQuery<RegionalStatsResponse>({
-    queryKey: ['admin-regional-stats'],
-    queryFn: async () => {
-      const { data } = await api.get<RegionalStatsResponse>('/admin/regional-stats');
-      return data;
-    },
-    enabled: canFetch,
-    staleTime: DEFAULT_STALE_TIME,
-  });
-};
-
-
-
-// 9. Manage User Feedback & Status Updates (GET /admin/feedback & PATCH /admin/feedback/:id/status)
+// 10. Manage Feedback Hook (GET /admin/feedback & PATCH /admin/feedback/:id/status)
 export const useAdminFeedback = (params: UseAdminFeedbackParams = {}) => {
   const queryClient = useQueryClient();
   const { page = 1, limit = 10, status, enabled = true } = params;
@@ -486,7 +544,7 @@ export const useAdminFeedback = (params: UseAdminFeedbackParams = {}) => {
     queryKey: ['admin-feedback', { page, limit, status }],
     queryFn: async () => {
       const { data } = await api.get<PaginatedFeedbackResponse>('/admin/feedback', {
-        params: { page, limit, ...(status ? { status } : {}) },
+        params: { page, limit, status },
       });
       return data;
     },
@@ -495,41 +553,59 @@ export const useAdminFeedback = (params: UseAdminFeedbackParams = {}) => {
     placeholderData: (previousData) => previousData,
   });
 
-  const statusMutation = useMutation({
+  const updateStatusMutation = useMutation({
     mutationFn: async ({
       feedbackId,
-      nextStatus,
+      status,
     }: {
       feedbackId: string;
-      nextStatus: FeedbackStatus;
+      status: FeedbackStatus;
     }) => {
       const { data } = await api.patch<{
         success: boolean;
         message: string;
         feedback: FeedbackItem;
-      }>(`/admin/feedback/${feedbackId}/status`, {
-        status: nextStatus,
-      });
+      }>(`/admin/feedback/${feedbackId}/status`, { status });
       return data.feedback;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-feedback'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-stats'] });
     },
   });
+
   return {
     feedbackList: feedbackQuery.data?.feedback || [],
     pagination: feedbackQuery.data?.pagination,
     isLoadingFeedback: feedbackQuery.isLoading,
     refetchFeedback: feedbackQuery.refetch,
 
-    updateFeedbackStatus: statusMutation.mutate,
-    isUpdatingFeedbackStatus: statusMutation.isPending,
-    updatingFeedbackId: statusMutation.isPending
-      ? statusMutation.variables?.feedbackId
+    updateFeedbackStatus: updateStatusMutation.mutate,
+    isUpdatingFeedbackStatus: updateStatusMutation.isPending,
+    updatingFeedbackId: updateStatusMutation.isPending
+      ? updateStatusMutation.variables?.feedbackId
       : null,
-    updatingFeedbackStatus: statusMutation.isPending
-      ? statusMutation.variables?.nextStatus
+    updatingFeedbackStatusValue: updateStatusMutation.isPending
+      ? updateStatusMutation.variables?.status
       : null,
   };
-
 };
+
+// 12. Delete Abusive Provider Review Hook (DELETE /admin/reviews/:id)
+export const useAdminDeleteReview = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (reviewId: string) => {
+      const { data } = await api.delete<{ success: boolean; message: string }>(
+        `/admin/reviews/${reviewId}`
+      );
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['provider-reviews'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-providers'] });
+    },
+  });
+};
+

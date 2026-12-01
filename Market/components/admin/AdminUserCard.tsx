@@ -1,5 +1,13 @@
 import React from 'react';
-import { View, Text, Image, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import {
+  View,
+  Text,
+  Image,
+  TouchableOpacity,
+  ActivityIndicator,
+  Alert,
+  Platform,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { User } from '../../types';
 
@@ -19,25 +27,38 @@ export default function AdminUserCard({
   isDeleting,
 }: AdminUserCardProps) {
   const userId = user._id || user.id || '';
-  const isAccountVerified = Boolean(user.verified || user.clerkId);
+ const isAccountVerified = Boolean(user.verified);
+
 
   const handleConfirmDelete = () => {
-    Alert.alert(
-      'Delete User Account',
-      `Permanently delete ${user.firstName} ${user.lastName} and all their listings, services, and uploaded files?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete User', style: 'destructive', onPress: () => onDelete(userId) },
-      ]
-    );
+    const message = `Permanently delete ${user.firstName} ${user.lastName} and all their listings, services, and uploaded files?`;
+
+    if (Platform.OS === 'web') {
+      if (window.confirm(message)) {
+        onDelete(userId);
+      }
+      return;
+    }
+
+    Alert.alert('Delete User Account', message, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete User', style: 'destructive', onPress: () => onDelete(userId) },
+    ]);
   };
 
   return (
     <View className="flex-row items-center bg-white rounded-2xl p-3 mb-2.5 border border-gray-200 gap-2.5">
-      <Image
-        source={{ uri: user.profilePicture || 'https://placeholder.com' }}
-        className="w-12 h-12 rounded-full bg-gray-100"
-      />
+      {user.profilePicture ? (
+        <Image
+          source={{ uri: user.profilePicture }}
+          className="w-12 h-12 rounded-full bg-gray-100"
+        />
+      ) : (
+        <View className="w-12 h-12 rounded-full bg-gray-100 items-center justify-center">
+          <Ionicons name="person-outline" size={22} color="#6B7280" />
+        </View>
+      )}
+
       <View className="flex-1">
         <View className="flex-row items-center gap-1">
           <Text className="text-sm font-semibold text-gray-900 flex-shrink" numberOfLines={1}>

@@ -7,6 +7,7 @@ export type ReportStatus = 'pending' | 'under_review' | 'resolved' | 'dismissed'
 export type ReviewRating = 1 | 2 | 3 | 4 | 5;
 export type PricingBasis = 'per hour' | 'per day' | 'per week' | 'per month' | 'quarterly' | 'fixed project' | 'contact for quote';
 export type AvailabilityStatus = 'Available' | 'Busy' | 'Away';
+export type FuelType = 'Petrol' | 'Diesel' | 'Electric (EV)' | 'Hybrid';
 export type UserRole = 'user' | 'admin';
 export type ProductCondition =
     | 'New'
@@ -15,20 +16,33 @@ export type ProductCondition =
     | 'Used - Like New'
     | 'Used - Good'
     | 'Used - Fair';
- export type PopulatedReportTarget =
+export type PopulatedReportTarget =
     | Product
     | User
     | Comment
     | ServiceProvider
     | Job
     | JobSeekerProfile;
-    export type FeedbackCategory =
-  | 'Bug Report'
-  | 'Feature Request'
-  | 'General Feedback'
-  | 'Account & Billing';
+export type FeedbackCategory =
+    | 'Bug Report'
+    | 'Feature Request'
+    | 'General Feedback'
+    | 'Account & Billing';
 
 export type FeedbackStatus = 'new' | 'reviewed' | 'resolved';
+
+
+// Pre-Publish Listing Moderation Types
+export type ListingModerationType = 'product' | 'provider' | 'job' | 'seek_job';
+export type ModerationStatus = 'pending' | 'approved' | 'rejected';
+
+export interface ModerationFields {
+    moderationStatus?: ModerationStatus;
+    rejectionReason?: string;
+    reviewedAt?: string;
+}
+
+export type ModeratableListing = Product | ServiceProvider | Job | JobSeekerProfile;
 
 export interface Application {
     _id: string;
@@ -67,10 +81,10 @@ export interface ISalary {
     currency: string;
 }
 
-export interface Job {
+export interface Job extends ModerationFields {
     _id: string;
     id: string;
-    employer: string;
+    employer: string | User;
     companyName: string;
     companyLogo?: string;
     jobImage: string;
@@ -122,8 +136,7 @@ export interface ExpectedSalary {
     currency: string;
 }
 
-
-export interface JobSeekerProfile {
+export interface JobSeekerProfile extends ModerationFields {
     _id: string;
     user: string | User;
     profilePicture?: string;
@@ -148,7 +161,6 @@ export interface JobSeekerProfile {
     createdAt: string;
     updatedAt: string;
 }
-
 
 export interface ReplyMessage {
     _id: string;
@@ -193,13 +205,23 @@ export interface DeliveryTimeline {
     to?: string;
 }
 
-export interface Product {
+export interface CarDetails {
+    model?: string;
+    yearOfManufacture?: number;
+    fuelType?: FuelType;
+    engineSize?: string;
+    isRegistered?: boolean;
+    exchangePossible?: boolean;
+    keyFeatures?: string[];
+}
+export interface Product extends ModerationFields {
     _id: string;
     seller: string | User;
     name: string;
     description: string;
     price: number;
     phoneNumber: string;
+    whatsappNumber?: string;
     category: string;
     productType: string;
     region: string;
@@ -211,6 +233,7 @@ export interface Product {
     brand?: string;
     color?: string;
     condition?: ProductCondition;
+    carDetails?: CarDetails;
     comments: Comment[];
     isAvailable: boolean;
     averageRating: number;
@@ -253,14 +276,13 @@ export interface ItemReview {
     updatedAt: string;
 }
 
-
 export interface ServiceProviderPricing {
     rate: number;
     basis: PricingBasis;
     currency: string;
 }
 
-export interface ServiceProvider {
+export interface ServiceProvider extends ModerationFields {
     _id: string;
     user: string | User;
     businessName: string;
@@ -279,7 +301,7 @@ export interface ServiceProvider {
     totalReviews: number;
     isVerifiedProvider: boolean;
     createdAt: string;
-    updatedAt: string
+    updatedAt: string;
 }
 
 export interface User {
@@ -322,41 +344,13 @@ export interface DashboardStatsResponse {
         totalJobSeekers: number;
         totalReports: number;
         reportBreakdown: Record<ReportStatus, number>;
+        pendingListings?: number;
+        pendingFeedback?: number;
     };
 }
 
 export interface DistrictStat {
-  district: string;
-  products: number;
-  availableProducts: number;
-  services: number;
-  availableServices: number;
-  jobs: number;
-  openJobs: number;
-  jobSeekers: number;
-  activeJobSeekers: number;
-  total: number;
-}
-
-export interface RegionStat {
-  region: string;
-  products: number;
-  availableProducts: number;
-  services: number;
-  availableServices: number;
-  jobs: number;
-  openJobs: number;
-  jobSeekers: number;
-  activeJobSeekers: number;
-  total: number;
-  districts: DistrictStat[];
-}
-
-export interface RegionalStatsResponse {
-  success: boolean;
-  summary: {
-    totalRegions: number;
-    totalDistricts: number;
+    district: string;
     products: number;
     availableProducts: number;
     services: number;
@@ -365,18 +359,51 @@ export interface RegionalStatsResponse {
     openJobs: number;
     jobSeekers: number;
     activeJobSeekers: number;
-  };
+    total: number;
+}
+
+export interface RegionStat {
+    region: string;
+    products: number;
+    availableProducts: number;
+    services: number;
+    availableServices: number;
+    jobs: number;
+    openJobs: number;
+    jobSeekers: number;
+    activeJobSeekers: number;
+    total: number;
+    districts: DistrictStat[];
+}
+export interface RegionalSummary {
+  totalRegions: number;
+  totalDistricts: number;
+  products: number;
+  availableProducts: number;
+  services: number;
+  availableServices: number;
+  jobs: number;
+  openJobs: number;
+  jobSeekers: number;
+  activeJobSeekers: number;
+  total?: number;
+}
+
+export interface RegionalStatsResponse {
+  success: boolean;
+  summary: RegionalSummary;
   regions: RegionStat[];
 }
 
+
 export interface FeedbackItem {
-  _id: string;
-  user: string | Pick<User, '_id' | 'firstName' | 'lastName' | 'email' | 'profilePicture'>;
-  category: FeedbackCategory;
-  rating: ReviewRating;
-  subject: string;
-  message: string;
-  status: FeedbackStatus;
-  createdAt: string;
-  updatedAt: string;
+    _id: string;
+    user: string | Pick<User, '_id' | 'firstName' | 'lastName' | 'email' | 'profilePicture'>;
+    category: FeedbackCategory;
+    rating: ReviewRating;
+    subject: string;
+    message: string;
+    status: FeedbackStatus;
+    createdAt: string;
+    updatedAt: string;
 }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, useWindowDimensions, FlatList } from 'react-native';
+import { View, Text, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { Product } from '../types';
@@ -27,6 +27,15 @@ export const ProductCard = ({ item, onPress, onFavoriteToggle, cardWidth }: Prod
 
   const isFavorite = isInWishList(item._id);
   const displayImage = item.images && item.images.length > 0 ? item.images[0] : null;
+  const car = item.carDetails;
+  const hasCarSpecs = Boolean(
+    car &&
+      (car.yearOfManufacture ||
+        car.fuelType ||
+        car.engineSize ||
+        car.isRegistered !== undefined ||
+        car.exchangePossible)
+  );
 
   const handleFavoritePress = () => {
     if (!item._id) return;
@@ -69,6 +78,19 @@ export const ProductCard = ({ item, onPress, onFavoriteToggle, cardWidth }: Prod
           </View>
         )}
 
+        {/* REGISTERED / UNREGISTERED CAR BADGE OVERLAY */}
+        {car?.isRegistered !== undefined && (
+          <View
+            className={`absolute bottom-2 left-2 px-2 py-0.5 rounded z-10 ${
+              car.isRegistered ? 'bg-emerald-600/90' : 'bg-amber-600/90'
+            }`}
+          >
+            <Text className="text-white text-[9px] font-bold">
+              {car.isRegistered ? 'Registered' : 'Unregistered'}
+            </Text>
+          </View>
+        )}
+
         {/* FLOATING FAVORITE BUTTON OVERLAY */}
         <TouchableOpacity
           activeOpacity={0.7}
@@ -93,9 +115,46 @@ export const ProductCard = ({ item, onPress, onFavoriteToggle, cardWidth }: Prod
           GHS {item.price?.toLocaleString() ?? '0'}
         </Text>
 
-        <Text numberOfLines={1} className="text-gray-500 text-[10px] font-medium mb-1 uppercase tracking-wide">
+        <Text
+          numberOfLines={1}
+          className="text-gray-500 text-[10px] font-medium mb-1 uppercase tracking-wide"
+        >
           {item.category} • {item.productType}
         </Text>
+
+        {/* COMPACT CAR SPECS STRIP */}
+        {hasCarSpecs && car && (
+          <View className="flex-row flex-wrap gap-1 mt-1 mb-1">
+            {Boolean(car.yearOfManufacture) && (
+              <View className="bg-gray-100 px-1.5 py-0.5 rounded">
+                <Text className="text-[9px] font-semibold text-gray-700">
+                  {car.yearOfManufacture}
+                </Text>
+              </View>
+            )}
+            {Boolean(car.fuelType) && (
+              <View className="bg-blue-50 px-1.5 py-0.5 rounded">
+                <Text className="text-[9px] font-semibold text-blue-700">
+                  {car.fuelType}
+                </Text>
+              </View>
+            )}
+            {Boolean(car.engineSize) && (
+              <View className="bg-gray-100 px-1.5 py-0.5 rounded">
+                <Text className="text-[9px] font-semibold text-gray-700">
+                  {car.engineSize}
+                </Text>
+              </View>
+            )}
+            {car.exchangePossible && (
+              <View className="bg-purple-50 px-1.5 py-0.5 rounded">
+                <Text className="text-[9px] font-semibold text-purple-700">
+                  Exchange
+                </Text>
+              </View>
+            )}
+          </View>
+        )}
 
         <View className="flex-row justify-between items-center pt-2 border-t border-gray-50 mt-1">
           <View className="flex-row items-center flex-1 mr-1">
@@ -106,7 +165,12 @@ export const ProductCard = ({ item, onPress, onFavoriteToggle, cardWidth }: Prod
           </View>
 
           <Text className="text-gray-400 text-[9px] shrink-0">
-            {item.createdAt ? new Date(item.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''}
+            {item.createdAt
+              ? new Date(item.createdAt).toLocaleDateString(undefined, {
+                  month: 'short',
+                  day: 'numeric',
+                })
+              : ''}
           </Text>
         </View>
       </View>

@@ -1,5 +1,6 @@
 import { api } from "../lib/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { CarDetails } from "../types";
 
 interface PickerImage {
     uri: string;
@@ -13,8 +14,10 @@ interface UpdateProductVariables {
     description?: string;
     price?: number | string;
     phoneNumber?: string;
+    whatsappNumber?: string;
     category?: string;
     productType?: string;
+    condition?: string;
     region?: string;
     district?: string; 
     location?: string;
@@ -23,6 +26,7 @@ interface UpdateProductVariables {
     warranty?: string;
     brand?: string;
     color?: string;
+    carDetails?: CarDetails;
     delivery?: {
         from?: string;
         to?: string;
@@ -38,17 +42,25 @@ export const useUpdateProduct = () => {
 
             if (data.name) formData.append("name", data.name);
             if (data.description) formData.append("description", data.description);
-            if (data.price) formData.append("price", String(data.price));
+            if (data.price !== undefined) formData.append("price", String(data.price));
             if (data.phoneNumber) formData.append("phoneNumber", data.phoneNumber);
+            if (data.whatsappNumber !== undefined) {
+                formData.append("whatsappNumber", data.whatsappNumber || "");
+            }
             if (data.category) formData.append("category", data.category);
             if (data.productType) formData.append("productType", data.productType);
+            if (data.condition) formData.append("condition", data.condition);
             if (data.region) formData.append("region", data.region);
             if (data.district) formData.append("district", data.district); 
             if (data.location) formData.append("location", data.location);
 
-            if (data.warranty) formData.append("warranty", data.warranty);
-            if (data.brand) formData.append("brand", data.brand);
-            if (data.color) formData.append("color", data.color);
+            if (data.warranty !== undefined) formData.append("warranty", data.warranty);
+            if (data.brand !== undefined) formData.append("brand", data.brand);
+            if (data.color !== undefined) formData.append("color", data.color);
+
+            if (data.carDetails !== undefined) {
+                formData.append("carDetails", JSON.stringify(data.carDetails));
+            }
             
             if (data.delivery) {
                 formData.append("delivery", JSON.stringify(data.delivery));
@@ -82,6 +94,7 @@ export const useUpdateProduct = () => {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["products"] });
             queryClient.invalidateQueries({ queryKey: ["products", "my-listings"] });
+            queryClient.invalidateQueries({ queryKey: ["my-all-ads"] });
             queryClient.invalidateQueries({ queryKey: ["product-detail"] });
         },
     });

@@ -18,6 +18,8 @@ import { useAuth } from '../../contexts/authContext';
 import useNotifications from '../../hooks/useNotifications';
 import ProfileMenuDrawer from '../../components/profile/ProfileMenuDrawer';
 import { CreateListingOptionsModal } from '../../components/CreateListingOptionsModal';
+import ModerationStatusBadge from '../../components/common/ModerationStatusBadge';
+
 
 const FALLBACK_IMAGE = 'https://placehold.co';
 
@@ -99,57 +101,80 @@ const MyAddsScreen = () => {
     );
   };
 
-  const renderListingCard = ({ item }: { item: any }) => {
-    const isJobPosting = !!item.employer && 'isOpen' in item;
-    const isSeekingJob = 'seekerId' in item || item.listingType === 'seeking_job';
-    const isService = item.category === 'Services' || item.listingType === 'service';
+ const renderListingCard = ({ item }: { item: any }) => {
+  const isJobPosting = !!item.employer && 'isOpen' in item;
+  const isSeekingJob = 'seekerId' in item || item.listingType === 'seeking_job' || 'professionalHeadline' in item;
+  const isService = 'businessName' in item || item.category === 'Services' || item.listingType === 'service';
 
-    let displayImage = FALLBACK_IMAGE;
+  let displayImage = FALLBACK_IMAGE;
 
-    if (isJobPosting) {
-      displayImage = item.jobImage || FALLBACK_IMAGE;
-    } else if (isSeekingJob) {
-      displayImage = item.avatar || item.resumeSnapshot || FALLBACK_IMAGE;
-    } else {
-      displayImage = item.images && item.images.length > 0 ? item.images : FALLBACK_IMAGE;
+  if (isJobPosting) {
+    displayImage = item.jobImage || FALLBACK_IMAGE;
+  } else if (isSeekingJob) {
+    displayImage = item.profilePicture || item.avatar || item.resumeSnapshot || FALLBACK_IMAGE;
+  } else if (isService) {
+    displayImage =
+      item.portfolioImages && item.portfolioImages.length > 0
+        ? item.portfolioImages
+        : FALLBACK_IMAGE;
+  } else {
+    displayImage = item.images && item.images.length > 0 ? item.images : FALLBACK_IMAGE;
+  }
+
+  const titleText = isJobPosting
+    ? item.title
+    : isSeekingJob
+    ? item.professionalHeadline || item.title
+    : isService
+    ? item.businessName || item.name
+    : item.name;
+
+  const subtitleText = isJobPosting
+    ? item.companyName
+    : isSeekingJob
+    ? `${item.applicantName || 'Job Seeker'}`
+    : isService
+    ? item.serviceType || 'Service Provider'
+    : 'Marketplace Item';
+
+  let financialMetric = 'Negotiable';
+  if (isJobPosting) {
+    if (item.salary?.min && item.salary?.max) {
+      financialMetric = `${item.salary.currency} ${item.salary.min.toLocaleString()} - ${item.salary.max.toLocaleString()}`;
     }
-
-    const titleText = isJobPosting || isSeekingJob ? item.title : item.name;
-    const subtitleText = isJobPosting
-      ? item.companyName
-      : isSeekingJob
-      ? `${item.applicantName || 'Job Seeker'}`
-      : isService
-      ? 'Service Provider'
-      : 'Marketplace Item';
-
-    let financialMetric = 'Negotiable';
-    if (isJobPosting) {
-      if (item.salary?.min && item.salary?.max) {
-        financialMetric = `${item.salary.currency} ${item.salary.min.toLocaleString()} - ${item.salary.max.toLocaleString()}`;
-      }
-    } else if (isSeekingJob) {
-      if (item.expectedSalary) {
-        financialMetric = `Expected: GHS ${Number(item.expectedSalary).toLocaleString()}`;
-      }
-    } else if (item.price !== undefined) {
-      financialMetric = `GHS ${parseFloat(item.price).toFixed(2)}`;
+  } else if (isSeekingJob) {
+    const expectedMin = item.expectedSalary?.min ?? item.expectedSalary;
+    if (expectedMin) {
+      financialMetric = `Expected: GHS ${Number(expectedMin).toLocaleString()}`;
     }
+  } else if (isService && item.pricing?.rate !== undefined) {
+    financialMetric = `${item.pricing.currency || 'GHS'} ${Number(item.pricing.rate).toLocaleString()} (${item.pricing.basis})`;
+  } else if (item.price !== undefined) {
+    financialMetric = `GHS ${parseFloat(item.price).toFixed(2)}`;
+  }
 
-    const isListingActive = isJobPosting ? item.isOpen : item.isAvailable;
-    const statusTextLabel = isListingActive
-      ? isJobPosting || isSeekingJob
-        ? 'Active Pipeline'
-        : 'Active Ad'
-      : isJobPosting
-      ? 'Closed / Filled'
-      : 'Sold / Invisible';
+  const isListingActive = isJobPosting
+    ? item.isOpen
+    : isSeekingJob
+    ? item.isSearchingForJob
+    : isService
+    ? item.availabilityStatus === 'Available'
+    : item.isAvailable;
 
-    const isThisItemDeleting = deletingAdId === item._id;
+  const statusTextLabel = isListingActive
+    ? isJobPosting || isSeekingJob
+      ? 'Active Pipeline'
+      : 'Active Ad'
+    : isJobPosting
+    ? 'Closed / Filled'
+    : 'Sold / Invisible';
 
-    return (
-      <View className="w-full max-w-2xl self-center">
-        <View className="flex-row bg-white border border-gray-100 rounded-2xl p-3 mb-3.5 shadow-sm items-center">
+  const isThisItemDeleting = deletingAdId === item._id;
+
+  return (
+    <View className="w-full max-w-2xl self-center">
+      <View className="bg-white border border-gray-100 rounded-2xl p-3 mb-3.5 shadow-sm">
+        <View className="flex-row items-center">
           <Image
             source={{ uri: displayImage }}
             style={{ width: 80, height: 80, borderRadius: 12 }}
@@ -157,7 +182,7 @@ const MyAddsScreen = () => {
             cachePolicy="disk"
           />
 
-          <View className="flex-1 ml-4 justify-between h-20 py-0.5">
+          <View className="flex-1 ml-4 justify-between min-h-[80px] py-0.5">
             <View>
               <Text className="text-gray-950 font-bold text-base" numberOfLines={1}>
                 {titleText}
@@ -170,7 +195,7 @@ const MyAddsScreen = () => {
               </Text>
             </View>
 
-            <View className="flex-row items-center mt-1">
+            <View className="flex-row items-center flex-wrap gap-y-1 mt-1">
               <Ionicons
                 name={isListingActive ? 'ellipse' : 'ellipse-outline'}
                 size={10}
@@ -236,9 +261,19 @@ const MyAddsScreen = () => {
             </TouchableOpacity>
           </View>
         </View>
+
+        {/* Admin Moderation Status & Rejection Reason */}
+        <View className="mt-2.5 pt-2.5 border-t border-gray-100">
+          <ModerationStatusBadge
+            status={item.moderationStatus}
+            rejectionReason={item.rejectionReason}
+          />
+        </View>
       </View>
-    );
-  };
+    </View>
+  );
+};
+
 
   return (
     <SafeScreen>
