@@ -4,17 +4,19 @@ import { upload } from "../middleware/multer.middleware.js";
 import { 
     getFilteredProducts, 
     getProducts, 
+    getTrendingProducts,
     getProduct,
     getUserProducts,
     createProduct,
     updateProduct,
-    deleteProduct ,
+    deleteProduct,
     toggleAvailability
 } from "../controllers/product.controller.js";
 
 const router = express.Router();
 
 // 1. SPECIFIC STATIC PATHS FIRST
+router.get("/trending", getTrendingProducts);
 router.get("/query", protectRoute, getFilteredProducts);
 router.get("/user", protectRoute, getUserProducts); 
 
@@ -22,20 +24,11 @@ router.get("/user", protectRoute, getUserProducts);
 router.get("/", getProducts);
 
 // 3. DATA MUTATION PATHS
-
 router.post("/", protectRoute, upload.array("images", 3), createProduct);
-
-
 router.put("/:id", protectRoute, upload.array("images", 3), updateProduct);
-
-
 router.delete("/:id", protectRoute, deleteProduct);
 
-
 router.get("/:productId", protectRoute, getProduct);
-
-
 router.patch("/:productId/toggle-availability", protectRoute, toggleAvailability);
-
 
 export default router;

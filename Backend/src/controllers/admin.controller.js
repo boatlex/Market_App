@@ -1601,7 +1601,7 @@ export const updateFeedbackStatus = async (req, res, next) => {
         const item = await Feedback.findByIdAndUpdate(
             id,
             { status },
-            { new: true, runValidators: true }
+            {returnDocument: 'after', runValidators: true }
         ).populate("user", "firstName lastName email");
 
         if (!item) {

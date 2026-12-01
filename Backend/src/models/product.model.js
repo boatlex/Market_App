@@ -129,6 +129,18 @@ const productSchema = new mongoose.Schema({
                 message: "{VALUE} is not a valid fuel type"
             }
         },
+           transmission: {
+            type: String,
+            trim: true,
+            enum: {
+                values: ["Automatic", "Manual"],
+                message: "{VALUE} is not a valid transmission type"
+            }
+        },
+        mileage: {
+            type: Number,
+            min: [0, "Mileage cannot be negative"]
+        },
         engineSize: {
             type: String,
             trim: true
@@ -180,6 +192,19 @@ const productSchema = new mongoose.Schema({
     reviewedAt: {
         type: Date,
     },
+        views: {
+        type: Number,
+        default: 0
+    },
+    wishlistCount: {
+        type: Number,
+        default: 0
+    },
+    contactClicks: {
+        type: Number,
+        default: 0
+    },
+
 }, { timestamps: true });
 
 // 1. Existing text index remains for keyword inputs
@@ -198,5 +223,8 @@ productSchema.index({ isAvailable: 1, price: 1, createdAt: -1 });
 productSchema.index({ isAvailable: 1, category: 1, "carDetails.fuelType": 1, "carDetails.yearOfManufacture": -1 });
 
 productSchema.index({ region: 1, district: 1 });
+
+productSchema.index({ moderationStatus: 1, isAvailable: 1, views: -1, createdAt: -1 });
+
 
 export const Product = mongoose.model("Product", productSchema);

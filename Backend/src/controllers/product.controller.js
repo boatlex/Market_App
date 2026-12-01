@@ -33,6 +33,11 @@ const parseCarDetails = (rawCarDetails) => {
                 ? Number(raw.yearOfManufacture)
                 : undefined,
         fuelType: raw.fuelType ? String(raw.fuelType).trim() : undefined,
+        transmission: raw.transmission ? String(raw.transmission).trim() : undefined,
+        mileage:
+            raw.mileage !== undefined && raw.mileage !== ""
+                ? Number(raw.mileage)
+                : undefined,
         engineSize: raw.engineSize ? String(raw.engineSize).trim() : undefined,
         isRegistered:
             raw.isRegistered !== undefined && raw.isRegistered !== ""
@@ -45,6 +50,7 @@ const parseCarDetails = (rawCarDetails) => {
         keyFeatures,
     };
 };
+
 
 export const createProduct = async (req, res, next) => {
     try {
@@ -238,17 +244,13 @@ export const getProducts = async (req, res, next) => {
         const limit = parseInt(req.query.limit) || 10;
         const skip = (page - 1) * limit;
 
-
         const filter = { moderationStatus: "approved" };
-
 
         if (req.query.isAvailable === "true") {
             filter.isAvailable = true;
         } else if (req.query.isAvailable === "false") {
             filter.isAvailable = false;
         } else {
-            // Option C: If it's "" or undefined, default to true so public feeds remain clean,
-            // but you can comment this out if "All Items" should literally include sold items.
             filter.isAvailable = true;
         }
 
@@ -273,7 +275,41 @@ export const getProducts = async (req, res, next) => {
             if (req.query.maxPrice) filter.price.$lte = parseFloat(req.query.maxPrice);
         }
 
-        // 4. Run database requests concurrently to maximize throughput performance
+        // 4. Vehicle / Car Specification Filters
+        if (req.query.fuelType) {
+            filter["carDetails.fuelType"] = String(req.query.fuelType).trim();
+        }
+        if (req.query.transmission) {
+            filter["carDetails.transmission"] = String(req.query.transmission).trim();
+        }
+        if (req.query.maxMileage !== undefined && req.query.maxMileage !== "") {
+            const maxKm = Number(req.query.maxMileage);
+            if (!Number.isNaN(maxKm)) {
+                filter["carDetails.mileage"] = { $lte: maxKm };
+            }
+        }
+        if (req.query.minYear || req.query.maxYear) {
+            filter["carDetails.yearOfManufacture"] = {};
+            if (req.query.minYear) {
+                const minYr = parseInt(req.query.minYear, 10);
+                if (!Number.isNaN(minYr)) filter["carDetails.yearOfManufacture"].$gte = minYr;
+            }
+            if (req.query.maxYear) {
+                const maxYr = parseInt(req.query.maxYear, 10);
+                if (!Number.isNaN(maxYr)) filter["carDetails.yearOfManufacture"].$lte = maxYr;
+            }
+            if (Object.keys(filter["carDetails.yearOfManufacture"]).length === 0) {
+                delete filter["carDetails.yearOfManufacture"];
+            }
+        }
+        if (req.query.isRegistered === "true" || req.query.isRegistered === "false") {
+            filter["carDetails.isRegistered"] = req.query.isRegistered === "true";
+        }
+        if (req.query.exchangePossible === "true") {
+            filter["carDetails.exchangePossible"] = true;
+        }
+
+        // 5. Run database requests concurrently to maximize throughput performance
         const [products, totalProducts] = await Promise.all([
             Product.find(filter)
                 .sort({ createdAt: -1 })
@@ -308,10 +344,9 @@ export const getProducts = async (req, res, next) => {
 
 export const getProduct = async (req, res, next) => {
     try {
-        const { productId } = req.params
+        const { productId } = req.params;
 
         const userProduct = await Product.findById(productId)
-            .sort({ createdAt: -1 })
             .populate("seller", "firstName lastName profilePicture")
             .populate({
                 path: "comments",
@@ -319,7 +354,7 @@ export const getProduct = async (req, res, next) => {
                     path: "user",
                     select: "firstName lastName profilePicture"
                 }
-            })
+            });
 
         if (!userProduct) {
             return res.status(404).json({ success: false, message: "Product not found." });
@@ -329,17 +364,33 @@ export const getProduct = async (req, res, next) => {
         const isOwner = req.user && sellerId === req.user._id.toString();
         const isAdmin = req.user?.role === "admin";
 
-        if (userProduct.moderationStatus && userProduct.moderationStatus !== "approved" && !isOwner && !isAdmin) {
+        if (
+            userProduct.moderationStatus &&
+            userProduct.moderationStatus !== "approved" &&
+            !isOwner &&
+            !isAdmin
+        ) {
             return res.status(404).json({
                 success: false,
                 message: "This product is currently under review or unavailable.",
             });
         }
 
+        // Increment view count only for approved listings viewed by non-owners
+        if (!isOwner && (!userProduct.moderationStatus || userProduct.moderationStatus === "approved")) {
+            Product.findByIdAndUpdate(productId, { $inc: { views: 1 } }).catch(() => {});
+        }
+
+        return res.status(200).json({
+            success: true,
+            product: userProduct,
+        });
     } catch (error) {
-        next(error)
+        next(error);
     }
-}
+};
+
+
 export const getUserProducts = async (req, res, next) => {
     try {
 
@@ -641,6 +692,62 @@ export const toggleAvailability = async (req, res, next) => {
         });
     } catch (error) {
         next(error)
+    }
+};
+
+export const getTrendingProducts = async (req, res, next) => {
+    try {
+        const limit = Math.min(parseInt(req.query.limit, 10) || 10, 20);
+        const matchStage = {
+            moderationStatus: "approved",
+            isAvailable: true,
+        };
+
+        if (req.query.region) {
+            matchStage.region = String(req.query.region);
+        }
+
+        const trendingProducts = await Product.aggregate([
+            { $match: matchStage },
+            {
+                $addFields: {
+                    ageInHours: {
+                        $divide: [{ $subtract: [new Date(), "$createdAt"] }, 1000 * 60 * 60],
+                    },
+                    engagementScore: {
+                        $add: [
+                            { $ifNull: ["$views", 0] },
+                            { $multiply: [{ $ifNull: ["$wishlistCount", 0] }, 4] },
+                            { $multiply: [{ $ifNull: ["$contactClicks", 0] }, 5] },
+                        ],
+                    },
+                },
+            },
+            {
+                $addFields: {
+                    trendingScore: {
+                        $divide: [
+                            { $add: ["$engagementScore", 10] },
+                            { $pow: [{ $add: [{ $divide: ["$ageInHours", 24] }, 2] }, 1.2] },
+                        ],
+                    },
+                },
+            },
+            { $sort: { trendingScore: -1, createdAt: -1 } },
+            { $limit: limit },
+        ]);
+
+        await Product.populate(trendingProducts, {
+            path: "seller",
+            select: "firstName lastName profilePicture",
+        });
+
+        return res.status(200).json({
+            success: true,
+            products: trendingProducts,
+        });
+    } catch (error) {
+        next(error);
     }
 };
 

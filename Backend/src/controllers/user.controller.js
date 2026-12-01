@@ -140,7 +140,6 @@ export const addToWishList = async (req, res, next) => {
     }
 };
 
-
 export const getWishList = async (req, res, next) => {
     try {
         const user = await User.findById(req.user._id)
