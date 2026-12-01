@@ -510,7 +510,7 @@ export default function AdminScreen() {
                     </View>
                 </View>
 
-                               <FlatList
+                     <FlatList
                     data={activeConfig.data}
                     keyExtractor={(item, index) => item?._id || `${activeTab}-${index}`}
                     renderItem={renderItem}

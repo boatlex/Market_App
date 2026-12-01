@@ -6,6 +6,7 @@ import {
   TextInput,
   ActivityIndicator,
   ScrollView,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -372,12 +373,17 @@ export default function AdminTabsHeader({
         </Text>
       </View>
 
-      {/* Overview Stats Strip */}
+         {/* Overview Stats Strip */}
       <ScrollView
         horizontal
-        showsHorizontalScrollIndicator={false}
+        showsHorizontalScrollIndicator={Platform.OS === 'web'}
         className="mb-4"
-        contentContainerStyle={{ gap: 10 }}
+        contentContainerStyle={{
+          gap: 10,
+          flexGrow: 1,
+          justifyContent: 'center',
+          paddingHorizontal: 2,
+        }}
       >
         {isLoadingStats ? (
           <View className="py-4 px-6 bg-white rounded-3xl border border-gray-100 shadow-xs">
@@ -423,16 +429,19 @@ export default function AdminTabsHeader({
           ].map((stat) => (
             <View
               key={stat.label}
-              className="bg-white border border-gray-100 rounded-2xl px-4 py-3 min-w-[110px] shadow-xs"
+              className="bg-white border border-gray-100 rounded-2xl px-4 py-3 min-w-[105px] items-center justify-center shadow-xs"
             >
-              <Text className={`text-xl font-bold ${stat.color}`}>
+              <Text className={`text-xl font-bold text-center ${stat.color}`}>
                 {stat.value}
               </Text>
-              <Text className="text-xs text-gray-500 mt-0.5">{stat.label}</Text>
+              <Text className="text-xs text-gray-500 text-center mt-0.5">
+                {stat.label}
+              </Text>
             </View>
           ))
         )}
       </ScrollView>
+
 
       {/* Navigation Tabs */}
       <ScrollView
