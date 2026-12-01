@@ -9,7 +9,7 @@ const getCloudinaryPublicId = (url) => {
         // Splits URL to isolate the folder and filename without extension
         const parts = url.split('/upload/');
         if (parts.length < 2) return null;
-        
+
         const publicIdWithExtension = parts[1].replace(/^v\d+\//, ''); // Removes version tag like v1234567
         return publicIdWithExtension.substring(0, publicIdWithExtension.lastIndexOf('.'));
     } catch (error) {
@@ -29,8 +29,8 @@ export const createJob = async (req, res, next) => {
             category,
             jobType,
             workMode,
-            salaryMin, 
-            salaryMax, 
+            salaryMin,
+            salaryMax,
             currency,
             phoneNumber,
             emailForApplications,
@@ -51,7 +51,7 @@ export const createJob = async (req, res, next) => {
         if (!region || !String(region).trim()) errors.push("Operating region is required.");
         if (!district || !String(district).trim()) errors.push("Local district/city is required.");
         if (!location || !String(location).trim()) errors.push("Specific location address is required.");
-        
+
         if (emailForApplications && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailForApplications.trim())) {
             errors.push("Invalid application email format.");
         }
@@ -70,7 +70,7 @@ export const createJob = async (req, res, next) => {
             }
         }
 
-        
+
         if (!imageFile) {
             errors.push("A job banner image file is required by the schema index rules.");
         }
@@ -80,7 +80,7 @@ export const createJob = async (req, res, next) => {
             return res.status(400).json({ success: false, errors });
         }
 
-      
+
         let imageUrl = "";
         try {
             const base64Image = `data:${imageFile.mimetype};base64,${imageFile.buffer.toString('base64')}`;
@@ -93,22 +93,22 @@ export const createJob = async (req, res, next) => {
                     { format: "auto" }
                 ]
             });
-            
+
             imageUrl = uploadResponse.secure_url;
-            
-            
+
+
             if (!imageUrl) {
                 throw new Error("Cloudinary returned an empty secure_url string stream.");
             }
         } catch (uploadError) {
             console.error("❌ CLOUDINARY UPLOAD FAILURE TRACE:", uploadError);
-            return res.status(400).json({ 
-                success: false, 
-                errors: ["Cloudinary asset processing failed. Verify server storage environment keys."] 
+            return res.status(400).json({
+                success: false,
+                errors: ["Cloudinary asset processing failed. Verify server storage environment keys."]
             });
         }
 
-        
+
         const parseArrayField = (field) => {
             if (Array.isArray(field)) return field;
             if (typeof field === 'string' && field.trim()) {
@@ -120,7 +120,7 @@ export const createJob = async (req, res, next) => {
         const newJob = new Job({
             employer: userId,
             companyName: String(companyName).trim(),
-            jobImage: imageUrl, 
+            jobImage: imageUrl,
             title: String(title).trim(),
             description: String(description).trim(),
             category: category ? String(category).trim() : "Other",
@@ -148,9 +148,10 @@ export const createJob = async (req, res, next) => {
 
         return res.status(201).json({
             success: true,
-            message: "Job vacancy published successfully",
+            message: "Job vacancy submitted and is pending admin review before publishing.",
             job: savedJob
         });
+
     } catch (error) {
         next(error);
     }
@@ -163,13 +164,14 @@ export const getAllJobs = async (req, res, next) => {
         const limit = parseInt(req.query.limit) || 10;
         const skip = (page - 1) * limit;
 
-        const filter = { isOpen: true };
+      const filter = { isOpen: true, moderationStatus: "approved" };
 
-    
+
+
         if (req.query.search && String(req.query.search).trim()) {
             const cleanSearch = String(req.query.search).trim();
-            
-            
+
+
             if (cleanSearch.length < 3) {
                 filter.$or = [
                     { title: { $regex: cleanSearch, $options: "i" } },
@@ -187,16 +189,16 @@ export const getAllJobs = async (req, res, next) => {
         if (req.query.region) filter.region = String(req.query.region).trim();
         if (req.query.district) filter.district = String(req.query.district).trim();
 
-        
+
         const selectFields = "companyName jobImage title description category jobType workMode salary region district location createdAt";
 
-        
+
         let queryExec = Job.find(filter).lean();
 
         if (filter.$text) {
             queryExec = queryExec
                 .select(selectFields)
-                .select({ score: { $meta: "textScore" } }) 
+                .select({ score: { $meta: "textScore" } })
                 .sort({ score: { $meta: "textScore" } });
         } else {
             queryExec = queryExec
@@ -208,7 +210,7 @@ export const getAllJobs = async (req, res, next) => {
             queryExec
                 .skip(skip)
                 .limit(limit)
-                .populate("employer", "name firstName lastName profilePicture"), 
+                .populate("employer", "name firstName lastName profilePicture"),
             Job.countDocuments(filter)
         ]);
 
@@ -230,7 +232,7 @@ export const getAllJobs = async (req, res, next) => {
 
 export const getJobById = async (req, res, next) => {
     try {
-        const { id } = req.params
+        const { id } = req.params;
         const job = await Job.findById(id)
             .populate("employer", "firstName lastName profilePicture phoneNumber email")
             .lean();
@@ -239,16 +241,28 @@ export const getJobById = async (req, res, next) => {
             return res.status(404).json({ success: false, message: "Requested vacancy listing could not be found" });
         }
 
+        const employerId = job.employer?._id?.toString() || job.employer?.toString();
+        const isOwner = req.user && employerId === req.user._id.toString();
+        const isAdmin = req.user?.role === "admin";
+
+        if (job.moderationStatus && job.moderationStatus !== "approved" && !isOwner && !isAdmin) {
+            return res.status(404).json({
+                success: false,
+                message: "This job listing is currently under review or unavailable.",
+            });
+        }
+
         return res.status(200).json({ success: true, job });
     } catch (error) {
         next(error);
     }
 };
 
+
 export const editJob = async (req, res, next) => {
     try {
         const userId = req.user._id;
-        const { id } = req.params; 
+        const { id } = req.params;
         const imageFile = req.file;
 
         let job = await Job.findById(id);
@@ -264,7 +278,7 @@ export const editJob = async (req, res, next) => {
         const {
             companyName, title, description, category, jobType, workMode,
             minSalary, maxSalary, currency, phoneNumber, emailForApplications,
-            region, district, location, requirements,responsibilities, benefits, applicationDeadline
+            region, district, location, requirements, responsibilities, benefits, applicationDeadline
         } = req.body;
 
         // ========================================================
@@ -313,7 +327,7 @@ export const editJob = async (req, res, next) => {
                         { format: "auto" }
                     ]
                 });
-                
+
                 newImageUrl = uploadResponse.secure_url;
 
                 // Secure Deletion of Old Image (Only if an old image existed)
@@ -331,7 +345,7 @@ export const editJob = async (req, res, next) => {
             }
         }
 
-        
+
         const updates = {};
 
         if (companyName !== undefined) updates.companyName = companyName.trim();
@@ -348,7 +362,7 @@ export const editJob = async (req, res, next) => {
         if (jobType !== undefined) updates.jobType = String(jobType).trim().toLowerCase();
         if (workMode !== undefined) updates.workMode = String(workMode).trim().toLowerCase();
 
-        
+
         if (newImageUrl) updates.jobImage = newImageUrl;
 
         // Secure sub-field paths
@@ -368,7 +382,11 @@ export const editJob = async (req, res, next) => {
         if (responsibilities !== undefined) updates.responsibilities = parseArrayField(responsibilities);
         if (benefits !== undefined) updates.benefits = parseArrayField(benefits);
 
-      
+        // Require admin re-approval whenever a job listing is edited
+        updates.moderationStatus = "pending";
+        updates.rejectionReason = "";
+        updates.reviewedAt = null;
+
         const updatedJob = await Job.findByIdAndUpdate(
             id,
             { $set: updates },
@@ -377,13 +395,14 @@ export const editJob = async (req, res, next) => {
 
         return res.status(200).json({
             success: true,
-            message: "Job details revised successfully",
+            message: "Job details revised and submitted for admin review.",
             job: updatedJob
         });
     } catch (error) {
         next(error);
     }
 };
+
 
 export const deleteJob = async (req, res, next) => {
     try {
@@ -403,11 +422,11 @@ export const deleteJob = async (req, res, next) => {
             });
         }
 
-        
+
         if (job.jobImage) {
             const publicId = getCloudinaryPublicId(job.jobImage);
             if (publicId) {
-                
+
                 cloudinary.uploader.destroy(publicId)
                     .then(result => console.log(`Deleted orphaned job image from Cloudinary: ${publicId}`))
                     .catch(err => console.error("Failed to clear cloud asset on job deletion:", err));
@@ -430,8 +449,8 @@ export const deleteJob = async (req, res, next) => {
 export const toggleJobStatus = async (req, res, next) => {
     try {
         const { id } = req.params;
-        
-        const userId = req.user?._id; 
+
+        const userId = req.user?._id;
 
         if (!mongoose.Types.ObjectId.isValid(id)) {
             res.status(400).json({
@@ -451,7 +470,7 @@ export const toggleJobStatus = async (req, res, next) => {
             return;
         }
 
-        
+
         if (!job.employer.equals(userId)) {
             res.status(403).json({
                 success: false,
@@ -460,11 +479,11 @@ export const toggleJobStatus = async (req, res, next) => {
             return;
         }
 
-        
+
         job.isOpen = !job.isOpen;
         await job.save();
 
-        
+
         res.status(200).json({
             success: true,
             message: `Job position successfully ${job.isOpen ? 're-opened for applications' : 'closed to new candidates'}.`,
@@ -473,7 +492,7 @@ export const toggleJobStatus = async (req, res, next) => {
 
     } catch (error) {
         console.error("Error inside toggleJobStatus controller pipeline execution:", error);
-      next(error)
+        next(error)
     }
 };
 

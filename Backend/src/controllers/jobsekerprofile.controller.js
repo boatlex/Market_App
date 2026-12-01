@@ -76,8 +76,12 @@ export const upsertJobSeekerProfile = async (req, res, next) => {
             district: district || "",
             location: location || "",
             phoneNumber: phoneNumber || "",
-            workMode: validatedWorkMode
+            workMode: validatedWorkMode,
+            moderationStatus: "pending",
+            rejectionReason: "",
+            reviewedAt: null,
         };
+
 
         if (req.body.experience !== undefined) updateData.experience = processedExperience;
         if (req.body.education !== undefined) updateData.education = processedEducation;
@@ -132,10 +136,10 @@ export const upsertJobSeekerProfile = async (req, res, next) => {
         ).populate("user", "firstName lastName profilePicture email");
 
         return res.status(200).json({
-            message: "Profile updated successfully!",
+            success: true,
+            message: "Profile submitted for admin review before publishing!",
             profile
         });
-
     } catch (error) {
         next(error);
     }
@@ -156,8 +160,10 @@ export const searchCandidatePool = async (req, res, next) => {
         } = req.query;
 
         const query = {
-            isSearchingForJob: true
+            isSearchingForJob: true,
+            moderationStatus: "approved",
         };
+
 
         if (keyword) {
             query.$text = { $search: String(keyword) };

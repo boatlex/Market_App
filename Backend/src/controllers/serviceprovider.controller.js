@@ -9,9 +9,9 @@ export const upsertServiceProviderProfile = async (req, res, next) => {
     try {
         const userId = req.user._id;
         const {
-            serviceId, 
+            serviceId,
             businessName,
-            category,      
+            category,
             serviceType,
             description,
             rate,
@@ -31,10 +31,10 @@ export const upsertServiceProviderProfile = async (req, res, next) => {
         }
 
         const updateData = {
-            user: userId, 
+            user: userId,
             businessName,
-            category: category.trim().toLowerCase(),         
-            serviceType: serviceType.trim().toLowerCase(), 
+            category: category.trim().toLowerCase(),
+            serviceType: serviceType.trim().toLowerCase(),
             description,
             pricing: {
                 rate: basis === 'contact for quote' ? 0 : (Number(rate) || 0),
@@ -46,8 +46,12 @@ export const upsertServiceProviderProfile = async (req, res, next) => {
             region,
             district,
             location,
-            availabilityStatus: availabilityStatus || "Available"
+            availabilityStatus: availabilityStatus || "Available",
+            moderationStatus: "pending",
+            rejectionReason: "",
+            reviewedAt: null,
         };
+
 
         const updatePayload = { $set: updateData };
 
@@ -92,7 +96,9 @@ export const upsertServiceProviderProfile = async (req, res, next) => {
 
         return res.status(200).json({
             success: true,
-            message: serviceId ? "Profile updated successfully!" : "New service posted successfully!",
+            message: serviceId
+                ? "Service updated and submitted for admin review!"
+                : "New service submitted for admin review before publishing!",
             profile: providerProfile
         });
 
@@ -107,16 +113,17 @@ export const searchServiceProviders = async (req, res, next) => {
             keyword,
             region,
             district,
-            category,     
-            serviceType,  
+            category,
+            serviceType,
             availabilityStatus,
             page = 1,
             limit = 10
         } = req.query;
 
-        const query = {};
+        const query = { moderationStatus: "approved" };
 
-    
+
+
         if (keyword) {
             query.$text = { $search: String(keyword) };
         }
@@ -171,19 +178,17 @@ export const getMyProviderProfile = async (req, res, next) => {
 
         const services = await ServiceProvider.find({ user: userId })
             .populate("user", "firstName lastName profilePicture email")
-            .sort({ createdAt: -1 }); 
+            .sort({ createdAt: -1 });
 
         return res.status(200).json({
             success: true,
-            data: services 
+            data: services
         });
 
     } catch (error) {
         next(error);
     }
 };
-
-
 
 export const getServiceProviderById = async (req, res, next) => {
     try {
@@ -194,7 +199,9 @@ export const getServiceProviderById = async (req, res, next) => {
         }
 
         const [provider, ratingStats] = await Promise.all([
-            ServiceProvider.findById(providerId).populate("user", "firstName lastName profilePicture email").lean(),
+            ServiceProvider.findById(providerId)
+                .populate("user", "firstName lastName profilePicture email")
+                .lean(),
             ServiceProviderReview.aggregate([
                 { $match: { provider: new mongoose.Types.ObjectId(providerId) } },
                 {
@@ -209,6 +216,17 @@ export const getServiceProviderById = async (req, res, next) => {
 
         if (!provider) {
             return res.status(404).json({ success: false, error: "Service provider profile not found." });
+        }
+
+        const ownerId = provider.user?._id?.toString() || provider.user?.toString();
+        const isOwner = req.user && ownerId === req.user._id.toString();
+        const isAdmin = req.user?.role === "admin";
+
+        if (provider.moderationStatus && provider.moderationStatus !== "approved" && !isOwner && !isAdmin) {
+            return res.status(404).json({
+                success: false,
+                error: "This service profile is currently under review or unavailable."
+            });
         }
 
         if (ratingStats.length > 0) {
@@ -258,7 +276,7 @@ export const deleteServiceProviderProfile = async (req, res, next) => {
         const userId = req.user._id;
 
         const providerProfile = await ServiceProvider.findOne({ user: userId });
-        
+
         if (!providerProfile) {
             return res.status(404).json({
                 success: false,
@@ -269,19 +287,19 @@ export const deleteServiceProviderProfile = async (req, res, next) => {
         if (providerProfile.portfolioImages && providerProfile.portfolioImages.length > 0) {
             try {
                 const deletePromises = providerProfile.portfolioImages.map((url) => {
-                 
+
                     const urlSegments = url.split("/");
                     const uploadIndex = urlSegments.indexOf("upload");
-                    const publicPathWithExtension = urlSegments.slice(uploadIndex + 2).join("/"); 
+                    const publicPathWithExtension = urlSegments.slice(uploadIndex + 2).join("/");
                     const publicId = publicPathWithExtension.split(".")[0];
-                    
+
                     return cloudinary.v2.uploader.destroy(publicId);
                 });
-                
+
                 await Promise.all(deletePromises);
             } catch (cloudinaryError) {
                 console.error("Cloudinary batch storage cleanup dropped:", cloudinaryError);
-                
+
             }
         }
 
@@ -293,7 +311,7 @@ export const deleteServiceProviderProfile = async (req, res, next) => {
         });
 
     } catch (error) {
-        next(error); 
+        next(error);
     }
 };
 

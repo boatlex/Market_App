@@ -2,6 +2,49 @@ import { Product } from "../models/product.model.js";
 import cloudinary from "../config/cloudinary.js"
 import { promises as fsPromises } from 'fs';
 
+const parseCarDetails = (rawCarDetails) => {
+    if (!rawCarDetails) return undefined;
+
+    const raw =
+        typeof rawCarDetails === "string"
+            ? JSON.parse(rawCarDetails)
+            : rawCarDetails;
+
+    if (!raw || typeof raw !== "object") return undefined;
+
+    let keyFeatures = [];
+    if (Array.isArray(raw.keyFeatures)) {
+        keyFeatures = raw.keyFeatures.map((f) => String(f).trim()).filter(Boolean);
+    } else if (typeof raw.keyFeatures === "string" && raw.keyFeatures.trim()) {
+        try {
+            const parsed = JSON.parse(raw.keyFeatures);
+            keyFeatures = Array.isArray(parsed)
+                ? parsed.map((f) => String(f).trim()).filter(Boolean)
+                : raw.keyFeatures.split(",").map((f) => f.trim()).filter(Boolean);
+        } catch {
+            keyFeatures = raw.keyFeatures.split(",").map((f) => f.trim()).filter(Boolean);
+        }
+    }
+
+    return {
+        model: raw.model ? String(raw.model).trim() : undefined,
+        yearOfManufacture:
+            raw.yearOfManufacture !== undefined && raw.yearOfManufacture !== ""
+                ? Number(raw.yearOfManufacture)
+                : undefined,
+        fuelType: raw.fuelType ? String(raw.fuelType).trim() : undefined,
+        engineSize: raw.engineSize ? String(raw.engineSize).trim() : undefined,
+        isRegistered:
+            raw.isRegistered !== undefined && raw.isRegistered !== ""
+                ? raw.isRegistered === true || raw.isRegistered === "true"
+                : undefined,
+        exchangePossible:
+            raw.exchangePossible !== undefined && raw.exchangePossible !== ""
+                ? raw.exchangePossible === true || raw.exchangePossible === "true"
+                : false,
+        keyFeatures,
+    };
+};
 
 export const createProduct = async (req, res, next) => {
     try {
@@ -10,6 +53,7 @@ export const createProduct = async (req, res, next) => {
             description,
             price,
             phoneNumber,
+            whatsappNumber,
             category,
             productType,
             region,
@@ -19,12 +63,16 @@ export const createProduct = async (req, res, next) => {
             warranty,
             brand,
             color,
-            condition
+            condition,
+            carDetails
         } = req.body;
 
         const sellerId = req.user?._id;
 
         if (!sellerId) {
+            if (req.files && req.files.length > 0) {
+                for (const file of req.files) await fsPromises.unlink(file.path).catch(() => { });
+            }
             return res.status(401).json({ success: false, message: "Unauthorized: Missing user session." });
         }
 
@@ -35,7 +83,6 @@ export const createProduct = async (req, res, next) => {
             }
             return res.status(400).json({ success: false, message: "All required text fields must be provided." });
         }
-
 
         const cleanPhone = phoneNumber.trim().replace(/\s+/g, '');
         if (!/^0\d{9}$/.test(cleanPhone)) {
@@ -50,6 +97,21 @@ export const createProduct = async (req, res, next) => {
             });
         }
 
+        let cleanWhatsapp;
+        if (whatsappNumber && String(whatsappNumber).trim()) {
+            cleanWhatsapp = String(whatsappNumber).trim().replace(/\s+/g, '');
+            if (!/^0\d{9}$/.test(cleanWhatsapp)) {
+                if (req.files && req.files.length > 0) {
+                    for (const file of req.files) {
+                        await fsPromises.unlink(file.path).catch(() => { });
+                    }
+                }
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid WhatsApp Number. It must be exactly 10 digits long and start with 0 (e.g., 0244000000)."
+                });
+            }
+        }
 
         if (!req.files || req.files.length === 0) {
             return res.status(400).json({ success: false, message: "At least one image file is required" });
@@ -85,12 +147,15 @@ export const createProduct = async (req, res, next) => {
             parsedDelivery = typeof delivery === 'string' ? JSON.parse(delivery) : delivery;
         }
 
+        const parsedCarDetails = parseCarDetails(carDetails);
+
         const product = await Product.create({
             seller: sellerId,
             name: name.trim(),
             description: description.trim(),
             price: parseFloat(price),
-            phoneNumber: cleanPhone, // 🛠️ Saves the sanitized 10-digit number variant
+            phoneNumber: cleanPhone,
+            whatsappNumber: cleanWhatsapp || undefined,
             productType,
             region,
             district,
@@ -101,10 +166,15 @@ export const createProduct = async (req, res, next) => {
             warranty: warranty ? warranty.trim() : undefined,
             brand: brand ? brand.trim() : undefined,
             color: color ? color.trim() : undefined,
-            condition
+            condition,
+            carDetails: parsedCarDetails,
         });
 
-        return res.status(201).json({ success: true, product });
+        return res.status(201).json({
+            success: true,
+            message: "Product submitted and is pending admin review before publishing.",
+            product,
+        });
 
     } catch (error) {
         console.error("Error Creating Product:", error);
@@ -118,11 +188,13 @@ export const createProduct = async (req, res, next) => {
         next(error);
     }
 };
+
 export const getFilteredProducts = async (req, res, next) => {
     try {
         const { search, region, category, condition, priceMin, priceMax } = req.query;
 
-        let query = {};
+        let query = { moderationStatus: "approved" };
+
 
         if (search) {
             query.name = { $regex: search, $options: "i" };
@@ -167,7 +239,8 @@ export const getProducts = async (req, res, next) => {
         const skip = (page - 1) * limit;
 
 
-        const filter = {};
+        const filter = { moderationStatus: "approved" };
+
 
         if (req.query.isAvailable === "true") {
             filter.isAvailable = true;
@@ -248,9 +321,21 @@ export const getProduct = async (req, res, next) => {
                 }
             })
 
-        if (!userProduct) return res.status(404).json({ error: "Product Not Found" })
+        if (!userProduct) {
+            return res.status(404).json({ success: false, message: "Product not found." });
+        }
 
-        res.status(200).json({ product: userProduct })
+        const sellerId = userProduct.seller?._id?.toString() || userProduct.seller?.toString();
+        const isOwner = req.user && sellerId === req.user._id.toString();
+        const isAdmin = req.user?.role === "admin";
+
+        if (userProduct.moderationStatus && userProduct.moderationStatus !== "approved" && !isOwner && !isAdmin) {
+            return res.status(404).json({
+                success: false,
+                message: "This product is currently under review or unavailable.",
+            });
+        }
+
     } catch (error) {
         next(error)
     }
@@ -283,7 +368,6 @@ export const getUserProducts = async (req, res, next) => {
         next(error);
     }
 };
-
 export const updateProduct = async (req, res, next) => {
     try {
         const {
@@ -291,6 +375,7 @@ export const updateProduct = async (req, res, next) => {
             description,
             price,
             phoneNumber,
+            whatsappNumber,
             category,
             productType,
             region,
@@ -301,6 +386,7 @@ export const updateProduct = async (req, res, next) => {
             color,
             delivery,
             condition,
+            carDetails,
             existingImages
         } = req.body;
 
@@ -338,7 +424,35 @@ export const updateProduct = async (req, res, next) => {
         if (name) product.name = name.trim();
         if (description) product.description = description.trim();
         if (price !== undefined) product.price = parseFloat(price);
-        if (phoneNumber !== undefined) product.phoneNumber = phoneNumber.trim();
+
+        if (phoneNumber !== undefined) {
+            const cleanPhone = phoneNumber.trim().replace(/\s+/g, '');
+            if (!/^0\d{9}$/.test(cleanPhone)) {
+                if (req.files) {
+                    for (const file of req.files) await fsPromises.unlink(file.path).catch(() => { });
+                }
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid Phone Number. It must be 10 digits starting with 0."
+                });
+            }
+            product.phoneNumber = cleanPhone;
+        }
+
+        if (whatsappNumber !== undefined) {
+            const cleanWhatsapp = whatsappNumber.trim().replace(/\s+/g, '');
+            if (cleanWhatsapp && !/^0\d{9}$/.test(cleanWhatsapp)) {
+                if (req.files) {
+                    for (const file of req.files) await fsPromises.unlink(file.path).catch(() => { });
+                }
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid WhatsApp Number. It must be 10 digits starting with 0."
+                });
+            }
+            product.whatsappNumber = cleanWhatsapp || undefined;
+        }
+
         if (category) product.category = category;
         if (productType) product.productType = productType;
         if (region) product.region = region;
@@ -352,6 +466,10 @@ export const updateProduct = async (req, res, next) => {
 
         if (delivery !== undefined) {
             product.delivery = typeof delivery === 'string' ? JSON.parse(delivery) : delivery;
+        }
+
+        if (carDetails !== undefined) {
+            product.carDetails = parseCarDetails(carDetails);
         }
 
         let parsedExisting = [];
@@ -414,8 +532,21 @@ export const updateProduct = async (req, res, next) => {
 
         product.images = finalImages;
 
+        // Require admin re-approval whenever a seller edits their product
+        if (!isAdmin) {
+            product.moderationStatus = "pending";
+            product.rejectionReason = "";
+            product.reviewedAt = null;
+        }
+
         await product.save();
-        return res.status(200).json({ success: true, product });
+        return res.status(200).json({
+            success: true,
+            message: isAdmin
+                ? "Product updated successfully."
+                : "Product updated and submitted for admin review.",
+            product,
+        });
 
     } catch (error) {
         console.error("Error Updating Product:", error);
@@ -427,6 +558,7 @@ export const updateProduct = async (req, res, next) => {
         next(error);
     }
 };
+
 
 export const deleteProduct = async (req, res, next) => {
     try {
@@ -481,13 +613,13 @@ export const deleteProduct = async (req, res, next) => {
 export const toggleAvailability = async (req, res, next) => {
     try {
         const { productId } = req.params;
-        
-        
+
+
         if (!req.user || !req.user._id) {
             return res.status(401).json({ success: false, message: "Authentication failed. Token missing or invalid." });
         }
-        
-        const userId = req.user._id.toString(); 
+
+        const userId = req.user._id.toString();
 
         const product = await Product.findById(productId);
 

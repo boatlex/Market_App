@@ -21,6 +21,8 @@ import {
     toggleUserVerification,
     getAllFeedback,
     updateFeedbackStatus,
+    getListingsForReview,
+    reviewListing,
 } from "../controllers/admin.controller.js";
 
 const router = express.Router();
@@ -43,27 +45,31 @@ router.get("/users", getAllUsers);
 router.patch("/users/:id/verify", validateObjectId, toggleUserVerification);
 router.delete("/users/:id", validateObjectId, adminDeleteUser);
 
-// 2. Products
+// 2. Pre-Publish Listing Review (Products, Providers, Jobs, Seek Job)
+router.get("/listings/review", getListingsForReview);
+router.patch("/listings/review/:type/:id", validateObjectId, reviewListing);
+
+// 3. Products
 router.get("/all-products", getAllProducts);
 router.delete("/delete/:id", validateObjectId, adminDeleteProduct);
 
-// 3. Service Providers & Reviews
+// 4. Service Providers & Reviews
 router.get("/providers", getAllServiceProviders);
 router.patch("/providers/:id/verify", validateObjectId, toggleProviderVerification);
 router.delete("/providers/:id", validateObjectId, adminDeleteServiceProvider);
 router.delete("/reviews/:id", validateObjectId, adminDeleteProviderReview);
 
-// 4. Jobs & Job Seekers
+// 5. Jobs & Job Seekers
 router.get("/jobs", getAllJobs);
 router.delete("/jobs/:id", validateObjectId, adminDeleteJob);
 router.get("/job-seekers", getAllJobSeekers);
 router.delete("/job-seekers/:id", validateObjectId, adminDeleteJobSeeker);
 
-// 5. Reports
+// 6. Reports
 router.get("/reports", getAllReports);
 router.patch("/reports/:id", validateObjectId, updateReportStatus);
 
-// 6. Feedback
+// 7. Feedback
 router.get("/feedback", getAllFeedback);
 router.patch("/feedback/:id/status", validateObjectId, updateFeedbackStatus);
 

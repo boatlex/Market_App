@@ -34,7 +34,7 @@ const feedbackSchema = new mongoose.Schema(
     status: {
       type: String,
       enum: ["new", "reviewed", "resolved"],
-      default: "new",
+      default: "pending",
     },
   },
   { timestamps: true }

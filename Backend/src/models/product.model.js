@@ -32,6 +32,18 @@ const productSchema = new mongoose.Schema({
             message: props => `${props.value} is not a valid 10-digit phone number!`
         }
     },
+    whatsappNumber: {
+        type: String,
+        trim: true,
+        validate: {
+            validator: function (v) {
+                if (!v) return true; 
+                return /^0\d{9}$/.test(v);
+            },
+            message: props => `${props.value} is not a valid 10-digit WhatsApp number!`
+        }
+    },
+
     category: {
         type: String,
         required: true,
@@ -99,6 +111,40 @@ const productSchema = new mongoose.Schema({
             message: '{VALUE} is not a valid product condition'
         }
     },
+    carDetails: {
+        model: {
+            type: String,
+            trim: true
+        },
+        yearOfManufacture: {
+            type: Number,
+            min: [1950, "Year of manufacture cannot be earlier than 1950"],
+            max: [new Date().getFullYear() + 1, "Year of manufacture cannot be in the far future"]
+        },
+        fuelType: {
+            type: String,
+            trim: true,
+            enum: {
+                values: ["Petrol", "Diesel", "Electric (EV)", "Hybrid"],
+                message: "{VALUE} is not a valid fuel type"
+            }
+        },
+        engineSize: {
+            type: String,
+            trim: true
+        },
+        isRegistered: {
+            type: Boolean
+        },
+        exchangePossible: {
+            type: Boolean,
+            default: false
+        },
+        keyFeatures: {
+            type: [String],
+            default: []
+        }
+    },
     comments: [
         {
             type: mongoose.Schema.Types.ObjectId,
@@ -110,7 +156,7 @@ const productSchema = new mongoose.Schema({
         default: true,
         index: true
     },
-     averageRating: {
+    averageRating: {
         type: Number,
         default: 0,
         min: 0,
@@ -120,12 +166,26 @@ const productSchema = new mongoose.Schema({
         type: Number,
         default: 0
     },
+    moderationStatus: {
+        type: String,
+        enum: ["pending", "approved", "rejected"],
+        default: "pending",
+        index: true,
+    },
+    rejectionReason: {
+        type: String,
+        trim: true,
+        default: "",
+    },
+    reviewedAt: {
+        type: Date,
+    },
 }, { timestamps: true });
+
 // 1. Existing text index remains for keyword inputs
 productSchema.index({ name: "text", description: "text" }, { weights: { name: 10, description: 5 } });
 
 // 2. PRIMARY COMBINED AD FEED FILTER (Covers general browsing, location changes, and sorting)
-// This ensures that even if 'category' is empty, query optimization triggers correctly from right to left variations
 productSchema.index({ isAvailable: 1, region: 1, district: 1, category: 1, createdAt: -1 });
 
 // 3. SPECIALIZED SPARE COMBINED INDEX (For specific category drilling directly from home grid)
@@ -133,6 +193,9 @@ productSchema.index({ isAvailable: 1, category: 1, productType: 1, createdAt: -1
 
 // 4. PRICE RANGE SPECIFIC QUERY SCANNING
 productSchema.index({ isAvailable: 1, price: 1, createdAt: -1 });
+
+// 5. CAR FILTERING INDEX
+productSchema.index({ isAvailable: 1, category: 1, "carDetails.fuelType": 1, "carDetails.yearOfManufacture": -1 });
 
 productSchema.index({ region: 1, district: 1 });
 

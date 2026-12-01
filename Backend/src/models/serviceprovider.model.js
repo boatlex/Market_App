@@ -11,7 +11,7 @@ const serviceProviderSchema = new mongoose.Schema({
         trim: true,
         required: [true, "Please add a business or trade name"]
     },
-     category: {
+    category: {
         type: String,
         required: true,
         trim: true,
@@ -29,11 +29,11 @@ const serviceProviderSchema = new mongoose.Schema({
         trim: true
     },
     pricing: {
-        rate: { type: Number, required: true, min: 0 }, 
+        rate: { type: Number, required: true, min: 0 },
         basis: {
             type: String,
             required: true,
-            enum: ["per hour", "per day"," per Week","per month","quarterly", "fixed project", "contact for quote"]
+            enum: ["per hour", "per day", "per Week", "per month", "quarterly", "fixed project", "contact for quote"]
         },
         currency: { type: String, default: "GHS", trim: true }
     },
@@ -53,6 +53,7 @@ const serviceProviderSchema = new mongoose.Schema({
         trim: true,
         validate: {
             validator: function (v) {
+                if (!v) return true;
                 return /^0\d{9}$/.test(v);
             },
             message: props => `${props.value} is not a valid 10-digit phone number!`
@@ -98,7 +99,22 @@ const serviceProviderSchema = new mongoose.Schema({
     isVerifiedProvider: {
         type: Boolean,
         default: false // Admin can change this to true after checking credentials
-    }
+    },
+    moderationStatus: {
+        type: String,
+        enum: ["pending", "approved", "rejected"],
+        default: "pending",
+        index: true,
+    },
+    rejectionReason: {
+        type: String,
+        trim: true,
+        default: "",
+    },
+    reviewedAt: {
+        type: Date,
+    },
+
 }, { timestamps: true });
 
 serviceProviderSchema.index({ region: 1, district: 1 });

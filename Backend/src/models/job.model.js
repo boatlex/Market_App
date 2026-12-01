@@ -111,6 +111,20 @@ const jobSchema = new mongoose.Schema({
         type: Number,
         default: 0
     },
+     moderationStatus: {
+        type: String,
+        enum: ["pending", "approved", "rejected"],
+        default: "pending",
+        index: true,
+    },
+    rejectionReason: {
+        type: String,
+        trim: true,
+        default: "",
+    },
+    reviewedAt: {
+        type: Date,
+    },
 }, { timestamps: true });
 
  

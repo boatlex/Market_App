@@ -314,8 +314,6 @@ export const deleteMyAccount = async (req, res, next) => {
         next(error);
     }
 };
-;
-
 export const getUserConnections = async (req, res, next) => {
     try {
         const { userId } = req.params;
