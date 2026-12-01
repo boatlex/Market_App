@@ -151,10 +151,14 @@ const ProductDetailsScreen = () => {
     }
     Linking.openURL(`tel:${product.phoneNumber}`);
   }
- const targetWhatsApp = product?.whatsappNumber || product?.phoneNumber;
-
+ 
   const handleWhatsAppSeller = () => {
-        const targetWhatsApp = product?.whatsappNumber || product?.phoneNumber;
+    if (!product?.isAvailable) {
+      Alert.alert("Notice", "This product has already been sold.");
+      return;
+    }
+
+    const targetWhatsApp = product?.whatsappNumber || product?.phoneNumber;
     if (!targetWhatsApp) {
       Alert.alert("Error", "Seller WhatsApp number is unavailable.");
       return;
@@ -481,11 +485,13 @@ const ProductDetailsScreen = () => {
               </View>
             )}
 
-                       {/* Vehicle / Car Specifications Section */}
+                        {/* Vehicle / Car Specifications Section */}
             {product.carDetails &&
               (product.carDetails.model ||
                 product.carDetails.yearOfManufacture ||
                 product.carDetails.fuelType ||
+                product.carDetails.transmission ||
+                product.carDetails.mileage !== undefined ||
                 product.carDetails.engineSize ||
                 product.carDetails.isRegistered !== undefined ||
                 product.carDetails.exchangePossible ||
@@ -529,6 +535,26 @@ const ProductDetailsScreen = () => {
                       </View>
                     )}
 
+                    {Boolean(product.carDetails.transmission) && (
+                      <View className="w-[48%] bg-white border border-gray-100 rounded-xl p-3">
+                        <Text className="text-[11px] text-gray-400 font-medium">
+                          Transmission
+                        </Text>
+                        <Text className="text-sm font-bold text-gray-900 mt-0.5">
+                          {product.carDetails.transmission}
+                        </Text>
+                      </View>
+                    )}
+
+                    {product.carDetails.mileage !== undefined && (
+                      <View className="w-[48%] bg-white border border-gray-100 rounded-xl p-3">
+                        <Text className="text-[11px] text-gray-400 font-medium">Mileage</Text>
+                        <Text className="text-sm font-bold text-gray-900 mt-0.5">
+                          {Number(product.carDetails.mileage).toLocaleString()} km
+                        </Text>
+                      </View>
+                    )}
+
                     {Boolean(product.carDetails.engineSize) && (
                       <View className="w-[48%] bg-white border border-gray-100 rounded-xl p-3">
                         <Text className="text-[11px] text-gray-400 font-medium">
@@ -567,7 +593,7 @@ const ProductDetailsScreen = () => {
                     </View>
                   </View>
 
-                  {product.carDetails.keyFeatures &&
+                  {Array.isArray(product.carDetails.keyFeatures) &&
                     product.carDetails.keyFeatures.length > 0 && (
                       <View className="mt-3.5 pt-3 border-t border-gray-200/70">
                         <Text className="text-xs font-bold text-gray-700 mb-2">
@@ -594,7 +620,6 @@ const ProductDetailsScreen = () => {
                     )}
                 </View>
               )}
-
 
             {/* Management Control Box (Renders conditionally for the item owner) */}
             {owner ? (

@@ -83,10 +83,32 @@ export const useCreateProduct = () => {
             
             return response.data;
         },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["products"] });
-            queryClient.invalidateQueries({ queryKey: ["products", "my-listings"] });
-            queryClient.invalidateQueries({ queryKey: ["my-all-ads"] });
+        onSuccess: async (response) => {
+            const newProduct = response?.product;
+
+            if (newProduct) {
+                queryClient.setQueryData(["products", "my-listings"], (old: any) => {
+                    if (!old?.products) return old;
+                    return {
+                        ...old,
+                        products: [newProduct, ...old.products],
+                    };
+                });
+
+                queryClient.setQueryData(["my-all-ads"], (old: any) => {
+                    if (!old?.products) return old;
+                    return {
+                        ...old,
+                        products: [newProduct, ...old.products],
+                    };
+                });
+            }
+
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ["products"] }),
+                queryClient.invalidateQueries({ queryKey: ["products", "my-listings"] }),
+                queryClient.invalidateQueries({ queryKey: ["my-all-ads"] }),
+            ]);
         },
     });
 

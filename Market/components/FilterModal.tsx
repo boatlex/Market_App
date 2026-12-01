@@ -3,7 +3,7 @@ import { View, Text, Modal, TouchableOpacity, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { FormInput } from './FormInput';
 import { FormDropdown } from './FormDropdown';
-import { FuelType } from '../types';
+import { FuelType, TransmissionType } from '../types';
 
 interface FilterModalProps {
     visible: boolean;
@@ -19,6 +19,7 @@ interface FilterModalProps {
 }
 
 const FUEL_TYPE_OPTIONS: FuelType[] = ['Petrol', 'Diesel', 'Electric (EV)', 'Hybrid'];
+const TRANSMISSION_OPTIONS: TransmissionType[] = ['Automatic', 'Manual'];
 
 const isVehicleCategory = (category?: string, productType?: string) => {
     const combined = `${category || ''} ${productType || ''}`.toLowerCase();
@@ -59,6 +60,16 @@ export const FilterModal = ({
             [field]: prev[field] === value ? '' : value,
         }));
     };
+
+    const hasActiveCarFilters = Boolean(
+        tempFilters.fuelType ||
+        tempFilters.transmission ||
+        tempFilters.maxMileage ||
+        tempFilters.minYear ||
+        tempFilters.maxYear ||
+        tempFilters.isRegistered ||
+        tempFilters.exchangePossible
+    );
 
     return (
         <Modal visible={visible} animationType="slide" transparent>
@@ -145,16 +156,14 @@ export const FilterModal = ({
                                             Vehicle Specifications
                                         </Text>
                                     </View>
-                                    {(tempFilters.fuelType ||
-                                        tempFilters.minYear ||
-                                        tempFilters.maxYear ||
-                                        tempFilters.isRegistered ||
-                                        tempFilters.exchangePossible) && (
+                                    {hasActiveCarFilters && (
                                         <TouchableOpacity
                                             onPress={() =>
                                                 setTempFilters((prev: any) => ({
                                                     ...prev,
                                                     fuelType: '',
+                                                    transmission: '',
+                                                    maxMileage: '',
                                                     minYear: '',
                                                     maxYear: '',
                                                     isRegistered: '',
@@ -167,6 +176,37 @@ export const FilterModal = ({
                                             </Text>
                                         </TouchableOpacity>
                                     )}
+                                </View>
+
+                                                            {/* Transmission Pills */}
+                                <View>
+                                    <Text className="text-xs font-semibold text-gray-700 mb-2">
+                                        Transmission
+                                    </Text>
+                                    <View className="flex-row space-x-2">
+                                        {TRANSMISSION_OPTIONS.map((gear) => {
+                                            const active = tempFilters.transmission === gear;
+                                            return (
+                                                <TouchableOpacity
+                                                    key={gear}
+                                                    onPress={() => toggleChipValue('transmission', gear)}
+                                                    className={`flex-1 h-10 rounded-xl items-center justify-center border ${
+                                                        active
+                                                            ? 'bg-green-50 border-green-500'
+                                                            : 'bg-white border-gray-200'
+                                                    }`}
+                                                >
+                                                    <Text
+                                                        className={`text-xs font-semibold ${
+                                                            active ? 'text-green-600' : 'text-gray-700'
+                                                        }`}
+                                                    >
+                                                        {gear}
+                                                    </Text>
+                                                </TouchableOpacity>
+                                            );
+                                        })}
+                                    </View>
                                 </View>
 
                                 {/* Fuel Type Pills */}
@@ -200,7 +240,23 @@ export const FilterModal = ({
                                     </View>
                                 </View>
 
-                                                             {/* Year of Manufacture Range */}
+                                {/* Maximum Mileage (km) */}
+                                <View>
+                                    <Text className="text-xs font-semibold text-gray-700 mb-1">
+                                        Max Mileage (km)
+                                    </Text>
+                                    <FormInput
+                                        label=""
+                                        placeholder="e.g. 100000"
+                                        keyboardType="numeric"
+                                        value={tempFilters.maxMileage || ''}
+                                        onChangeText={(text) =>
+                                            updateFilterField('maxMileage', text.replace(/[^0-9]/g, ''))
+                                        }
+                                    />
+                                </View>
+
+                                {/* Year of Manufacture Range */}
                                 <View>
                                     <Text className="text-xs font-semibold text-gray-700 mb-1">
                                         Year of Manufacture
@@ -268,7 +324,7 @@ export const FilterModal = ({
                                     </View>
                                 </View>
 
-                                {/* Exchange Possible Toggle */}
+                                                               {/* Exchange Possible Toggle */}
                                 <TouchableOpacity
                                     onPress={() =>
                                         updateFilterField(
@@ -357,44 +413,6 @@ export const FilterModal = ({
                                             : 'bg-white border-gray-200'
                                     }`}
                                 >
-                                                                      <Text
-                                        className={`font-semibold text-xs ${
-                                            tempFilters.isAvailable === '' || tempFilters.isAvailable === undefined
-                                                ? 'text-green-600'
-                                                : 'text-gray-700'
-                                        }`}
-                                    >
-                                        All Items
-                                    </Text>
-                                </TouchableOpacity>
-
-                                {/* Option B: Available Only */}
-                                <TouchableOpacity
-                                    onPress={() => updateFilterField('isAvailable', 'true')}
-                                    className={`flex-1 h-11 rounded-xl items-center justify-center border ${
-                                        tempFilters.isAvailable === 'true'
-                                            ? 'bg-green-50 border-green-500'
-                                            : 'bg-white border-gray-200'
-                                    }`}
-                                >
-                                    <Text
-                                        className={`font-semibold text-xs ${
-                                            tempFilters.isAvailable === 'true' ? 'text-green-600' : 'text-gray-700'
-                                        }`}
-                                    >
-                                        Available
-                                    </Text>
-                                </TouchableOpacity>
-
-                                {/* Option C: Sold Out */}
-                                <TouchableOpacity
-                                    onPress={() => updateFilterField('isAvailable', 'false')}
-                                    className={`flex-1 h-11 rounded-xl items-center justify-center border ${
-                                        tempFilters.isAvailable === 'false'
-                                            ? 'bg-green-50 border-green-500'
-                                            : 'bg-white border-gray-200'
-                                    }`}
-                                >
                                     <Text
                                         className={`font-semibold text-xs ${
                                             tempFilters.isAvailable === 'false' ? 'text-green-600' : 'text-gray-700'
@@ -429,7 +447,6 @@ export const FilterModal = ({
         </Modal>
     );
 };
-
 
 
 

@@ -8,6 +8,7 @@ export type ReviewRating = 1 | 2 | 3 | 4 | 5;
 export type PricingBasis = 'per hour' | 'per day' | 'per week' | 'per month' | 'quarterly' | 'fixed project' | 'contact for quote';
 export type AvailabilityStatus = 'Available' | 'Busy' | 'Away';
 export type FuelType = 'Petrol' | 'Diesel' | 'Electric (EV)' | 'Hybrid';
+export type TransmissionType = 'Automatic' | 'Manual';
 export type UserRole = 'user' | 'admin';
 export type ProductCondition =
     | 'New'
@@ -205,15 +206,19 @@ export interface DeliveryTimeline {
     to?: string;
 }
 
+
 export interface CarDetails {
     model?: string;
     yearOfManufacture?: number;
     fuelType?: FuelType;
+    transmission?: TransmissionType;
+    mileage?: number;
     engineSize?: string;
     isRegistered?: boolean;
     exchangePossible?: boolean;
     keyFeatures?: string[];
 }
+
 export interface Product extends ModerationFields {
     _id: string;
     seller: string | User;

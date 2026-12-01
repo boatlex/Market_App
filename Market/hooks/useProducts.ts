@@ -1,6 +1,6 @@
 import { api } from '../lib/api';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Product } from '../types'
+import { Product } from '../types';
 
 interface GetProductsResponse {
   success: boolean;
@@ -26,12 +26,13 @@ export interface ProductFilters {
   maxPrice?: string;
   isAvailable?: string;
   fuelType?: string;
+  transmission?: string;
+  maxMileage?: string;
   minYear?: string;
   maxYear?: string;
   isRegistered?: string;
   exchangePossible?: string;
 }
-
 
 const useProducts = (filters: ProductFilters) => {
   const {
@@ -41,30 +42,28 @@ const useProducts = (filters: ProductFilters) => {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-    refetch
+    refetch,
   } = useInfiniteQuery({
-    queryKey: ["products", filters],
+    queryKey: ['products', filters],
     initialPageParam: 1,
     queryFn: async ({ pageParam = 1 }) => {
       const activeParams = Object.entries(filters).reduce((acc, [key, value]) => {
-        if (value !== undefined && value !== null && value !== "") {
+        if (value !== undefined && value !== null && value !== '') {
           acc[key] = value;
         }
         return acc;
       }, {} as Record<string, any>);
 
-      const { data } = await api.get<GetProductsResponse>("/products", {
-        params: { ...activeParams, page: pageParam, limit: activeParams.limit || 10 }
+      const { data } = await api.get<GetProductsResponse>('/products', {
+        params: { ...activeParams, page: pageParam, limit: activeParams.limit || 10 },
       });
       return data;
     },
-    // Determines the next page query parameter index sequentially
     getNextPageParam: (lastPage) => {
       return lastPage.pagination.hasNextPage ? lastPage.pagination.currentPage + 1 : undefined;
-    }
+    },
   });
 
-  // Flatten the array of pages into a single continuous list of products
   const results = data?.pages.flatMap((page) => page.products) || [];
 
   return {
@@ -74,7 +73,7 @@ const useProducts = (filters: ProductFilters) => {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-    refetch
+    refetch,
   };
 };
 

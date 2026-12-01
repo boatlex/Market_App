@@ -91,11 +91,42 @@ export const useUpdateProduct = () => {
 
             return response.data;
         },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["products"] });
-            queryClient.invalidateQueries({ queryKey: ["products", "my-listings"] });
-            queryClient.invalidateQueries({ queryKey: ["my-all-ads"] });
-            queryClient.invalidateQueries({ queryKey: ["product-detail"] });
+        onSuccess: async (response, variables) => {
+            const updatedProduct = response?.product;
+
+            if (updatedProduct) {
+                // 1. Immediately update the single product detail cache
+                queryClient.setQueryData(["products", variables.productId], updatedProduct);
+
+                // 2. Immediately replace the updated item in my-listings cache
+                queryClient.setQueryData(["products", "my-listings"], (old: any) => {
+                    if (!old?.products) return old;
+                    return {
+                        ...old,
+                        products: old.products.map((p: any) =>
+                            String(p._id) === String(updatedProduct._id) ? updatedProduct : p
+                        ),
+                    };
+                });
+
+                // 3. Immediately replace the updated item in my-all-ads cache
+                queryClient.setQueryData(["my-all-ads"], (old: any) => {
+                    if (!old?.products) return old;
+                    return {
+                        ...old,
+                        products: old.products.map((p: any) =>
+                            String(p._id) === String(updatedProduct._id) ? updatedProduct : p
+                        ),
+                    };
+                });
+            }
+
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ["products"] }),
+                queryClient.invalidateQueries({ queryKey: ["products", variables.productId] }),
+                queryClient.invalidateQueries({ queryKey: ["products", "my-listings"] }),
+                queryClient.invalidateQueries({ queryKey: ["my-all-ads"] }),
+            ]);
         },
     });
 

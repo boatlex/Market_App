@@ -43,6 +43,7 @@ const MyAddsScreen = () => {
     deletingAdId,
   } = useMyAllAds();
 
+
   const handleBack = () => {
     if (router.canGoBack()) {
       router.back();
@@ -170,17 +171,34 @@ const MyAddsScreen = () => {
     : 'Sold / Invisible';
 
   const isThisItemDeleting = deletingAdId === item._id;
+const rawImage = Array.isArray(item.images) ? item.images[0] : item.images;
+const imageUri = typeof rawImage === 'string' && rawImage.trim().length > 0 ? rawImage : null;
+const safeImageUri =
+  imageUri ||
+  (typeof displayImage === 'string' && displayImage.trim().length > 0
+    ? displayImage
+    : null);
 
   return (
     <View className="w-full max-w-2xl self-center">
       <View className="bg-white border border-gray-100 rounded-2xl p-3 mb-3.5 shadow-sm">
         <View className="flex-row items-center">
-          <Image
-            source={{ uri: displayImage }}
-            style={{ width: 80, height: 80, borderRadius: 12 }}
-            contentFit="cover"
-            cachePolicy="disk"
-          />
+            {safeImageUri ? (
+            <Image
+              source={{ uri: safeImageUri }}
+              style={{ width: 80, height: 80, borderRadius: 12 }}
+              contentFit="cover"
+              cachePolicy="disk"
+            />
+          ) : (
+            <View
+              style={{ width: 80, height: 80, borderRadius: 12 }}
+              className="bg-gray-100 items-center justify-center"
+            >
+              <Ionicons name="image-outline" size={26} color="#9CA3AF" />
+            </View>
+          )}
+
 
           <View className="flex-1 ml-4 justify-between min-h-[80px] py-0.5">
             <View>

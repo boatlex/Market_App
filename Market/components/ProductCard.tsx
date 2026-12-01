@@ -32,6 +32,8 @@ export const ProductCard = ({ item, onPress, onFavoriteToggle, cardWidth }: Prod
     car &&
       (car.yearOfManufacture ||
         car.fuelType ||
+        car.transmission ||
+        car.mileage !== undefined ||
         car.engineSize ||
         car.isRegistered !== undefined ||
         car.exchangePossible)
@@ -132,10 +134,24 @@ export const ProductCard = ({ item, onPress, onFavoriteToggle, cardWidth }: Prod
                 </Text>
               </View>
             )}
+            {Boolean(car.transmission) && (
+              <View className="bg-emerald-50 px-1.5 py-0.5 rounded">
+                <Text className="text-[9px] font-semibold text-emerald-700">
+                  {car.transmission}
+                </Text>
+              </View>
+            )}
             {Boolean(car.fuelType) && (
               <View className="bg-blue-50 px-1.5 py-0.5 rounded">
                 <Text className="text-[9px] font-semibold text-blue-700">
                   {car.fuelType}
+                </Text>
+              </View>
+            )}
+            {car.mileage !== undefined && (
+              <View className="bg-gray-100 px-1.5 py-0.5 rounded">
+                <Text className="text-[9px] font-semibold text-gray-700">
+                  {Number(car.mileage).toLocaleString()} km
                 </Text>
               </View>
             )}
