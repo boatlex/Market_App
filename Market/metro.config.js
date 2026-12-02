@@ -9,6 +9,10 @@ baseConfig.maxWorkers = 2;
 const config = withNativeWind(baseConfig, { input: "./global.css" });
 
 const shimPath = path.resolve(__dirname, "react-native-web-shim.js");
+const webImageViewPath = path.resolve(
+  __dirname,
+  "components/CrossPlatformImageView.web.tsx"
+);
 const defaultResolveRequest = config.resolver.resolveRequest;
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {
@@ -25,12 +29,13 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
     };
   }
 
-  if (platform === "web" && moduleName === "react-native-image-viewing") {
+  if (
+    platform === "web" &&
+    moduleName === "react-native-image-viewing" &&
+    context.originModulePath !== webImageViewPath
+  ) {
     return {
-      filePath: path.resolve(
-        __dirname,
-        "components/CrossPlatformImageView.web.tsx"
-      ),
+      filePath: webImageViewPath,
       type: "sourceFile",
     };
   }

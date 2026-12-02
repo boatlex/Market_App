@@ -1,5 +1,5 @@
 import { View, Text, Alert, TouchableOpacity, KeyboardAvoidingView, ScrollView, Platform, Dimensions, Linking, ActivityIndicator } from 'react-native'
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useRef } from 'react'
 import useProducts from '../../hooks/useProducts'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useProduct } from '../../hooks/useProduct'
@@ -19,6 +19,7 @@ import ItemReviewsSection from '../../components/reviews/ItemsReviewsSection'
 import RelatedProductCard from '../../components/product/RelatedProductCard'
 import { useWindowDimensions } from 'react-native'
 import useFollow from '../../hooks/useFollow';
+import { useTrackContactClick } from '../../hooks/useTrackContactClick'
 
 // const { width } = Dimensions.get("window")
 
@@ -31,6 +32,9 @@ const ProductDetailsScreen = () => {
 
   const { data: product, isError, isLoading } = useProduct(id)
   const { results: allProducts = [] } = useProducts({ limit: 30 });
+
+  const { mutate: trackContactClick } = useTrackContactClick();
+  const contactedRef = useRef(false);
 
   const { user } = useAuth()
   const toggleMutation = useToggleAvailability()
@@ -140,6 +144,13 @@ const ProductDetailsScreen = () => {
       .slice(0, 6);
   }, [allProducts, product]);
 
+  const recordContactIntent = () => {
+    if (!owner && product?._id && !contactedRef.current) {
+      contactedRef.current = true;
+      trackContactClick(product._id);
+    }
+  };
+
   const handleCallSeller = () => {
     if (!product?.isAvailable) {
       Alert.alert("Notice", "This product has already been sold.");
@@ -149,9 +160,10 @@ const ProductDetailsScreen = () => {
       Alert.alert("Error", "Seller phone number is unavailable.");
       return;
     }
+    recordContactIntent()
     Linking.openURL(`tel:${product.phoneNumber}`);
   }
- 
+
   const handleWhatsAppSeller = () => {
     if (!product?.isAvailable) {
       Alert.alert("Notice", "This product has already been sold.");
@@ -175,15 +187,16 @@ const ProductDetailsScreen = () => {
     const whatsappUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
 
     if (Platform.OS === 'web') {
+      recordContactIntent()
       Linking.openURL(whatsappUrl);
       return;
     }
 
 
-
     Linking.canOpenURL(whatsappUrl)
       .then((supported) => {
         if (supported) {
+          recordContactIntent()
           return Linking.openURL(whatsappUrl);
         } else {
           Alert.alert("Error", "WhatsApp is not installed on your device.");
@@ -485,7 +498,7 @@ const ProductDetailsScreen = () => {
               </View>
             )}
 
-                        {/* Vehicle / Car Specifications Section */}
+            {/* Vehicle / Car Specifications Section */}
             {product.carDetails &&
               (product.carDetails.model ||
                 product.carDetails.yearOfManufacture ||
@@ -572,11 +585,10 @@ const ProductDetailsScreen = () => {
                           Registration
                         </Text>
                         <Text
-                          className={`text-sm font-bold mt-0.5 ${
-                            product.carDetails.isRegistered
-                              ? 'text-emerald-600'
-                              : 'text-amber-600'
-                          }`}
+                          className={`text-sm font-bold mt-0.5 ${product.carDetails.isRegistered
+                            ? 'text-emerald-600'
+                            : 'text-amber-600'
+                            }`}
                         >
                           {product.carDetails.isRegistered ? 'Registered' : 'Unregistered'}
                         </Text>
@@ -624,14 +636,42 @@ const ProductDetailsScreen = () => {
             {/* Management Control Box (Renders conditionally for the item owner) */}
             {owner ? (
               <View className="mb-6 p-4 bg-gray-50 border border-gray-100 rounded-2xl">
-                <Text className="text-gray-950 font-bold text-sm mb-2">Listing Dashboard Controls</Text>
+                <Text className="text-gray-950 font-bold text-sm mb-3">Listing Dashboard Controls</Text>
+
+                {/* Engagement Stats Row */}
+                <View className="flex-row gap-2 mb-3">
+                  <View className="flex-1 bg-white p-3 rounded-xl border border-gray-100 items-center">
+                    <Ionicons name="eye-outline" size={18} color="#4B5563" />
+                    <Text className="text-base font-bold text-gray-950 mt-1">
+                      {(product?.views ?? 0).toLocaleString()}
+                    </Text>
+                    <Text className="text-xs text-gray-500">Views</Text>
+                  </View>
+
+                  <View className="flex-1 bg-white p-3 rounded-xl border border-gray-100 items-center">
+                    <Ionicons name="heart-outline" size={18} color="#EF4444" />
+                    <Text className="text-base font-bold text-gray-950 mt-1">
+                      {(product?.wishlistCount ?? 0).toLocaleString()}
+                    </Text>
+                    <Text className="text-xs text-gray-500">Saves</Text>
+                  </View>
+
+                  <View className="flex-1 bg-white p-3 rounded-xl border border-gray-100 items-center">
+                    <Ionicons name="call-outline" size={18} color="#2563EB" />
+                    <Text className="text-base font-bold text-gray-950 mt-1">
+                      {(product?.contactClicks ?? 0).toLocaleString()}
+                    </Text>
+                    <Text className="text-xs text-gray-500">Contacts</Text>
+                  </View>
+                </View>
+
                 <TouchableOpacity
                   disabled={toggleMutation.isPending}
                   onPress={handleStatusUpdate}
                   activeOpacity={0.8}
                   className={`h-11 rounded-xl flex-row items-center justify-center gap-2 border ${product.isAvailable
-                    ? 'bg-amber-50 border-amber-200'
-                    : 'bg-emerald-50 border-emerald-200'
+                      ? 'bg-amber-50 border-amber-200'
+                      : 'bg-emerald-50 border-emerald-200'
                     }`}
                 >
                   {toggleMutation.isPending ? (
@@ -643,7 +683,10 @@ const ProductDetailsScreen = () => {
                         size={18}
                         color={product.isAvailable ? "#B45309" : "#047857"}
                       />
-                      <Text style={{ color: product.isAvailable ? "#B45309" : "#047857" }} className="font-bold text-sm">
+                      <Text
+                        style={{ color: product.isAvailable ? "#B45309" : "#047857" }}
+                        className="font-bold text-sm"
+                      >
                         {product.isAvailable ? "Mark as Sold Out" : "Re-activate Listing"}
                       </Text>
                     </>
@@ -660,6 +703,7 @@ const ProductDetailsScreen = () => {
                       Alert.alert("Error", "Seller information is unavailable.");
                       return;
                     }
+                    recordContactIntent();
                     router.push({ pathname: "/chat" as any, params: { userId: String(targetSellerId) } });
                   }}
                   activeOpacity={0.8}

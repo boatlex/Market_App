@@ -1,11 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { Alert, View, Platform } from 'react-native';
+import { Alert, View, Platform, TouchableOpacity } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { useLocalSearchParams } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import SafeScreen from '../../components/SafeScreen';
 import Header from '../../components/Header';
 import SeekJobForm from '../../components/lookForJob/SeekJobForm';
+import ProfileMenuDrawer from '../../components/profile/ProfileMenuDrawer';
+import { useAuth } from '../../contexts/authContext';
+import useNotifications from '../../hooks/useNotifications';
 
 export interface SelectedFileMeta {
     uri: string;
@@ -16,7 +20,12 @@ export interface SelectedFileMeta {
 
 const SeekJobAdScreen = () => {
     const params = useLocalSearchParams();
+    const { user } = useAuth();
+    const { unreadCount } = useNotifications();
+    const isAdmin = user?.role === 'admin';
+
     const [showModal, setShowModal] = useState(true);
+    const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [editingSeekJob, setEditingSeekJob] = useState<any | null>(null);
     const [images, setImages] = useState<SelectedFileMeta[]>([]);
     const [resumeFile, setResumeFile] = useState<SelectedFileMeta | null>(null);
@@ -146,13 +155,28 @@ const SeekJobAdScreen = () => {
         setResumeFile(null);
     };
 
-       return (
+    return (
         <SafeScreen>
             <View
                 className="flex-1 bg-white overflow-hidden"
                 style={Platform.OS === 'web' ? { height: '100vh' as any } : undefined}
             >
-                <Header title={editingSeekJob ? 'Edit Profile' : 'Create Profile'} />
+                {/* Header with Menu Drawer Trigger */}
+                <View className="flex-row items-center justify-between pr-4 bg-white">
+                    <View className="flex-1">
+                        <Header title={editingSeekJob ? 'Edit Profile' : 'Create Profile'} />
+                    </View>
+
+                    <TouchableOpacity
+                        onPress={() => setIsMenuOpen(true)}
+                        className="w-9 h-9 rounded-full bg-gray-100 items-center justify-center relative"
+                    >
+                        <Ionicons name="menu-outline" size={20} color="#111827" />
+                        {unreadCount > 0 && (
+                            <View className="w-2.5 h-2.5 rounded-full bg-red-500 absolute top-1.5 right-1.5" />
+                        )}
+                    </TouchableOpacity>
+                </View>
 
                 <SeekJobForm
                     showModal={showModal}
@@ -168,9 +192,16 @@ const SeekJobAdScreen = () => {
                     pickResume={pickResume}
                     removeResume={removeResume}
                 />
+
+                <ProfileMenuDrawer
+                    visible={isMenuOpen}
+                    onClose={() => setIsMenuOpen(false)}
+                    isAdmin={isAdmin}
+                    unreadCount={unreadCount}
+                />
             </View>
         </SafeScreen>
     );
-}
+};
 
-export default SeekJobAdScreen
+export default SeekJobAdScreen;

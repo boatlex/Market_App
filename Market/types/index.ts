@@ -241,12 +241,14 @@ export interface Product extends ModerationFields {
     carDetails?: CarDetails;
     comments: Comment[];
     isAvailable: boolean;
+    views?: number;
+    wishlistCount?: number;
+    contactClicks?: number;
     averageRating: number;
     totalReviews: number;
     createdAt: string;
     updatedAt: string;
 }
-
 
 export interface Report {
     _id: string;

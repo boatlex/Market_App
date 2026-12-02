@@ -19,7 +19,7 @@ const useWishList = () => {
       return data.wishList
     }
   })
- 
+
   // 2. Add to Wishlist Mutation
   const addToWishListMutation = useMutation({
     mutationFn: async (productId: string) => {
@@ -37,9 +37,10 @@ const useWishList = () => {
       const { data } = await api.delete<WishListResponse>(`/users/wishList/${productId}`)
       return data.wishList
     },
-    onSuccess: (data) => {
-      // Optimistic update: Directly update the cache with the backend's new list
-      queryClient.setQueryData(['wishlist'], data)
+    onSuccess: (data, productId) => {
+      //optimistic update
+      queryClient.setQueryData(['wishlist'], data);
+      queryClient.invalidateQueries({ queryKey: ['product', productId] });
     },
   })
 
@@ -50,6 +51,10 @@ const useWishList = () => {
 
   // Helper: Toggle wishlist status
   const toggleWishList = (productId: string) => {
+
+    if (addToWishListMutation.isPending || removeFromWishListMutation.isPending) {
+      return;
+    }
     if (isInWishList(productId)) {
       removeFromWishListMutation.mutate(productId)
     } else {
@@ -67,9 +72,9 @@ const useWishList = () => {
     removeFromWishList: removeFromWishListMutation.mutate,
     isInWishList,
     wishListCount: wishList?.length || 0,
-    isAddingToWishList: addToWishListMutation.isPending, 
-    isRemovingFromWishList: removeFromWishListMutation.isPending 
-      ? removeFromWishListMutation.variables 
+    isAddingToWishList: addToWishListMutation.isPending,
+    isRemovingFromWishList: removeFromWishListMutation.isPending
+      ? removeFromWishListMutation.variables
       : null
   }
 }
