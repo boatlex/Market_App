@@ -120,15 +120,29 @@ export const addToWishList = async (req, res, next) => {
             return res.status(400).json({ message: "Product ID is required" });
         }
 
-        const updatedUser = await User.findByIdAndUpdate(
-            userId,
-            { $addToSet: { wishList: productId } },
-            { returnDocument: 'after' }
-        ).populate('wishList');
+        // 1. Add to user's wishList atomically
+        const updateResult = await User.updateOne(
+            { _id: userId },
+            { $addToSet: { wishList: productId } }
+        );
 
-        if (!updatedUser) {
+        if (updateResult.matchedCount === 0) {
             return res.status(404).json({ message: "User not found" });
         }
+
+        // 2. Increment Product.wishlistCount only if it was newly added
+        if (updateResult.modifiedCount > 0) {
+            await Product.findByIdAndUpdate(
+                productId,
+                { $inc: { wishlistCount: 1 } },
+                { timestamps: false }
+            );
+        }
+
+        // 3. Return the populated wishList just like before
+        const updatedUser = await User.findById(userId)
+            .select("wishList")
+            .populate("wishList");
 
         res.status(200).json({
             message: "Product added to wishlist successfully",
@@ -161,20 +175,39 @@ export const getWishList = async (req, res, next) => {
     }
 };
 
+
 export const removeFromWishList = async (req, res, next) => {
     try {
         const { productId } = req.params;
         const userId = req.user._id;
 
-        const updatedUser = await User.findByIdAndUpdate(
-            userId,
-            { $pull: { wishList: productId } },
-            { returnDocument: 'after' }
-        ).populate('wishList');
+        if (!productId) {
+            return res.status(400).json({ message: "Product ID is required" });
+        }
 
-        if (!updatedUser) {
+        // 1. Pull from user's wishList atomically
+        const updateResult = await User.updateOne(
+            { _id: userId },
+            { $pull: { wishList: productId } }
+        );
+
+        if (updateResult.matchedCount === 0) {
             return res.status(404).json({ message: "User not found" });
         }
+
+        // 2. Decrement Product.wishlistCount only if it was actually removed (and keep >= 0)
+        if (updateResult.modifiedCount > 0) {
+            await Product.findOneAndUpdate(
+                { _id: productId, wishlistCount: { $gt: 0 } },
+                { $inc: { wishlistCount: -1 } },
+                { timestamps: false }
+            );
+        }
+
+        // 3. Return the populated wishList just like before
+        const updatedUser = await User.findById(userId)
+            .select("wishList")
+            .populate("wishList");
 
         res.status(200).json({
             message: "Product removed from wishlist successfully",
@@ -185,6 +218,7 @@ export const removeFromWishList = async (req, res, next) => {
         next(error); 
     }
 };
+
 
 export const deleteMyAccount = async (req, res, next) => {
     try {

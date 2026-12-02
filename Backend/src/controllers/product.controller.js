@@ -378,7 +378,7 @@ export const getProduct = async (req, res, next) => {
 
         // Increment view count only for approved listings viewed by non-owners
         if (!isOwner && (!userProduct.moderationStatus || userProduct.moderationStatus === "approved")) {
-            Product.findByIdAndUpdate(productId, { $inc: { views: 1 } }).catch(() => {});
+            Product.findByIdAndUpdate(productId, { $inc: { views: 1 } }, { timestamps: false }).catch(() => {});
         }
 
         return res.status(200).json({
@@ -697,7 +697,7 @@ export const toggleAvailability = async (req, res, next) => {
 
 export const getTrendingProducts = async (req, res, next) => {
     try {
-        const limit = Math.min(parseInt(req.query.limit, 10) || 10, 20);
+        const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 20);
         const matchStage = {
             moderationStatus: "approved",
             isAvailable: true,
@@ -746,6 +746,132 @@ export const getTrendingProducts = async (req, res, next) => {
             success: true,
             products: trendingProducts,
         });
+    } catch (error) {
+        next(error);
+    }
+};
+// export const getTrendingProducts = async (req, res, next) => {
+//     try {
+//         const limit = Math.min(parseInt(req.query.limit, 10) || 10, 20);
+//         const now = new Date();
+//         const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+//         const baseMatch = {
+//             moderationStatus: "approved",
+//             isAvailable: true,
+//         };
+
+//         if (req.query.region) {
+//             baseMatch.region = String(req.query.region);
+//         }
+
+//         const buildTrendingPipeline = (matchCondition, resultLimit) => [
+//             { $match: matchCondition },
+//             {
+//                 $addFields: {
+//                     ageInHours: {
+//                         $max: [
+//                             0,
+//                             {
+//                                 $divide: [
+//                                     { $subtract: [now, "$createdAt"] },
+//                                     1000 * 60 * 60,
+//                                 ],
+//                             },
+//                         ],
+//                     },
+//                     engagementScore: {
+//                         $add: [
+//                             { $ifNull: ["$views", 0] },
+//                             { $multiply: [{ $ifNull: ["$wishlistCount", 0] }, 4] },
+//                             { $multiply: [{ $ifNull: ["$contactClicks", 0] }, 5] },
+//                         ],
+//                     },
+//                 },
+//             },
+//             {
+//                 $addFields: {
+//                     trendingScore: {
+//                         $divide: [
+//                             { $add: ["$engagementScore", 10] },
+//                             { $pow: [{ $add: [{ $divide: ["$ageInHours", 24] }, 2] }, 1.2] },
+//                         ],
+//                     },
+//                 },
+//             },
+//             { $sort: { trendingScore: -1, createdAt: -1 } },
+//             { $limit: resultLimit },
+//             {
+//                 $project: {
+//                     ageInHours: 0,
+//                     engagementScore: 0,
+//                     trendingScore: 0,
+//                 },
+//             },
+//         ];
+
+//         // 1. Primary query: last 30 days
+//         let trendingProducts = await Product.aggregate(
+//             buildTrendingPipeline(
+//                 { ...baseMatch, createdAt: { $gte: thirtyDaysAgo } },
+//                 limit
+//             )
+//         );
+
+//         // 2. Fallback query: backfill with older listings if under limit
+//         if (trendingProducts.length < limit) {
+//             const remaining = limit - trendingProducts.length;
+//             const excludedIds = trendingProducts.map((item) => item._id);
+
+//             const fallbackProducts = await Product.aggregate(
+//                 buildTrendingPipeline(
+//                     {
+//                         ...baseMatch,
+//                         _id: { $nin: excludedIds },
+//                         createdAt: { $lt: thirtyDaysAgo },
+//                     },
+//                     remaining
+//                 )
+//             );
+
+//             trendingProducts = [...trendingProducts, ...fallbackProducts];
+//         }
+
+//         await Product.populate(trendingProducts, {
+//             path: "seller",
+//             select: "firstName lastName profilePicture",
+//         });
+
+//         return res.status(200).json({
+//             success: true,
+//             products: trendingProducts,
+//         });
+//     } catch (error) {
+//         next(error);
+//     }
+// };
+export const incrementContactClick = async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        const userId = req.user?._id?.toString();
+
+        const product = await Product.findById(id).select("seller moderationStatus");
+        if (!product) {
+            return res.status(404).json({ success: false, message: "Product not found" });
+        }
+
+        const isOwner = userId && product.seller?.toString() === userId;
+        const isApproved = !product.moderationStatus || product.moderationStatus === "approved";
+
+        if (!isOwner && isApproved) {
+            await Product.findByIdAndUpdate(
+                id,
+                { $inc: { contactClicks: 1 } },
+                { timestamps: false }
+            );
+        }
+
+        return res.status(200).json({ success: true });
     } catch (error) {
         next(error);
     }

@@ -10,7 +10,8 @@ import {
     createProduct,
     updateProduct,
     deleteProduct,
-    toggleAvailability
+    toggleAvailability,
+    incrementContactClick
 } from "../controllers/product.controller.js";
 
 const router = express.Router();
@@ -28,7 +29,9 @@ router.post("/", protectRoute, upload.array("images", 3), createProduct);
 router.put("/:id", protectRoute, upload.array("images", 3), updateProduct);
 router.delete("/:id", protectRoute, deleteProduct);
 
+// 4. PARAMETERIZED PRODUCT PATHS
 router.get("/:productId", protectRoute, getProduct);
 router.patch("/:productId/toggle-availability", protectRoute, toggleAvailability);
+router.post("/:productId/contact-click", protectRoute, incrementContactClick);
 
 export default router;
