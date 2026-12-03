@@ -72,6 +72,8 @@ export interface CreateProductVariables extends ProductSubschemaFields {
     name: string;
     description: string;
     price: number | string;
+    maxPrice?: number | string;
+    priceType?: "fixed" | "range" | "contact";
     phoneNumber: string;
     whatsappNumber?: string;
     category: string;
@@ -80,6 +82,7 @@ export interface CreateProductVariables extends ProductSubschemaFields {
     district: string;
     location: string;
     condition: string;
+    conditions?: string[];
     images: PickerImage[];
     warranty?: string;
     brand?: string;
@@ -131,6 +134,12 @@ export const useCreateProduct = () => {
             formData.append("name", data.name);
             formData.append("description", data.description);
             formData.append("price", String(data.price));
+            if (data.maxPrice !== undefined && data.maxPrice !== "") {
+                formData.append("maxPrice", String(data.maxPrice));
+            }
+            if (data.priceType) {
+                formData.append("priceType", data.priceType);
+            }
             formData.append("phoneNumber", data.phoneNumber);
             if (data.whatsappNumber) {
                 formData.append("whatsappNumber", data.whatsappNumber);
@@ -141,6 +150,9 @@ export const useCreateProduct = () => {
             formData.append("district", data.district);
             formData.append("location", data.location);
             formData.append("condition", data.condition);
+            if (data.conditions && data.conditions.length > 0) {
+                formData.append("conditions", JSON.stringify(data.conditions));
+            }
 
             if (data.warranty) formData.append("warranty", data.warranty);
             if (data.brand) formData.append("brand", data.brand);

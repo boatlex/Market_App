@@ -136,15 +136,29 @@ export const PRODUCT_CATEGORIES = [
     "Agriculture & Food",
     "Babies & Kids Items",
     "Sports, Arts & Outdoors",
+    "Enterprise",
     "Posted Jobs",
     "Find Job",
     "Services",
     "Other",
 ] as const;
 
+export const SPECIAL_ROUTE_CATEGORIES = [
+    "Posted Jobs",
+    "Find Job",
+    "Services",
+] as const;
+
+export const LISTING_PRODUCT_CATEGORIES = PRODUCT_CATEGORIES.filter(
+    (category) => !SPECIAL_ROUTE_CATEGORIES.includes(category as any)
+);
+
+
 export type Category = typeof PRODUCT_CATEGORIES[number];
 
-export const SUB_CATEGORIES_BY_CATEGORY: Record<Category, string[]> = {
+export const SUB_CATEGORIES_BY_CATEGORY: Partial<
+  Record<(typeof PRODUCT_CATEGORIES)[number], string[]>
+> = {
     "Electronics": [
         "Laptops & Computers", "TVs & Smart Displays", "Audio & Sound Systems",
         "Cameras & Camcorders", "Video Game Consoles", "Computer Accessories"
@@ -199,19 +213,18 @@ export const SUB_CATEGORIES_BY_CATEGORY: Record<Category, string[]> = {
         "Bicycles & Cycling Accessories", "Books & Stationery", "Art & Collectibles"
     ],
 
-    "Posted Jobs": ["Full-Time Corporate", "Part-Time & Shift Work", "Contract & Freelance Projects",
-        "Artisan & Trade Openings", "Remote & Tech Roles", "Internships & Entry-Level", "NGO & Government Jobs"
-    ],
-    "Find Job": [
-        "Administrative & HR", "Sales & Marketing", "Tech & Software Engineering", "Accounting & Finance",
-        "Teaching & Education", "Healthcare & Medical", "Driving, Logistics & Delivery",
-        "Construction & Engineering", "Hospitality & Catering", "Security & Housekeeping"
-    ],
-
-    "Services": [
-        "Freelance & Professional Services", "Car Rentals & Transport Services", "Legal Services",
-        "Event Planning & Catering", "Repair & Installation Services",
-        "Recruitment Services", "Health & Beauty Services", "Fitnass & Personal Training Services"
+    Enterprise: [
+        "Office Furniture & Workstations",
+        "POS Systems & Retail Hardware",
+        "Commercial Kitchen & Restaurant Equipment",
+        "Solar & Backup Power Systems",
+        "Security, CCTV & Access Control",
+        "Networking & Server Equipment",
+        "Packaging & Printing Supplies",
+        "Salon & Barbershop Equipment",
+        "Wholesale & Bulk Inventory",
+        "Spare Parts",
+        "Hardware",
     ],
     "Other": [
         "General Items", "Miscellaneous"
@@ -241,7 +254,7 @@ export const CATEGORY_CONFIG: Record<
     "Find Job": { icon: "search-outline", color: "#16a34a", bgColor: "bg-emerald-50" },
     "Services": { icon: "build-outline", color: "#d97706", bgColor: "bg-amber-50" },
 
-  "Other": { icon: "ellipsis-horizontal-circle", color: "#6b7280", bgColor: "bg-gray-50" },
+    "Other": { icon: "ellipsis-horizontal-circle", color: "#6b7280", bgColor: "bg-gray-50" },
 };
 
 import { ProductSubschemaFields } from '../../hooks/usecreateProduct';

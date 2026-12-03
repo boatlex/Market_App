@@ -2,12 +2,12 @@ import { View, Text, TouchableOpacity, ScrollView, Alert, ActivityIndicator } fr
 import React from 'react'
 import SafeScreen from '../../components/SafeScreen'
 import useWishList from '../../hooks/useWishlist'
-import { router } from 'expo-router'
+import { router, Href } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { Image } from 'expo-image'
 import ErrorUi from '../../components/ErrorUi'
 import LoadingUi from '../../components/LoadingUi'
-import { Href } from 'expo-router'
+import { getProductCardMeta, ProductCardSpecsStrip } from '../../components/product/ProductCardSpecsStrip'
 
 const FavoritesScreen = () => {
   const {
@@ -92,12 +92,13 @@ const FavoritesScreen = () => {
             {wishList.map((item) => {
               const isThisItemRemoving = isRemovingFromWishList === item._id; 
               const displayImage = item?.images && item.images.length > 0 ? item.images[0] : null;
+              const { specs } = getProductCardMeta(item);
 
               return (
                 <TouchableOpacity
                   key={item._id}
                   className='bg-white rounded-3xl mb-3 overflow-hidden border border-gray-100 shadow-sm'
-                  onPress={() => router.push(`/product/${item._id}` as Href)} // Kept singular to match filesystem route structure
+                  onPress={() => router.push(`/product/${item._id}` as Href)}
                 >
                   <View className='flex-row p-4 relative'>
                     
@@ -121,6 +122,9 @@ const FavoritesScreen = () => {
                         <Text numberOfLines={1} className="text-gray-500 text-[10px] font-medium uppercase tracking-wide">
                           {item.category} • {item.productType}
                         </Text>
+
+                        {/* Compact Subschema Spec Chips */}
+                        <ProductCardSpecsStrip specs={specs} maxChips={3} />
                       </View>
 
                       {/* Card Metric Sub-footer */}

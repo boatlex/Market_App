@@ -480,6 +480,8 @@ export interface Product extends ModerationFields {
     name: string;
     description: string;
     price: number;
+    maxPrice?: number;
+    priceType?: 'fixed' | 'range' | 'contact';
     phoneNumber: string;
     whatsappNumber?: string;
     category: string;
@@ -493,6 +495,7 @@ export interface Product extends ModerationFields {
     brand?: string;
     color?: string;
     condition?: ProductCondition;
+    conditions?: ProductCondition[];
 
     carDetails?: CarDetails;
     shoeDetails?: ShoeDetails;
@@ -522,7 +525,6 @@ export interface Product extends ModerationFields {
     kidsBabyDetails?: KidsBabyDetails;
     sportsOutdoorDetails?: SportsOutdoorDetails;
     mediaArtDetails?: MediaArtDetails;
-  
 
     comments: Comment[];
     isAvailable: boolean;
@@ -534,6 +536,7 @@ export interface Product extends ModerationFields {
     createdAt: string;
     updatedAt: string;
 }
+
 
 
 

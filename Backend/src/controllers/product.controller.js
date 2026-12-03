@@ -2,6 +2,33 @@ import { Product } from "../models/product.model.js";
 import cloudinary from "../config/cloudinary.js";
 import { promises as fsPromises } from "fs";
 
+const extractCloudinaryPublicId = (imageUrl) => {
+    if (!imageUrl || typeof imageUrl !== "string") return null;
+
+    try {
+        // Match everything after "/upload/" (skipping optional version segment like "v1712345678/")
+        // and strip the file extension
+        const uploadMarker = "/upload/";
+        const uploadIndex = imageUrl.indexOf(uploadMarker);
+        if (uploadIndex === -1) return null;
+
+        let pathAfterUpload = imageUrl.slice(uploadIndex + uploadMarker.length);
+
+        // Remove version prefix (e.g., v1700000000/) if present
+        pathAfterUpload = pathAfterUpload.replace(/^v\d+\//, "");
+
+        // Remove file extension (.jpg, .png, .webp, etc.)
+        const lastDotIndex = pathAfterUpload.lastIndexOf(".");
+        if (lastDotIndex !== -1) {
+            pathAfterUpload = pathAfterUpload.slice(0, lastDotIndex);
+        }
+
+        return pathAfterUpload || null;
+    } catch {
+        return null;
+    }
+};
+
 const ALL_DETAIL_KEYS = [
     "carDetails",
     "shoeDetails",
@@ -68,6 +95,23 @@ const BOOLEAN_FIELDS = new Set([
     "offersHomeService",
     "isCertifiedOrLicensed",
 ]);
+const parseConditionsField = (rawConditions, fallbackCondition) => {
+    let list = [];
+    if (Array.isArray(rawConditions)) {
+        list = rawConditions.filter(Boolean);
+    } else if (typeof rawConditions === "string" && rawConditions.trim()) {
+        try {
+            const parsed = JSON.parse(rawConditions);
+            list = Array.isArray(parsed) ? parsed.filter(Boolean) : [rawConditions.trim()];
+        } catch {
+            list = rawConditions.split(",").map((s) => s.trim()).filter(Boolean);
+        }
+    }
+    if (list.length === 0 && fallbackCondition) {
+        list = [fallbackCondition];
+    }
+    return list;
+};
 
 // Helper to normalize arrays (handles JSON strings, comma-separated strings, or arrays)
 const normalizeArrayField = (val) => {
@@ -153,12 +197,15 @@ const cleanupTempFiles = async (files) => {
     }
 };
 
+
 export const createProduct = async (req, res, next) => {
     try {
         const {
             name,
             description,
             price,
+            maxPrice,
+            priceType = "fixed",
             phoneNumber,
             whatsappNumber,
             category,
@@ -171,6 +218,7 @@ export const createProduct = async (req, res, next) => {
             brand,
             color,
             condition,
+            conditions,
         } = req.body;
 
         const sellerId = req.user?._id;
@@ -180,22 +228,36 @@ export const createProduct = async (req, res, next) => {
             return res.status(401).json({ success: false, message: "Unauthorized: Missing user session." });
         }
 
-        // 1. Core Field Presence Guard (allows price = 0 for Jobs/Services)
+        const parsedConditions = parseConditionsField(conditions, condition);
+        const primaryCondition = parsedConditions[0] || condition;
+
+        const isContactPrice = priceType === "contact";
+        const isRangePrice = priceType === "range";
+
+        // 1. Core Field Presence Guard
         if (
             !name ||
             !description ||
-            price === undefined ||
-            price === "" ||
+            (!isContactPrice && (price === undefined || price === "")) ||
+            (isRangePrice && (maxPrice === undefined || maxPrice === "")) ||
             !phoneNumber ||
             !category ||
             !productType ||
             !region ||
             !district ||
             !location ||
-            !condition
+            !primaryCondition
         ) {
             await cleanupTempFiles(req.files);
             return res.status(400).json({ success: false, message: "All required text fields must be provided." });
+        }
+
+        if (isRangePrice && parseFloat(maxPrice) < parseFloat(price)) {
+            await cleanupTempFiles(req.files);
+            return res.status(400).json({
+                success: false,
+                message: "Maximum price cannot be less than minimum price.",
+            });
         }
 
         const cleanPhone = phoneNumber.trim().replace(/\s+/g, "");
@@ -256,7 +318,9 @@ export const createProduct = async (req, res, next) => {
             seller: sellerId,
             name: name.trim(),
             description: description.trim(),
-            price: parseFloat(price),
+            price: isContactPrice ? 0 : parseFloat(price),
+            maxPrice: isRangePrice && maxPrice ? parseFloat(maxPrice) : undefined,
+            priceType,
             phoneNumber: cleanPhone,
             whatsappNumber: cleanWhatsapp || undefined,
             productType,
@@ -269,7 +333,8 @@ export const createProduct = async (req, res, next) => {
             warranty: warranty ? warranty.trim() : undefined,
             brand: brand ? brand.trim() : undefined,
             color: color ? color.trim() : undefined,
-            condition,
+            condition: primaryCondition,
+            conditions: parsedConditions,
             ...parsedSubschemas,
         });
 
@@ -288,6 +353,7 @@ export const createProduct = async (req, res, next) => {
         next(error);
     }
 };
+
 
 export const getFilteredProducts = async (req, res, next) => {
     try {
@@ -335,29 +401,12 @@ export const getFilteredProducts = async (req, res, next) => {
 // ==========================================
 export const updateProduct = async (req, res, next) => {
     try {
-        const { id } = req.params;
-        const sellerId = req.user?._id;
-
-        if (!sellerId) {
-            await cleanupTempFiles(req.files);
-            return res.status(401).json({ success: false, message: "Unauthorized: Missing user session." });
-        }
-
-        const product = await Product.findById(id);
-        if (!product) {
-            await cleanupTempFiles(req.files);
-            return res.status(404).json({ success: false, message: "Product not found." });
-        }
-
-        if (!product.seller.equals(sellerId)) {
-            await cleanupTempFiles(req.files);
-            return res.status(403).json({ success: false, message: "You are not authorized to update this listing." });
-        }
-
         const {
             name,
             description,
             price,
+            maxPrice,
+            priceType,
             phoneNumber,
             whatsappNumber,
             category,
@@ -365,121 +414,211 @@ export const updateProduct = async (req, res, next) => {
             region,
             district,
             location,
-            delivery,
             warranty,
             brand,
             color,
+            delivery,
             condition,
-            isAvailable,
+            conditions,
             existingImages,
         } = req.body;
 
-        // Validate phone numbers if provided
+        const { id } = req.params;
+        const databaseUser = req.user;
+
+        if (!databaseUser) {
+            await cleanupTempFiles(req.files);
+            return res.status(401).json({ success: false, message: "Unauthorized: Session missing." });
+        }
+
+        const product = await Product.findById(id);
+        if (!product) {
+            await cleanupTempFiles(req.files);
+            return res.status(404).json({ success: false, message: "Product Not Found" });
+        }
+
+        const isOwner = product.seller.equals(databaseUser._id);
+        const isAdmin = databaseUser.role === "admin";
+
+        if (!isOwner && !isAdmin) {
+            await cleanupTempFiles(req.files);
+            return res.status(403).json({
+                success: false,
+                message: "Forbidden: You do not have permission to modify this product.",
+            });
+        }
+
+        if (name) product.name = name.trim();
+        if (description) product.description = description.trim();
+
+        // Handle flexible pricing modes (fixed | range | contact)
+        const effectivePriceType = priceType || product.priceType || "fixed";
+        if (priceType) product.priceType = priceType;
+
+        if (effectivePriceType === "contact") {
+            product.price = 0;
+            product.maxPrice = undefined;
+        } else if (effectivePriceType === "range") {
+            const nextMin = price !== undefined && price !== "" ? parseFloat(price) : product.price;
+            const nextMax = maxPrice !== undefined && maxPrice !== "" ? parseFloat(maxPrice) : product.maxPrice;
+
+            if (nextMax === undefined || Number.isNaN(nextMax)) {
+                await cleanupTempFiles(req.files);
+                return res.status(400).json({
+                    success: false,
+                    message: "Maximum price is required when using Price Range.",
+                });
+            }
+            if (nextMax < nextMin) {
+                await cleanupTempFiles(req.files);
+                return res.status(400).json({
+                    success: false,
+                    message: "Maximum price cannot be less than minimum price.",
+                });
+            }
+            product.price = nextMin;
+            product.maxPrice = nextMax;
+        } else {
+            if (price !== undefined && price !== "") {
+                product.price = parseFloat(price);
+            }
+            product.maxPrice = undefined;
+        }
+
         if (phoneNumber !== undefined) {
-            const cleanPhone = String(phoneNumber).trim().replace(/\s+/g, "");
+            const cleanPhone = phoneNumber.trim().replace(/\s+/g, "");
             if (!/^0\d{9}$/.test(cleanPhone)) {
                 await cleanupTempFiles(req.files);
                 return res.status(400).json({
                     success: false,
-                    message: "Invalid Phone Number. It must be exactly 10 digits long and start with 0."
+                    message: "Invalid Phone Number. It must be 10 digits starting with 0.",
                 });
             }
             product.phoneNumber = cleanPhone;
         }
 
         if (whatsappNumber !== undefined) {
-            const trimmedWhatsapp = String(whatsappNumber).trim().replace(/\s+/g, "");
-            if (!trimmedWhatsapp) {
-                product.whatsappNumber = undefined;
-            } else if (!/^0\d{9}$/.test(trimmedWhatsapp)) {
+            const cleanWhatsapp = whatsappNumber.trim().replace(/\s+/g, "");
+            if (cleanWhatsapp && !/^0\d{9}$/.test(cleanWhatsapp)) {
                 await cleanupTempFiles(req.files);
                 return res.status(400).json({
                     success: false,
-                    message: "Invalid WhatsApp Number. It must be exactly 10 digits long and start with 0."
+                    message: "Invalid WhatsApp Number. It must be 10 digits starting with 0.",
                 });
-            } else {
-                product.whatsappNumber = trimmedWhatsapp;
             }
+            product.whatsappNumber = cleanWhatsapp || undefined;
         }
 
-        // Parse updated subschemas before uploading any new images
-        const parsedSubschemas = parseAllDetailSubschemas(req.body);
-
-        // Handle retained existing images + newly uploaded images
-        let retainedImages = product.images;
-        if (existingImages !== undefined) {
-            retainedImages = typeof existingImages === "string"
-                ? JSON.parse(existingImages)
-                : existingImages;
-        }
-
-        let newUploadedUrls = [];
-        if (req.files && req.files.length > 0) {
-            try {
-                const uploadPromises = req.files.map(async (file) => {
-                    const normalizedPath = file.path.replace(/\\/g, "/");
-                    return await cloudinary.uploader.upload(normalizedPath, {
-                        folder: "products",
-                        upload_preset: "images"
-                    });
-                });
-
-                const uploadResults = await Promise.all(uploadPromises);
-                newUploadedUrls = uploadResults.map((result) => result.secure_url);
-            } catch (uploadError) {
-                await cleanupTempFiles(req.files);
-                throw uploadError;
-            }
-        }
-
-        await cleanupTempFiles(req.files);
-
-        const combinedImages = [...retainedImages, ...newUploadedUrls];
-        if (combinedImages.length === 0) {
-            return res.status(400).json({ success: false, message: "A product must have at least one image." });
-        }
-
-        // Update core fields
-        if (name) product.name = name.trim();
-        if (description) product.description = description.trim();
-        if (price !== undefined && price !== "") product.price = parseFloat(price);
         if (category) product.category = category;
         if (productType) product.productType = productType;
         if (region) product.region = region;
         if (district) product.district = district;
-        if (location) product.location = location.trim();
-        if (warranty !== undefined) product.warranty = warranty ? warranty.trim() : undefined;
-        if (brand !== undefined) product.brand = brand ? brand.trim() : undefined;
-        if (color !== undefined) product.color = color ? color.trim() : undefined;
-        if (condition) product.condition = condition;
-        if (isAvailable !== undefined) {
-            product.isAvailable = isAvailable === true || isAvailable === "true";
+        if (location) product.location = location;
+
+        // Handle single or multi-select conditions (for Enterprise shops)
+        if (conditions !== undefined) {
+            const parsedConditions = parseConditionsField(conditions, condition || product.condition);
+            product.conditions = parsedConditions;
+            if (parsedConditions.length > 0) {
+                product.condition = parsedConditions[0];
+            }
+        } else if (condition) {
+            product.condition = condition;
+            product.conditions = [condition];
         }
+
+        if (warranty !== undefined) product.warranty = warranty;
+        if (brand !== undefined) product.brand = brand;
+        if (color !== undefined) product.color = color;
 
         if (delivery !== undefined) {
             product.delivery = typeof delivery === "string" ? JSON.parse(delivery) : delivery;
         }
 
-        product.images = combinedImages;
+        // Parse incoming subschemas using your shared helper & clear stale subschemas
+        const incomingSubschemas = parseAllDetailSubschemas(req.body);
+        const incomingKeys = Object.keys(incomingSubschemas);
 
-        // If new subschema details were submitted, clear stale subschemas and apply the new one
-        if (Object.keys(parsedSubschemas).length > 0) {
-            for (const key of ALL_DETAIL_KEYS) {
-                product[key] = parsedSubschemas[key] || undefined;
+        if (incomingKeys.length > 0) {
+            for (const detailKey of ALL_DETAIL_KEYS) {
+                if (incomingSubschemas[detailKey]) {
+                    product[detailKey] = incomingSubschemas[detailKey];
+                } else if (product[detailKey]) {
+                    product[detailKey] = undefined;
+                }
             }
         }
 
-        // Reset moderation status on significant edits so admins can re-verify
-        product.moderationStatus = "pending";
+        let parsedExisting = [];
+        if (existingImages !== undefined) {
+            if (typeof existingImages === "string") {
+                try {
+                    const parsed = JSON.parse(existingImages);
+                    parsedExisting = Array.isArray(parsed) ? parsed : [parsed].filter(Boolean);
+                } catch {
+                    parsedExisting = [existingImages].filter(Boolean);
+                }
+            } else if (Array.isArray(existingImages)) {
+                parsedExisting = existingImages;
+            }
+        }
+
+        let finalImages = [...parsedExisting];
+        const imagesToDelete = product.images.filter((imgUrl) => !parsedExisting.includes(imgUrl));
+
+        for (const imgUrl of imagesToDelete) {
+            try {
+                const publicId = extractCloudinaryPublicId(imgUrl);
+                if (publicId) {
+                    await cloudinary.uploader.destroy(publicId, { resource_type: "image" });
+                }
+            } catch (cloudinaryErr) {
+                console.error("Failed to delete unused asset from Cloudinary:", cloudinaryErr.message);
+            }
+        }
+
+        if (req.files && req.files.length > 0) {
+            const totalImageCount = finalImages.length + req.files.length;
+            if (totalImageCount > 3) {
+                await cleanupTempFiles(req.files);
+                return res.status(400).json({
+                    success: false,
+                    message: `Maximum 3 images allowed. You have ${finalImages.length} active images and tried adding ${req.files.length} more.`,
+                });
+            }
+
+            const uploadPromises = req.files.map((file) => {
+                const normalizedPath = file.path.replace(/\\/g, "/");
+                return cloudinary.uploader.upload(normalizedPath, {
+                    folder: "products",
+                    upload_preset: "images",
+                });
+            });
+
+            const uploadResults = await Promise.all(uploadPromises);
+            const newImageUrls = uploadResults.map((result) => result.secure_url);
+
+            finalImages = [...finalImages, ...newImageUrls];
+            await cleanupTempFiles(req.files);
+        }
+
+        product.images = finalImages;
+
+        // Require admin re-approval whenever a seller edits their product
+        if (!isAdmin) {
+            product.moderationStatus = "pending";
+            product.rejectionReason = "";
+            product.reviewedAt = null;
+        }
 
         await product.save();
-
         return res.status(200).json({
             success: true,
-            message: "Product updated successfully and submitted for review.",
+            message: isAdmin
+                ? "Product updated successfully."
+                : "Product updated and submitted for admin review.",
             product,
         });
-
     } catch (error) {
         console.error("Error Updating Product:", error);
         await cleanupTempFiles(req.files);
@@ -490,29 +629,55 @@ export const updateProduct = async (req, res, next) => {
     }
 };
 
+
+
 // ==========================================
 // GET SINGLE PRODUCT BY ID
 // ==========================================
 export const getProduct = async (req, res, next) => {
     try {
-        const { id } = req.params;
+        const { productId } = req.params;
 
-        const product = await Product.findByIdAndUpdate(
-            id,
-            { $inc: { views: 1 } },
-            { new: true }
-        ).populate("seller", "name profilePicture phoneNumber whatsappNumber createdAt");
+        const userProduct = await Product.findById(productId)
+            .populate("seller", "firstName lastName profilePicture")
+            .populate({
+                path: "comments",
+                populate: {
+                    path: "user",
+                    select: "firstName lastName profilePicture"
+                }
+            });
 
-        if (!product) {
+        if (!userProduct) {
             return res.status(404).json({ success: false, message: "Product not found." });
+        }
+
+        const sellerId = userProduct.seller?._id?.toString() || userProduct.seller?.toString();
+        const isOwner = req.user && sellerId === req.user._id.toString();
+        const isAdmin = req.user?.role === "admin";
+
+        if (
+            userProduct.moderationStatus &&
+            userProduct.moderationStatus !== "approved" &&
+            !isOwner &&
+            !isAdmin
+        ) {
+            return res.status(404).json({
+                success: false,
+                message: "This product is currently under review or unavailable.",
+            });
+        }
+
+        // Increment view count only for approved listings viewed by non-owners
+        if (!isOwner && (!userProduct.moderationStatus || userProduct.moderationStatus === "approved")) {
+            Product.findByIdAndUpdate(productId, { $inc: { views: 1 } }, { timestamps: false }).catch(() => {});
         }
 
         return res.status(200).json({
             success: true,
-            product,
+            product: userProduct,
         });
     } catch (error) {
-        console.error("Error Fetching Product:", error);
         next(error);
     }
 };
@@ -522,18 +687,27 @@ export const getProduct = async (req, res, next) => {
 // ==========================================
 export const getUserProducts = async (req, res, next) => {
     try {
-        const sellerId = req.user?._id;
-        if (!sellerId) {
-            return res.status(401).json({ success: false, message: "Unauthorized: Missing user session." });
+
+        const databaseUser = req.user;
+
+        if (!databaseUser) {
+            return res.status(404).json({ success: false, error: "User Not Found" });
         }
 
-        const products = await Product.find({ seller: sellerId }).sort({ createdAt: -1 });
+        // 2. Query products using the cleanly available database User ID
+        const products = await Product.find({ seller: databaseUser._id })
+            .sort({ createdAt: -1 })
+            .populate("seller", "firstName lastName profilePicture")
+            .populate({
+                path: "comments",
+                populate: {
+                    path: "user",
+                    select: "firstName lastName profilePicture"
+                }
+            });
 
-        return res.status(200).json({
-            success: true,
-            count: products.length,
-            products,
-        });
+        return res.status(200).json({ success: true, products });
+
     } catch (error) {
         console.error("Error Fetching User Products:", error);
         next(error);
@@ -561,17 +735,33 @@ export const deleteProduct = async (req, res, next) => {
             return res.status(403).json({ success: false, message: "You are not authorized to delete this listing." });
         }
 
+        // Delete all associated images from Cloudinary
+        if (Array.isArray(product.images) && product.images.length > 0) {
+            const publicIds = product.images
+                .map((url) => extractCloudinaryPublicId(url))
+                .filter(Boolean);
+
+            if (publicIds.length > 0) {
+                await Promise.allSettled(
+                    publicIds.map((publicId) =>
+                        cloudinary.uploader.destroy(publicId, { resource_type: "image" })
+                    )
+                );
+            }
+        }
+
         await product.deleteOne();
 
         return res.status(200).json({
             success: true,
-            message: "Product deleted successfully.",
+            message: "Product and associated images deleted successfully.",
         });
     } catch (error) {
         console.error("Error Deleting Product:", error);
         next(error);
     }
 };
+
 
 // ==========================================
 // GET ALL APPROVED & AVAILABLE PRODUCTS (Feed)
@@ -596,6 +786,15 @@ export const getProducts = async (req, res, next) => {
             moderationStatus: "approved",
             isAvailable: true,
         };
+         
+        const { powerSource, isOem } = req.query;
+
+        if (powerSource) {
+            filter["heavyEquipmentDetails.powerSource"] = powerSource.trim();
+        }
+        if (isOem === "true") {
+            filter["vehiclePartDetails.isOem"] = true;
+        }
 
         if (category) filter.category = category.trim().toLowerCase();
         if (productType) filter.productType = productType.trim().toLowerCase();
@@ -959,6 +1158,7 @@ export const toggleAvailability = async (req, res, next) => {
         next(error);
     }
 };
+
 
 
 
@@ -1384,7 +1584,7 @@ export const toggleAvailability = async (req, res, next) => {
 //         console.error("Error Fetching User Products:", error);
 //         next(error);
 //     }
-// };
+// // };
 // export const updateProduct = async (req, res, next) => {
 //     try {
 //         const {

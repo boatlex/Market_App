@@ -21,6 +21,7 @@ import { useWindowDimensions } from 'react-native'
 import useFollow from '../../hooks/useFollow';
 import { useTrackContactClick } from '../../hooks/useTrackContactClick'
 import { ProductSpecificationsCard } from '../../components/product/ProductSpecificationsCard';
+import { formatProductPrice } from '../../components/ProductCard'
 
 
 // const { width } = Dimensions.get("window")
@@ -166,7 +167,7 @@ const ProductDetailsScreen = () => {
     Linking.openURL(`tel:${product.phoneNumber}`);
   }
 
-  const handleWhatsAppSeller = () => {
+   const handleWhatsAppSeller = () => {
     if (!product?.isAvailable) {
       Alert.alert("Notice", "This product has already been sold.");
       return;
@@ -184,21 +185,26 @@ const ProductDetailsScreen = () => {
       cleanPhone = `233${cleanPhone.slice(1)}`;
     }
 
-    const priceText = product?.price ? ` (GHS ${Number(product.price).toLocaleString()})` : '';
+    const formattedPrice = formatProductPrice(product);
+    const priceText =
+      product?.priceType === 'contact'
+        ? ' (Contact for Price)'
+        : product?.price
+        ? ` (${formattedPrice})`
+        : '';
     const message = `Hello, I'm interested in your listing "${product?.name}"${priceText} on the marketplace. Is it still available?`;
     const whatsappUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
 
     if (Platform.OS === 'web') {
-      recordContactIntent()
+      recordContactIntent();
       Linking.openURL(whatsappUrl);
       return;
     }
 
-
     Linking.canOpenURL(whatsappUrl)
       .then((supported) => {
         if (supported) {
-          recordContactIntent()
+          recordContactIntent();
           return Linking.openURL(whatsappUrl);
         } else {
           Alert.alert("Error", "WhatsApp is not installed on your device.");
@@ -285,24 +291,39 @@ const ProductDetailsScreen = () => {
   }
 
   const validImages = product.images && product.images.length > 0 ? product.images : [];
-
   return (
     <SafeScreen>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.select({ ios: 'padding', default: 'height' })}
         enabled={Platform.OS !== 'web'}
         className="flex-1 bg-white"
         keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
       >
         {/* Absolute Header Overlay */}
-        <View className='absolute top-12 right-0 left-0 z-10 px-6 pb-4 flex-row items-center justify-between'>
+        <View className="absolute top-12 right-0 left-0 z-10 px-6 pb-4 flex-row items-center justify-between">
           <TouchableOpacity
-            className='bg-black/50 w-12 h-12 rounded-full items-center justify-center'
+            className="bg-black/50 w-12 h-12 rounded-full items-center justify-center"
             onPress={() => router.back()}
             activeOpacity={0.7}
           >
-            <Ionicons name='arrow-back' size={24} color={"#FFFFFF"} />
+            <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
           </TouchableOpacity>
+
+          {!owner && (
+            <TouchableOpacity
+              className="bg-black/50 w-12 h-12 rounded-full items-center justify-center"
+              onPress={() =>
+                openReportModal({
+                  targetType: 'product',
+                  targetId: String(product._id),
+                  targetName: product.name,
+                })
+              }
+              activeOpacity={0.7}
+            >
+              <Ionicons name="flag-outline" size={22} color="#FFFFFF" />
+            </TouchableOpacity>
+          )}
         </View>
 
         <ScrollView
@@ -313,7 +334,7 @@ const ProductDetailsScreen = () => {
           keyboardShouldPersistTaps="handled"
         >
           {/* Image Gallery */}
-          <View className='relative bg-gray-100 m-2' >
+          <View className="relative bg-gray-100 m-2">
             {validImages.length > 0 ? (
               <>
                 <ScrollView
@@ -339,7 +360,7 @@ const ProductDetailsScreen = () => {
                       <Image
                         source={{ uri: image }}
                         style={{ width: galleryWidth, height: galleryHeight }}
-                        contentFit='cover'
+                        contentFit="cover"
                       />
                     </TouchableOpacity>
                   ))}
@@ -355,17 +376,22 @@ const ProductDetailsScreen = () => {
                 />
               </>
             ) : (
-              <View style={{ width: galleryWidth, height: galleryHeight }} className="items-center justify-center bg-gray-200">
+              <View
+                style={{ width: galleryWidth, height: galleryHeight }}
+                className="items-center justify-center bg-gray-200"
+              >
                 <Ionicons name="image-outline" size={64} color="#9CA3AF" />
               </View>
             )}
 
             {validImages.length > 1 && (
-              <View className='absolute bottom-4 left-0 right-0 flex-row justify-center gap-2'>
+              <View className="absolute bottom-4 left-0 right-0 flex-row justify-center gap-2">
                 {validImages.map((_: any, index: number) => (
                   <View
                     key={index}
-                    className={`h-2 rounded-full ${index === selectedImageIndex ? "bg-green-600 w-6" : "bg-white/50 w-2"}`}
+                    className={`h-2 rounded-full ${
+                      index === selectedImageIndex ? 'bg-green-600 w-6' : 'bg-white/50 w-2'
+                    }`}
                   />
                 ))}
               </View>
@@ -373,34 +399,56 @@ const ProductDetailsScreen = () => {
           </View>
 
           {/* Product Info Content Wrapper */}
-          <View className='p-6'>
-            {/* Badges: Category, Condition, Status & Post Date */}
-            <View className='mb-3 flex-row items-center flex-wrap gap-2'>
-              <View className='bg-green-50 px-3 py-1 rounded-full border border-green-100'>
-                <Text className='text-green-600 text-xs font-bold capitalize'>{product.category}</Text>
+          <View className="p-6">
+            {/* Badges: Category, Stocked Conditions, Status & Post Date */}
+            <View className="mb-3 flex-row items-center flex-wrap gap-2">
+              <View className="bg-green-50 px-3 py-1 rounded-full border border-green-100">
+                <Text className="text-green-600 text-xs font-bold capitalize">
+                  {product.category}
+                  {product.productType ? ` • ${product.productType}` : ''}
+                </Text>
               </View>
 
-              {product.condition && (
-                <View className='bg-gray-100 px-3 py-1 rounded-full'>
-                  <Text className='text-gray-600 text-xs font-semibold'>{product.condition}</Text>
-                </View>
-              )}
+              {(() => {
+                const conditionList =
+                  Array.isArray(product.conditions) && product.conditions.length > 0
+                    ? product.conditions
+                    : product.condition
+                    ? [product.condition]
+                    : [];
 
-              <View className={`px-3 py-1 rounded-full ${product.isAvailable ? 'bg-emerald-50 border border-emerald-100' : 'bg-rose-50 border border-rose-100'}`}>
-                <Text className={`text-xs font-bold ${product.isAvailable ? 'text-emerald-600' : 'text-rose-600'}`}>
+                return conditionList.map((cond) => (
+                  <View key={cond} className="bg-gray-100 px-3 py-1 rounded-full">
+                    <Text className="text-gray-700 text-xs font-semibold">{cond}</Text>
+                  </View>
+                ));
+              })()}
+
+              <View
+                className={`px-3 py-1 rounded-full ${
+                  product.isAvailable
+                    ? 'bg-emerald-50 border border-emerald-100'
+                    : 'bg-rose-50 border border-rose-100'
+                }`}
+              >
+                <Text
+                  className={`text-xs font-bold ${
+                    product.isAvailable ? 'text-emerald-600' : 'text-rose-600'
+                  }`}
+                >
                   {product.isAvailable ? 'Available' : 'Sold Out'}
                 </Text>
               </View>
 
               {/* Localized Post Date Badge */}
               {product.createdAt && (
-                <View className='bg-blue-50 px-3 py-1 rounded-full border border-blue-100 flex-row items-center gap-1'>
+                <View className="bg-blue-50 px-3 py-1 rounded-full border border-blue-100 flex-row items-center gap-1">
                   <Ionicons name="calendar-outline" size={12} color="#2563EB" />
-                  <Text className='text-blue-600 text-xs font-medium'>
+                  <Text className="text-blue-600 text-xs font-medium">
                     {new Date(product.createdAt).toLocaleDateString(undefined, {
                       year: 'numeric',
                       month: 'short',
-                      day: 'numeric'
+                      day: 'numeric',
                     })}
                   </Text>
                 </View>
@@ -408,23 +456,26 @@ const ProductDetailsScreen = () => {
             </View>
 
             {/* Geography Context Layout */}
-            <View className='flex-row items-center gap-2 bg-gray-50 p-3.5 rounded-xl mb-6 border border-gray-100/50'>
+            <View className="flex-row items-center gap-2 bg-gray-50 p-3.5 rounded-xl mb-6 border border-gray-100/50">
               <Ionicons name="location-outline" size={20} color="#4B5563" />
-              <Text className='text-gray-600 text-sm font-medium flex-1' numberOfLines={2}>
+              <Text className="text-gray-600 text-sm font-medium flex-1" numberOfLines={2}>
                 {product.location}, {product.district} - {product.region}
               </Text>
             </View>
 
             {/* Product Name */}
-            <Text className='text-gray-900 text-2xl font-bold mb-3'>{product.name}</Text>
+            <Text className="text-gray-900 text-2xl font-bold mb-2">{product.name}</Text>
 
-            {/* Price formatted in Ghana Cedis */}
-            <View className='flex-row items-center mb-4'>
-              <Text className='text-green-600 text-3xl font-black'>
-                GHS {product.price?.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            {/* Price (Supports Fixed Price, Price Range, and Contact for Price) */}
+            <View className="flex-row items-center mb-5">
+              <Text
+                className={`text-3xl font-black ${
+                  product.priceType === 'contact' ? 'text-teal-700' : 'text-green-600'
+                }`}
+              >
+                {formatProductPrice(product)}
               </Text>
             </View>
-
 
             {/* Seller Info & Follow Button (Renders for non-owners) */}
             {!owner && Boolean(targetSellerId) && (
@@ -470,131 +521,221 @@ const ProductDetailsScreen = () => {
                 <TouchableOpacity
                   activeOpacity={0.8}
                   disabled={isTogglingSeller}
-                  onPress={() => toggleFollow(targetSellerId!)}
-                  className={`px-4 py-2.5 rounded-xl border flex-row items-center gap-1.5 ${isFollowingSeller
-                    ? 'bg-white border-gray-300'
-                    : 'bg-blue-600 border-blue-600'
-                    }`}
+                  onPress={() => toggleFollow(String(targetSellerId))}
+                  className={`px-4 py-2 rounded-xl border ${
+                    isFollowingSeller
+                      ? 'bg-gray-100 border-gray-200'
+                      : 'bg-gray-900 border-gray-900'
+                  }`}
                 >
-                  {isTogglingSeller ? (
+                                   {isTogglingSeller ? (
                     <ActivityIndicator
                       size="small"
                       color={isFollowingSeller ? '#111827' : '#FFFFFF'}
                     />
                   ) : (
-                    <>
-                      <Ionicons
-                        name={isFollowingSeller ? 'checkmark' : 'person-add-outline'}
-                        size={15}
-                        color={isFollowingSeller ? '#111827' : '#FFFFFF'}
-                      />
-                      <Text
-                        className={`text-xs font-bold ${isFollowingSeller ? 'text-gray-900' : 'text-white'
-                          }`}
-                      >
-                        {isFollowingSeller ? 'Following' : 'Follow'}
-                      </Text>
-                    </>
+                    <Text
+                      className={`text-xs font-bold ${
+                        isFollowingSeller ? 'text-gray-800' : 'text-white'
+                      }`}
+                    >
+                      {isFollowingSeller ? 'Following' : 'Follow'}
+                    </Text>
                   )}
                 </TouchableOpacity>
               </View>
             )}
 
-            {/* Dynamic Item & Category Specifications Section */}
-            <ProductSpecificationsCard product={product} />
-          </View>
-          {/* Related Ads */}
-          {relatedProducts.length > 0 && (
-            <View className="mt-6 pt-6 border-t border-gray-100">
-              {/* Header & Single / 2-Column Toggle Bar */}
-              <View className="flex-row items-center justify-between mb-4">
-                <View>
-                  <Text className="text-gray-900 text-lg font-bold">Related Ads</Text>
-                  <Text className="text-gray-400 text-xs">
-                    More providers in {product.category || product.region || 'this area'}
+            {/* Dynamic Category Specifications */}
+            <View className="mb-5">
+              <ProductSpecificationsCard product={product} />
+            </View>
+
+            {/* Description */}
+            <View className="mb-6">
+              <Text className="text-base font-bold text-gray-900 mb-2">Description</Text>
+              <Text className="text-sm text-gray-700 leading-6 bg-gray-50 p-4 rounded-2xl border border-gray-100">
+                {product.description}
+              </Text>
+            </View>
+
+            {/* Product Reviews Section */}
+            <View className="mb-6">
+              <ItemReviewsSection
+                targetId={String(product._id)}
+                targetType="product"
+                averageRating={product.averageRating || 0}
+                totalReviewsCount={product.totalReviews || 0}
+                isOwner={owner}
+              />
+            </View>
+
+
+            {/* Product Comments / Q&A Section */}
+            <View className="mb-6">
+              <ProductComments
+                productId={String(product._id)}
+                sellerId={String(targetSellerId || '')}
+              />
+            </View>
+
+            {/* Related Listings Section */}
+            {relatedProducts.length > 0 && (
+              <View className="mt-2">
+                <View className="flex-row items-center justify-between mb-3">
+                  <Text className="text-base font-extrabold text-gray-900">
+                    Related Listings
                   </Text>
+                  <View className="flex-row items-center bg-gray-100 rounded-lg p-1">
+                    <TouchableOpacity
+                      onPress={() => setRelatedViewMode('grid')}
+                      className={`p-1.5 rounded-md ${
+                        relatedViewMode === 'grid' ? 'bg-white shadow-xs' : ''
+                      }`}
+                    >
+                      <Ionicons
+                        name="grid-outline"
+                        size={16}
+                        color={relatedViewMode === 'grid' ? '#111827' : '#6B7280'}
+                      />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => setRelatedViewMode('list')}
+                      className={`p-1.5 rounded-md ${
+                        relatedViewMode === 'list' ? 'bg-white shadow-xs' : ''
+                      }`}
+                    >
+                      <Ionicons
+                        name="list-outline"
+                        size={16}
+                        color={relatedViewMode === 'list' ? '#111827' : '#6B7280'}
+                      />
+                    </TouchableOpacity>
+                  </View>
                 </View>
 
-                <TouchableOpacity
-                  onPress={() =>
-                    setRelatedViewMode((prev) => (prev === 'grid' ? 'list' : 'grid'))
+                <View
+                  className={
+                    relatedViewMode === 'grid'
+                      ? 'flex-row flex-wrap justify-between'
+                      : 'space-y-3'
                   }
-                  activeOpacity={0.7}
-                  className="bg-gray-100 p-2 rounded-xl border border-gray-200/70"
                 >
-                  <Ionicons
-                    name={relatedViewMode === 'grid' ? 'list-outline' : 'grid-outline'}
-                    size={20}
-                    color="#2563EB"
-                  />
-                </TouchableOpacity>
+                  {relatedProducts.map((relItem) => (
+                    <RelatedProductCard
+                      key={relItem._id}
+                      item={relItem}
+                      viewMode={relatedViewMode}
+                      onPress={() =>
+                        router.push({
+                          pathname: '/product/[id]',
+                          params: {
+                            id: relItem._id,
+                            sellerID:
+                              typeof relItem.seller === 'object'
+                                ? relItem.seller?._id
+                                : relItem.seller,
+                          },
+                        })
+                      }
+                    />
+                  ))}
+                </View>
               </View>
-
-              {/* Related Product Cards */}
-              <View className="flex-row flex-wrap gap-3">
-                {relatedProducts.map((relatedItem: any) => (
-                  <RelatedProductCard
-                    key={relatedItem._id}
-                    item={relatedItem}
-                    viewMode={relatedViewMode}
-                    onPress={() =>
-                      router.push({
-                        pathname: '/product/[id]',
-                        params: { id: relatedItem._id },
-                      })
-                    }
-                  />
-                ))}
-              </View>
-            </View>
-          )}
-
+            )}
+          </View>
         </ScrollView>
 
-        {/* Floating Action Button Footer for External Actions */}
-        {!owner && (
-          <View className="absolute bottom-0 right-0 left-0 bg-white/95 border-t border-gray-100 px-4 pt-4 pb-20 flex-row items-center gap-2.5">
-            <TouchableOpacity
-              onPress={handleToggleFavorite}
-              activeOpacity={0.7}
-              className="w-12 h-12 bg-gray-100 rounded-xl items-center justify-center"
-            >
-              <Ionicons
-                name={isFavorite ? "heart" : "heart-outline"}
-                size={22}
-                color={isFavorite ? "#E11D48" : "#4B5563"}
-              />
-            </TouchableOpacity>
+        {/* Bottom Sticky Action Bar */}
+        <View className="absolute bottom-0 left-0 right-0 bg-white border-t border-gray-100 px-5 py-3.5 flex-row items-center gap-2.5">
+          {owner ? (
+            <>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() =>
+                  router.push({
+                    pathname: '/sell' as any,
+                    params: { productData: JSON.stringify(product) },
+                  })
+                }
+                className="flex-1 bg-gray-900 py-3.5 rounded-xl flex-row items-center justify-center gap-2"
+              >
+                <Ionicons name="create-outline" size={18} color="#FFFFFF" />
+                <Text className="text-white font-bold text-sm">Edit Listing</Text>
+              </TouchableOpacity>
 
-            <TouchableOpacity
-              onPress={handleCallSeller}
-              activeOpacity={0.8}
-              className="flex-1 h-12 bg-blue-600 rounded-xl flex-row items-center justify-center gap-1.5"
-            >
-              <Ionicons name="call" size={18} color="#FFFFFF" />
-              <Text className="text-white font-bold text-sm">Call</Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                disabled={toggleMutation.isPending}
+                onPress={handleStatusUpdate}
+                className={`flex-1 py-3.5 rounded-xl flex-row items-center justify-center gap-2 ${
+                  product.isAvailable ? 'bg-amber-600' : 'bg-emerald-600'
+                }`}
+              >
+                {toggleMutation.isPending ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Ionicons
+                      name={
+                        product.isAvailable
+                          ? 'checkmark-done-outline'
+                          : 'refresh-outline'
+                      }
+                      size={18}
+                      color="#FFFFFF"
+                    />
+                    <Text className="text-white font-bold text-sm">
+                      {product.isAvailable ? 'Mark as Sold' : 'Relist Item'}
+                    </Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={handleCallSeller}
+                className="flex-1 bg-gray-900 py-3.5 rounded-xl flex-row items-center justify-center gap-1.5"
+              >
+                <Ionicons name="call" size={18} color="#FFFFFF" />
+                <Text className="text-white font-bold text-sm">Call</Text>
+              </TouchableOpacity>
 
-            <TouchableOpacity
-              onPress={handleWhatsAppSeller}
-              activeOpacity={0.8}
-              className="flex-1 h-12 bg-[#25D366] rounded-xl flex-row items-center justify-center gap-1.5"
-            >
-              <Ionicons name="logo-whatsapp" size={20} color="#FFFFFF" />
-              <Text className="text-white font-bold text-sm">WhatsApp</Text>
-            </TouchableOpacity>
-          </View>
-        )}
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={handleWhatsAppSeller}
+                className="flex-1 bg-green-600 py-3.5 rounded-xl flex-row items-center justify-center gap-1.5"
+              >
+                <Ionicons name="logo-whatsapp" size={18} color="#FFFFFF" />
+                <Text className="text-white font-bold text-sm">WhatsApp</Text>
+              </TouchableOpacity>
+
+              {product.priceType !== 'contact' && (
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => setPromptVisible(true)}
+                  className="flex-1 bg-blue-600 py-3.5 rounded-xl flex-row items-center justify-center gap-1.5"
+                >
+                  <Ionicons name="pricetag-outline" size={18} color="#FFFFFF" />
+                  <Text className="text-white font-bold text-sm">Offer</Text>
+                </TouchableOpacity>
+              )}
+            </>
+          )}
+        </View>
+
+        {/* Make Offer Dialogue */}
+        <OfferDialog
+          visible={promptVisible}
+          onClose={() => setPromptVisible(false)}
+          product={product}
+          socket={socket}
+        />
       </KeyboardAvoidingView>
-
-      {/* 🛠️ Isolated Component Layer */}
-      <OfferDialog
-        visible={promptVisible}
-        onClose={() => setPromptVisible(false)}
-        onSubmit={handleOfferSubmit}
-      />
     </SafeScreen>
-  )
-}
+  );
+};
 
 export default ProductDetailsScreen;

@@ -2,6 +2,22 @@ import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
+export const PRODUCT_FIELD_ORDER = [
+    'images',
+    'name',
+    'category',
+    'productType',
+    'listingType',
+    'condition',
+    'price',
+    'description',
+    'phoneNumber',
+    'whatsappNumber',
+    'region',
+    'district',
+    'location',
+];
+
 interface FormValidationBannerProps {
     errors: string[];
     title?: string;
@@ -48,3 +64,32 @@ export const FormValidationBanner: React.FC<FormValidationBannerProps> = ({
         </View>
     );
 };
+
+interface ValidatedFieldProps {
+    fieldKey: string;
+    error?: string;
+    onRegisterY: (key: string, y: number) => void;
+    children: React.ReactNode;
+}
+
+export const ValidatedField: React.FC<ValidatedFieldProps> = ({
+    fieldKey,
+    error,
+    onRegisterY,
+    children,
+}) => (
+    <View
+        onLayout={(e) => onRegisterY(fieldKey, e.nativeEvent.layout.y)}
+        className={error ? 'p-2.5 rounded-xl bg-red-50/70 border border-red-300' : ''}
+    >
+        {children}
+        {Boolean(error) && (
+            <View className="flex-row items-center mt-1.5 px-1">
+                <Ionicons name="alert-circle" size={14} color="#DC2626" />
+                <Text className="text-red-600 text-xs font-semibold ml-1">
+                    {error}
+                </Text>
+            </View>
+        )}
+    </View>
+);

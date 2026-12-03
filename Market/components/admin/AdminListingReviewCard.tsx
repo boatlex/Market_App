@@ -19,6 +19,14 @@ import {
   User,
 } from '../../types';
 import ListingModerationActions from './LintingModerationActions';
+import {
+  getProductCardMeta,
+  ProductCardSpecsStrip,
+} from '../product/ProductCardSpecsStrip';
+import { ProductSpecificationsCard } from '../product/ProductSpecificationsCard';
+
+
+
 
 interface AdminListingReviewCardProps {
   item: ModeratableListing;
@@ -233,90 +241,12 @@ export default function AdminListingReviewCard({
         </Text>
       )}
 
-      {/* Vehicle Specifications (for Car Listings) */}
-      {carDetails &&
-        (carDetails.model ||
-          carDetails.yearOfManufacture ||
-          carDetails.fuelType ||
-          carDetails.engineSize ||
-          carDetails.isRegistered !== undefined ||
-          carDetails.exchangePossible ||
-          (carDetails.keyFeatures && carDetails.keyFeatures.length > 0)) && (
-          <View className="bg-blue-50/50 border border-blue-100 rounded-xl p-3 mt-2.5">
-            <View className="flex-row items-center gap-1.5 mb-2">
-              <Ionicons name="car-sport-outline" size={15} color="#1D4ED8" />
-              <Text className="text-xs font-bold text-blue-900">
-                Vehicle Specifications
-              </Text>
-            </View>
-
-            <View className="flex-row flex-wrap gap-1.5">
-              {!!carDetails.model && (
-                <View className="bg-white border border-gray-200 px-2.5 py-1 rounded-md">
-                  <Text className="text-[11px] text-gray-700">
-                    <Text className="font-semibold">Model:</Text> {carDetails.model}
-                  </Text>
-                </View>
-              )}
-
-              {!!carDetails.yearOfManufacture && (
-                <View className="bg-white border border-gray-200 px-2.5 py-1 rounded-md">
-                  <Text className="text-[11px] text-gray-700">
-                    <Text className="font-semibold">Year:</Text>{' '}
-                    {carDetails.yearOfManufacture}
-                  </Text>
-                </View>
-              )}
-
-              {!!carDetails.fuelType && (
-                <View className="bg-white border border-gray-200 px-2.5 py-1 rounded-md">
-                  <Text className="text-[11px] text-gray-700">
-                    <Text className="font-semibold">Fuel:</Text> {carDetails.fuelType}
-                  </Text>
-                </View>
-              )}
-
-              {!!carDetails.engineSize && (
-                <View className="bg-white border border-gray-200 px-2.5 py-1 rounded-md">
-                  <Text className="text-[11px] text-gray-700">
-                    <Text className="font-semibold">Engine:</Text> {carDetails.engineSize}
-                  </Text>
-                </View>
-              )}
-
-              {carDetails.isRegistered !== undefined && (
-                <View className="bg-white border border-gray-200 px-2.5 py-1 rounded-md">
-                  <Text className="text-[11px] text-gray-700">
-                    <Text className="font-semibold">Status:</Text>{' '}
-                    {carDetails.isRegistered ? 'Registered' : 'Unregistered'}
-                  </Text>
-                </View>
-              )}
-
-              <View className="bg-white border border-gray-200 px-2.5 py-1 rounded-md">
-                <Text className="text-[11px] text-gray-700">
-                  <Text className="font-semibold">Exchange:</Text>{' '}
-                  {carDetails.exchangePossible ? 'Yes' : 'No'}
-                </Text>
-              </View>
-            </View>
-
-            {carDetails.keyFeatures && carDetails.keyFeatures.length > 0 && (
-              <View className="flex-row flex-wrap gap-1.5 mt-2 pt-2 border-t border-blue-100">
-                {carDetails.keyFeatures.map((feature, idx) => (
-                  <View
-                    key={`${item._id}-car-feat-${idx}`}
-                    className="bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-full"
-                  >
-                    <Text className="text-[10px] font-semibold text-emerald-700">
-                      {feature}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            )}
-          </View>
-        )}
+      {/* Dynamic Product Specifications (for all 28 Product Subschemas) */}
+      {listingType === 'product' && (
+        <View className="mt-2.5">
+          <ProductSpecificationsCard product={item as Product} />
+        </View>
+      )}
 
 
 

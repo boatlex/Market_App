@@ -137,6 +137,7 @@ const HomeScreen = () => {
       'gender',
       'size',
       'powerSource',
+        'isOem',
     ];
     return specKeys.reduce((count, key) => (activeFilters[key] ? count + 1 : count), 0);
   }, [activeFilters]);

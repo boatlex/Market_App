@@ -92,6 +92,7 @@ export const CategoryFilterSection: React.FC<CategoryFilterSectionProps> = ({
             gender: '',
             size: '',
             powerSource: '',
+            isOem: '',
         }));
     };
 
@@ -388,7 +389,8 @@ export const CategoryFilterSection: React.FC<CategoryFilterSectionProps> = ({
     }
 
     // 5. HEAVY EQUIPMENT
-    if (normalizedCat.includes('heavy equipment')) {
+    if  ( normalizedCat.includes('heavy equipment') ||
+        normalizedCat.includes('enterprise')) {
         const hasActive = Boolean(tempFilters.powerSource);
 
         return (

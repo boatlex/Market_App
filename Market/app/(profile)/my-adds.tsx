@@ -170,6 +170,7 @@ const MyAddsScreen = () => {
 
     let rawImage: string | null = null;
 
+    
     if (isJobPosting) {
       rawImage = item.jobImage || null;
     } else if (isSeekingJob) {

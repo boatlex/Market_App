@@ -16,11 +16,14 @@ export interface UpdateProductVariables extends ProductSubschemaFields {
     name?: string;
     description?: string;
     price?: number | string;
+    maxPrice?: number | string;
+    priceType?: "fixed" | "range" | "contact";
     phoneNumber?: string;
     whatsappNumber?: string;
     category?: string;
     productType?: string;
     condition?: string;
+    conditions?: string[];
     region?: string;
     district?: string;
     location?: string;
@@ -45,6 +48,12 @@ export const useUpdateProduct = () => {
             if (data.name) formData.append("name", data.name);
             if (data.description) formData.append("description", data.description);
             if (data.price !== undefined) formData.append("price", String(data.price));
+            if (data.maxPrice !== undefined) {
+                formData.append("maxPrice", String(data.maxPrice));
+            }
+            if (data.priceType) {
+                formData.append("priceType", data.priceType);
+            }
             if (data.phoneNumber) formData.append("phoneNumber", data.phoneNumber);
             if (data.whatsappNumber !== undefined) {
                 formData.append("whatsappNumber", data.whatsappNumber || "");
@@ -52,6 +61,9 @@ export const useUpdateProduct = () => {
             if (data.category) formData.append("category", data.category);
             if (data.productType) formData.append("productType", data.productType);
             if (data.condition) formData.append("condition", data.condition);
+            if (data.conditions && data.conditions.length > 0) {
+                formData.append("conditions", JSON.stringify(data.conditions));
+            }
             if (data.region) formData.append("region", data.region);
             if (data.district) formData.append("district", data.district);
             if (data.location) formData.append("location", data.location);

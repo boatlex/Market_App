@@ -14,6 +14,23 @@ interface ProductCardProps {
   cardWidth?: number;
 }
 
+export const formatProductPrice = (item: Partial<Product>): string => {
+  if (item.priceType === 'contact') {
+    return 'Contact for Price';
+  }
+  if (
+    item.priceType === 'range' &&
+    item.maxPrice !== undefined &&
+    item.maxPrice !== null &&
+    Number(item.maxPrice) > 0
+  ) {
+    return `GHS ${Number(item.price ?? 0).toLocaleString()} - ${Number(
+      item.maxPrice
+    ).toLocaleString()}`;
+  }
+  return `GHS ${Number(item.price ?? 0).toLocaleString()}`;
+};
+
 export const ProductCard = ({ item, onPress, onFavoriteToggle, cardWidth }: ProductCardProps) => {
   const router = useRouter();
   const { width: screenWidth } = useWindowDimensions();
@@ -29,6 +46,20 @@ export const ProductCard = ({ item, onPress, onFavoriteToggle, cardWidth }: Prod
   const isFavorite = isInWishList(item._id);
   const displayImage = item.images && item.images.length > 0 ? item.images[0] : null;
   const { imageBadge, specs } = getProductCardMeta(item);
+
+  const conditionList =
+    Array.isArray(item.conditions) && item.conditions.length > 0
+      ? item.conditions
+      : item.condition
+      ? [item.condition]
+      : [];
+
+  const conditionBadgeLabel =
+    conditionList.length > 1
+      ? `${conditionList[0]} +${conditionList.length - 1}`
+      : conditionList[0] || '';
+
+  const formattedPrice = formatProductPrice(item);
 
   const handleFavoritePress = () => {
     if (!item._id) return;
@@ -65,9 +96,11 @@ export const ProductCard = ({ item, onPress, onFavoriteToggle, cardWidth }: Prod
         )}
 
         {/* CONDITION BADGE OVERLAY */}
-        {Boolean(item.condition) && (
+        {Boolean(conditionBadgeLabel) && (
           <View className="absolute top-2 left-2 bg-black/60 px-2 py-0.5 rounded z-10">
-            <Text className="text-white text-[10px] font-semibold">{item.condition}</Text>
+            <Text className="text-white text-[10px] font-semibold">
+              {conditionBadgeLabel}
+            </Text>
           </View>
         )}
 
@@ -102,8 +135,13 @@ export const ProductCard = ({ item, onPress, onFavoriteToggle, cardWidth }: Prod
           {item.name}
         </Text>
 
-        <Text className="text-green-600 font-extrabold text-sm mb-1">
-          GHS {item.price?.toLocaleString() ?? '0'}
+        <Text
+          numberOfLines={1}
+          className={`font-extrabold text-sm mb-1 ${
+            item.priceType === 'contact' ? 'text-teal-700' : 'text-green-600'
+          }`}
+        >
+          {formattedPrice}
         </Text>
 
         <Text
@@ -137,6 +175,7 @@ export const ProductCard = ({ item, onPress, onFavoriteToggle, cardWidth }: Prod
     </TouchableOpacity>
   );
 };
+
 
 
 

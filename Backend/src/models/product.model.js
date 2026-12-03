@@ -65,6 +65,14 @@ const ALL_DETAIL_KEYS = [
     "jobSeekerDetails",
     "serviceDetails"
 ];
+const VALID_PRODUCT_CONDITIONS = [
+    "New",
+    "Refurbished",
+    "Home-used",
+    "Used - Like New",
+    "Used - Good",
+    "Used - Fair",
+];
 
 const productSchema = new mongoose.Schema({
     seller: {
@@ -82,11 +90,21 @@ const productSchema = new mongoose.Schema({
         required: true,
         trim: true
     },
-    price: {
+       price: {
         type: Number,
         required: true,
         min: 0,
     },
+    maxPrice: {
+        type: Number,
+        min: 0,
+    },
+    priceType: {
+        type: String,
+        enum: ["fixed", "range", "contact"],
+        default: "fixed",
+    },
+
     phoneNumber: {
         type: String,
         required: [true, "Phone number is a mandatory field."],
@@ -161,21 +179,26 @@ const productSchema = new mongoose.Schema({
         type: String,
         trim: true
     },
-    condition: {
+        condition: {
         type: String,
         trim: true,
         enum: {
-            values: [
-                'New',
-                'Refurbished',
-                'Home-used',
-                'Used - Like New',
-                'Used - Good',
-                'Used - Fair'
-            ],
-            message: '{VALUE} is not a valid product condition'
-        }
+            values: VALID_PRODUCT_CONDITIONS,
+            message: "{VALUE} is not a valid product condition",
+        },
     },
+    conditions: {
+        type: [String],
+        default: [],
+        validate: {
+            validator: function (arr) {
+                if (!Array.isArray(arr)) return true;
+                return arr.every((val) => VALID_PRODUCT_CONDITIONS.includes(val));
+            },
+            message: "One or more selected product conditions are invalid.",
+        },
+    },
+
 
     // ==========================================
     // SPECIFIC ITEM SUBSCHEMAS

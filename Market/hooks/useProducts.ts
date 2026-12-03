@@ -52,6 +52,7 @@ export interface ProductFilters {
 
   // Heavy Equipment
   powerSource?: string;
+    isOem?: string;
 }
 
 const useProducts = (filters: ProductFilters) => {
