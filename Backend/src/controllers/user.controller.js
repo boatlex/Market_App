@@ -175,7 +175,6 @@ export const getWishList = async (req, res, next) => {
     }
 };
 
-
 export const removeFromWishList = async (req, res, next) => {
     try {
         const { productId } = req.params;
@@ -218,7 +217,6 @@ export const removeFromWishList = async (req, res, next) => {
         next(error); 
     }
 };
-
 
 export const deleteMyAccount = async (req, res, next) => {
     try {

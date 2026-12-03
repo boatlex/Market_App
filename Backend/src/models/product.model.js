@@ -1,4 +1,70 @@
 import mongoose from "mongoose";
+import {
+    carDetailsSchema,
+    shoeDetailsSchema,
+    bagDetailsSchema,
+    watchDetailsSchema,
+    dressDetailsSchema,
+    shirtDetailsSchema
+} from "./schemas/productSubShemas.js";
+import {
+    computingDetailsSchema,
+    mobileDeviceDetailsSchema,
+    tvAudioDetailsSchema,
+    cameraConsoleDetailsSchema,
+    techAccessoryDetailsSchema,
+    motorcycleDetailsSchema,
+    vehiclePartDetailsSchema,
+    heavyEquipmentDetailsSchema,
+    propertyDetailsSchema,
+    landDetailsSchema,
+    applianceDetailsSchema,
+    furnitureHomeDetailsSchema,
+    clothingDetailsSchema,
+    watchJewelryDetailsSchema,
+    beautyFragranceDetailsSchema,
+    healthWellnessDetailsSchema,
+    petAnimalDetailsSchema,
+    petSupplyDetailsSchema,
+    agroFoodDetailsSchema,
+    kidsBabyDetailsSchema,
+    sportsOutdoorDetailsSchema,
+    mediaArtDetailsSchema,
+} from "./schemas/categorySubSchemas.js";
+
+const ALL_DETAIL_KEYS = [
+    "carDetails",
+    "shoeDetails",
+    "bagDetails",
+    "watchDetails",
+    "dressDetails",
+    "shirtDetails",
+    "computingDetails",
+    "mobileDeviceDetails",
+    "tvAudioDetails",
+    "cameraConsoleDetails",
+    "techAccessoryDetails",
+    "motorcycleDetails",
+    "vehiclePartDetails",
+    "heavyEquipmentDetails",
+    "propertyDetails",
+    "landDetails",
+    "applianceDetails",
+    "furnitureHomeDetails",
+    "clothingDetails",
+    "watchJewelryDetails",
+    "beautyFragranceDetails",
+    "healthWellnessDetails",
+    "petAnimalDetails",
+    "petSupplyDetails",
+    "agroFoodDetails",
+    "kidsBabyDetails",
+    "sportsOutdoorDetails",
+    "mediaArtDetails",
+    "postedJobDetails",
+    "jobSeekerDetails",
+    "serviceDetails"
+];
 
 const productSchema = new mongoose.Schema({
     seller: {
@@ -37,13 +103,12 @@ const productSchema = new mongoose.Schema({
         trim: true,
         validate: {
             validator: function (v) {
-                if (!v) return true; 
+                if (!v) return true;
                 return /^0\d{9}$/.test(v);
             },
             message: props => `${props.value} is not a valid 10-digit WhatsApp number!`
         }
     },
-
     category: {
         type: String,
         required: true,
@@ -111,52 +176,127 @@ const productSchema = new mongoose.Schema({
             message: '{VALUE} is not a valid product condition'
         }
     },
+
+    // ==========================================
+    // SPECIFIC ITEM SUBSCHEMAS
+    // ==========================================
     carDetails: {
-        model: {
-            type: String,
-            trim: true
-        },
-        yearOfManufacture: {
-            type: Number,
-            min: [1950, "Year of manufacture cannot be earlier than 1950"],
-            max: [new Date().getFullYear() + 1, "Year of manufacture cannot be in the far future"]
-        },
-        fuelType: {
-            type: String,
-            trim: true,
-            enum: {
-                values: ["Petrol", "Diesel", "Electric (EV)", "Hybrid"],
-                message: "{VALUE} is not a valid fuel type"
-            }
-        },
-           transmission: {
-            type: String,
-            trim: true,
-            enum: {
-                values: ["Automatic", "Manual"],
-                message: "{VALUE} is not a valid transmission type"
-            }
-        },
-        mileage: {
-            type: Number,
-            min: [0, "Mileage cannot be negative"]
-        },
-        engineSize: {
-            type: String,
-            trim: true
-        },
-        isRegistered: {
-            type: Boolean
-        },
-        exchangePossible: {
-            type: Boolean,
-            default: false
-        },
-        keyFeatures: {
-            type: [String],
-            default: []
-        }
+        type: carDetailsSchema,
+        default: undefined
     },
+    shoeDetails: {
+        type: shoeDetailsSchema,
+        default: undefined
+    },
+    bagDetails: {
+        type: bagDetailsSchema,
+        default: undefined
+    },
+    watchDetails: {
+        type: watchDetailsSchema,
+        default: undefined
+    },
+    dressDetails: {
+        type: dressDetailsSchema,
+        default: undefined
+    },
+    shirtDetails: {
+        type: shirtDetailsSchema,
+        default: undefined
+    },
+
+    // ==========================================
+    // CATEGORY-WIDE SUBSCHEMAS
+    // ==========================================
+    computingDetails: {
+        type: computingDetailsSchema,
+        default: undefined
+    },
+    mobileDeviceDetails: {
+        type: mobileDeviceDetailsSchema,
+        default: undefined
+    },
+    tvAudioDetails: {
+        type: tvAudioDetailsSchema,
+        default: undefined
+    },
+    cameraConsoleDetails: {
+        type: cameraConsoleDetailsSchema,
+        default: undefined
+    },
+    techAccessoryDetails: {
+        type: techAccessoryDetailsSchema,
+        default: undefined
+    },
+    motorcycleDetails: {
+        type: motorcycleDetailsSchema,
+        default: undefined
+    },
+    vehiclePartDetails: {
+        type: vehiclePartDetailsSchema,
+        default: undefined
+    },
+    heavyEquipmentDetails: {
+        type: heavyEquipmentDetailsSchema,
+        default: undefined
+    },
+    propertyDetails: {
+        type: propertyDetailsSchema,
+        default: undefined
+    },
+    landDetails: {
+        type: landDetailsSchema,
+        default: undefined
+    },
+    applianceDetails: {
+        type: applianceDetailsSchema,
+        default: undefined
+    },
+    furnitureHomeDetails: {
+        type: furnitureHomeDetailsSchema,
+        default: undefined
+    },
+    clothingDetails: {
+        type: clothingDetailsSchema,
+        default: undefined
+    },
+    watchJewelryDetails: {
+        type: watchJewelryDetailsSchema,
+        default: undefined
+    },
+    beautyFragranceDetails: {
+        type: beautyFragranceDetailsSchema,
+        default: undefined
+    },
+    healthWellnessDetails: {
+        type: healthWellnessDetailsSchema,
+        default: undefined
+    },
+    petAnimalDetails: {
+        type: petAnimalDetailsSchema,
+        default: undefined
+    },
+    petSupplyDetails: {
+        type: petSupplyDetailsSchema,
+        default: undefined
+    },
+    agroFoodDetails: {
+        type: agroFoodDetailsSchema,
+        default: undefined
+    },
+    kidsBabyDetails: {
+        type: kidsBabyDetailsSchema,
+        default: undefined
+    },
+    sportsOutdoorDetails: {
+        type: sportsOutdoorDetailsSchema,
+        default: undefined
+    },
+    mediaArtDetails: {
+        type: mediaArtDetailsSchema,
+        default: undefined
+    },
+
     comments: [
         {
             type: mongoose.Schema.Types.ObjectId,
@@ -192,7 +332,7 @@ const productSchema = new mongoose.Schema({
     reviewedAt: {
         type: Date,
     },
-        views: {
+    views: {
         type: Number,
         default: 0
     },
@@ -207,13 +347,29 @@ const productSchema = new mongoose.Schema({
 
 }, { timestamps: true });
 
+// Ensure only one detail subschema is kept if multiple empty objects are sent
+productSchema.pre("validate", function (next) {
+    const populatedKeys = ALL_DETAIL_KEYS.filter(
+        (key) => this[key] && Object.keys(this[key].toObject()).length > 0
+    );
+
+    // Clear out empty detail objects so unused subschemas aren't saved as {}
+    for (const key of ALL_DETAIL_KEYS) {
+        if (!populatedKeys.includes(key)) {
+            this[key] = undefined;
+        }
+    }
+
+    next();
+});
+
 // 1. Existing text index remains for keyword inputs
 productSchema.index({ name: "text", description: "text" }, { weights: { name: 10, description: 5 } });
 
-// 2. PRIMARY COMBINED AD FEED FILTER (Covers general browsing, location changes, and sorting)
+// 2. PRIMARY COMBINED AD FEED FILTER
 productSchema.index({ isAvailable: 1, region: 1, district: 1, category: 1, createdAt: -1 });
 
-// 3. SPECIALIZED SPARE COMBINED INDEX (For specific category drilling directly from home grid)
+// 3. SPECIALIZED SPARE COMBINED INDEX
 productSchema.index({ isAvailable: 1, category: 1, productType: 1, createdAt: -1 });
 
 // 4. PRICE RANGE SPECIFIC QUERY SCANNING
@@ -222,9 +378,11 @@ productSchema.index({ isAvailable: 1, price: 1, createdAt: -1 });
 // 5. CAR FILTERING INDEX
 productSchema.index({ isAvailable: 1, category: 1, "carDetails.fuelType": 1, "carDetails.yearOfManufacture": -1 });
 
+// 6. PROPERTY FILTERING INDEX
+productSchema.index({ isAvailable: 1, category: 1, "propertyDetails.listingType": 1, "propertyDetails.bedrooms": 1 });
+
 productSchema.index({ region: 1, district: 1 });
 
 productSchema.index({ moderationStatus: 1, isAvailable: 1, views: -1, createdAt: -1 });
-
 
 export const Product = mongoose.model("Product", productSchema);
