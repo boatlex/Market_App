@@ -1,14 +1,17 @@
 import { api } from "../lib/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CarDetails } from "../types";
+import {
+    ProductSubschemaFields,
+    PRODUCT_DETAIL_KEYS,
+} from "./usecreateProduct";
 
 interface PickerImage {
     uri: string;
-    type?: string;   
-    name?: string;   
+    type?: string;
+    name?: string;
 }
 
-interface UpdateProductVariables {
+export interface UpdateProductVariables extends ProductSubschemaFields {
     productId: string;
     name?: string;
     description?: string;
@@ -19,14 +22,13 @@ interface UpdateProductVariables {
     productType?: string;
     condition?: string;
     region?: string;
-    district?: string; 
+    district?: string;
     location?: string;
-    images?: PickerImage[]; 
-    existingImages?: string[]; 
+    images?: PickerImage[];
+    existingImages?: string[];
     warranty?: string;
     brand?: string;
     color?: string;
-    carDetails?: CarDetails;
     delivery?: {
         from?: string;
         to?: string;
@@ -51,17 +53,21 @@ export const useUpdateProduct = () => {
             if (data.productType) formData.append("productType", data.productType);
             if (data.condition) formData.append("condition", data.condition);
             if (data.region) formData.append("region", data.region);
-            if (data.district) formData.append("district", data.district); 
+            if (data.district) formData.append("district", data.district);
             if (data.location) formData.append("location", data.location);
 
             if (data.warranty !== undefined) formData.append("warranty", data.warranty);
             if (data.brand !== undefined) formData.append("brand", data.brand);
             if (data.color !== undefined) formData.append("color", data.color);
 
-            if (data.carDetails !== undefined) {
-                formData.append("carDetails", JSON.stringify(data.carDetails));
+            // Serialize whichever detail subschema was updated
+            for (const key of PRODUCT_DETAIL_KEYS) {
+                const detailValue = data[key];
+                if (detailValue !== undefined) {
+                    formData.append(key, JSON.stringify(detailValue));
+                }
             }
-            
+
             if (data.delivery) {
                 formData.append("delivery", JSON.stringify(data.delivery));
             }

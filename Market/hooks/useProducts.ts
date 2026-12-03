@@ -25,6 +25,8 @@ export interface ProductFilters {
   minPrice?: string;
   maxPrice?: string;
   isAvailable?: string;
+
+  // Vehicles
   fuelType?: string;
   transmission?: string;
   maxMileage?: string;
@@ -32,6 +34,24 @@ export interface ProductFilters {
   maxYear?: string;
   isRegistered?: string;
   exchangePossible?: string;
+
+  // Property & Real Estate
+  listingType?: string;
+  bedrooms?: string;
+  furnishingStatus?: string;
+  landType?: string;
+
+  // Electronics, Phones & Tablets
+  ram?: string;
+  storageCapacity?: string;
+  network?: string;
+
+  // Fashion & Apparel
+  gender?: string;
+  size?: string;
+
+  // Heavy Equipment
+  powerSource?: string;
 }
 
 const useProducts = (filters: ProductFilters) => {

@@ -1,14 +1,74 @@
 import { api } from "../lib/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CarDetails } from "../types";
+import {
+    CarDetails,
+    ShoeDetails,
+    BagDetails,
+    WatchDetails,
+    DressDetails,
+    ShirtDetails,
+    ComputingDetails,
+    MobileDeviceDetails,
+    TvAudioDetails,
+    CameraConsoleDetails,
+    TechAccessoryDetails,
+    MotorcycleDetails,
+    VehiclePartDetails,
+    HeavyEquipmentDetails,
+    PropertyDetails,
+    LandDetails,
+    ApplianceDetails,
+    FurnitureHomeDetails,
+    ClothingDetails,
+    WatchJewelryDetails,
+    BeautyFragranceDetails,
+    HealthWellnessDetails,
+    PetAnimalDetails,
+    PetSupplyDetails,
+    AgroFoodDetails,
+    KidsBabyDetails,
+    SportsOutdoorDetails,
+    MediaArtDetails,
+} from "../types";
 
 interface PickerImage {
     uri: string;
-    type?: string;   
-    name?: string;   
+    type?: string;
+    name?: string;
 }
 
-interface CreateProductVariables {
+export interface ProductSubschemaFields {
+    carDetails?: CarDetails;
+    shoeDetails?: ShoeDetails;
+    bagDetails?: BagDetails;
+    watchDetails?: WatchDetails;
+    dressDetails?: DressDetails;
+    shirtDetails?: ShirtDetails;
+    computingDetails?: ComputingDetails;
+    mobileDeviceDetails?: MobileDeviceDetails;
+    tvAudioDetails?: TvAudioDetails;
+    cameraConsoleDetails?: CameraConsoleDetails;
+    techAccessoryDetails?: TechAccessoryDetails;
+    motorcycleDetails?: MotorcycleDetails;
+    vehiclePartDetails?: VehiclePartDetails;
+    heavyEquipmentDetails?: HeavyEquipmentDetails;
+    propertyDetails?: PropertyDetails;
+    landDetails?: LandDetails;
+    applianceDetails?: ApplianceDetails;
+    furnitureHomeDetails?: FurnitureHomeDetails;
+    clothingDetails?: ClothingDetails;
+    watchJewelryDetails?: WatchJewelryDetails;
+    beautyFragranceDetails?: BeautyFragranceDetails;
+    healthWellnessDetails?: HealthWellnessDetails;
+    petAnimalDetails?: PetAnimalDetails;
+    petSupplyDetails?: PetSupplyDetails;
+    agroFoodDetails?: AgroFoodDetails;
+    kidsBabyDetails?: KidsBabyDetails;
+    sportsOutdoorDetails?: SportsOutdoorDetails;
+    mediaArtDetails?: MediaArtDetails;
+}
+
+export interface CreateProductVariables extends ProductSubschemaFields {
     name: string;
     description: string;
     price: number | string;
@@ -17,19 +77,49 @@ interface CreateProductVariables {
     category: string;
     productType: string;
     region: string;
-    district: string; 
+    district: string;
     location: string;
     condition: string;
-    images: PickerImage[]; 
+    images: PickerImage[];
     warranty?: string;
     brand?: string;
     color?: string;
-    carDetails?: CarDetails;
     delivery?: {
         from?: string;
         to?: string;
     };
 }
+
+export const PRODUCT_DETAIL_KEYS: (keyof ProductSubschemaFields)[] = [
+    "carDetails",
+    "shoeDetails",
+    "bagDetails",
+    "watchDetails",
+    "dressDetails",
+    "shirtDetails",
+    "computingDetails",
+    "mobileDeviceDetails",
+    "tvAudioDetails",
+    "cameraConsoleDetails",
+    "techAccessoryDetails",
+    "motorcycleDetails",
+    "vehiclePartDetails",
+    "heavyEquipmentDetails",
+    "propertyDetails",
+    "landDetails",
+    "applianceDetails",
+    "furnitureHomeDetails",
+    "clothingDetails",
+    "watchJewelryDetails",
+    "beautyFragranceDetails",
+    "healthWellnessDetails",
+    "petAnimalDetails",
+    "petSupplyDetails",
+    "agroFoodDetails",
+    "kidsBabyDetails",
+    "sportsOutdoorDetails",
+    "mediaArtDetails",
+];
 
 export const useCreateProduct = () => {
     const queryClient = useQueryClient();
@@ -48,16 +138,20 @@ export const useCreateProduct = () => {
             formData.append("category", data.category);
             formData.append("productType", data.productType);
             formData.append("region", data.region);
-            formData.append("district", data.district); 
-            formData.append("location", data.location);  
-            formData.append("condition", data.condition); 
+            formData.append("district", data.district);
+            formData.append("location", data.location);
+            formData.append("condition", data.condition);
 
             if (data.warranty) formData.append("warranty", data.warranty);
             if (data.brand) formData.append("brand", data.brand);
             if (data.color) formData.append("color", data.color);
-            
-            if (data.carDetails) {
-                formData.append("carDetails", JSON.stringify(data.carDetails));
+
+            // Automatically append whichever subschema is populated
+            for (const key of PRODUCT_DETAIL_KEYS) {
+                const detailValue = data[key];
+                if (detailValue && Object.keys(detailValue).length > 0) {
+                    formData.append(key, JSON.stringify(detailValue));
+                }
             }
 
             if (data.delivery) {
@@ -72,7 +166,7 @@ export const useCreateProduct = () => {
                     uri: img.uri,
                     type: fileType,
                     name: fileName,
-                } as any); 
+                } as any);
             });
 
             const response = await api.post("/products", formData, {
@@ -80,7 +174,7 @@ export const useCreateProduct = () => {
                     "Content-Type": "multipart/form-data",
                 },
             });
-            
+
             return response.data;
         },
         onSuccess: async (response) => {

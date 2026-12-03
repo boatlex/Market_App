@@ -244,3 +244,118 @@ export const CATEGORY_CONFIG: Record<
   "Other": { icon: "ellipsis-horizontal-circle", color: "#6b7280", bgColor: "bg-gray-50" },
 };
 
+import { ProductSubschemaFields } from '../../hooks/usecreateProduct';
+
+export type ProductDetailKey = keyof ProductSubschemaFields;
+
+export const SUBCATEGORY_TO_DETAIL_KEY: Record<string, ProductDetailKey> = {
+    // Electronics
+    'laptops & computers': 'computingDetails',
+    'tvs & smart displays': 'tvAudioDetails',
+    'audio & sound systems': 'tvAudioDetails',
+    'cameras & camcorders': 'cameraConsoleDetails',
+    'video game consoles': 'cameraConsoleDetails',
+    'computer accessories': 'techAccessoryDetails',
+
+    // Phones & Tablets
+    'mobile phones': 'mobileDeviceDetails',
+    'tablets': 'mobileDeviceDetails',
+    'smartwatches & trackers': 'mobileDeviceDetails',
+    'mobile accessories': 'techAccessoryDetails',
+    'cases & screen protectors': 'techAccessoryDetails',
+
+    // Vehicles
+    'cars & suvs': 'carDetails',
+    'buses & microbuses': 'carDetails',
+    'trucks & trailers': 'carDetails',
+    'motorcycles & scooters': 'motorcycleDetails',
+    'vehicle parts & accessories': 'vehiclePartDetails',
+
+    // Heavy Equipment & Commercial Tools
+    'construction machinery': 'heavyEquipmentDetails',
+    'industrial generators & power': 'heavyEquipmentDetails',
+    'manufacturing & factory plants': 'heavyEquipmentDetails',
+    'forklifts & material handling': 'heavyEquipmentDetails',
+    'medical & laboratory equipment': 'heavyEquipmentDetails',
+    'professional hand & power tools': 'heavyEquipmentDetails',
+
+    // Property & Real Estate
+    'houses for rent': 'propertyDetails',
+    'houses for sale': 'propertyDetails',
+    'apartments & flats for rent': 'propertyDetails',
+    'apartments & flats for sale': 'propertyDetails',
+    'commercial property': 'propertyDetails',
+    'land & plots': 'landDetails',
+
+    // Home, Furniture & Appliances
+    'kitchen appliances': 'applianceDetails',
+    'laundry & cleaning appliances': 'applianceDetails',
+    'furniture': 'furnitureHomeDetails',
+    'kitchenware & cookware': 'furnitureHomeDetails',
+    'home decor & lighting': 'furnitureHomeDetails',
+    'bedding & textiles': 'furnitureHomeDetails',
+
+    // Fashion & Beauty
+    "men's clothing": 'clothingDetails',
+    "women's clothing": 'clothingDetails',
+    "men's shoes": 'shoeDetails',
+    "women's shoes": 'shoeDetails',
+    'bags & purses': 'bagDetails',
+    'jewelry & watches': 'watchJewelryDetails',
+    'skincare & body products': 'beautyFragranceDetails',
+    'makeup & cosmetics': 'beautyFragranceDetails',
+    'hair care & wigs': 'beautyFragranceDetails',
+    'fragrances & perfumes': 'beautyFragranceDetails',
+
+    // Health & Wellness
+    'vitamins & supplements': 'healthWellnessDetails',
+    'medical equipment & braces': 'healthWellnessDetails',
+    'fitness accessories': 'healthWellnessDetails',
+
+    // Pets & Animals
+    'dogs & puppies': 'petAnimalDetails',
+    'cats & kittens': 'petAnimalDetails',
+    'birds & poultry': 'petAnimalDetails',
+    'pet food & nutrition': 'petSupplyDetails',
+    'pet accessories & cages': 'petSupplyDetails',
+    'veterinary supplies': 'petSupplyDetails',
+
+    // Agriculture & Food
+    'farm machinery & tractors': 'heavyEquipmentDetails',
+    'livestock & poultry': 'agroFoodDetails',
+    'seeds & fertilizers': 'agroFoodDetails',
+    'fresh food & groceries': 'agroFoodDetails',
+    'wholesale agro commodities': 'agroFoodDetails',
+
+    // Babies & Kids Items
+    "children's clothing": 'clothingDetails',
+    "children's shoes": 'shoeDetails',
+    'toys & games': 'kidsBabyDetails',
+    'baby strollers & car seats': 'kidsBabyDetails',
+    'baby feeding & care': 'kidsBabyDetails',
+
+    // Sports, Arts & Outdoors
+    'gym & fitness gear': 'sportsOutdoorDetails',
+    'camping & outdoor equipment': 'sportsOutdoorDetails',
+    'musical instruments': 'sportsOutdoorDetails',
+    'bicycles & cycling accessories': 'sportsOutdoorDetails',
+    'books & stationery': 'mediaArtDetails',
+    'art & collectibles': 'mediaArtDetails',
+};
+
+export function getActiveDetailKey(
+    category?: string,
+    productType?: string
+): ProductDetailKey | null {
+    const normalizedType = (productType || '').trim().toLowerCase();
+    if (normalizedType && SUBCATEGORY_TO_DETAIL_KEY[normalizedType]) {
+        return SUBCATEGORY_TO_DETAIL_KEY[normalizedType];
+    }
+
+    const normalizedCategory = (category || '').trim().toLowerCase();
+    if (normalizedCategory.includes('vehicle') || normalizedCategory.includes('car')) {
+        return 'carDetails';
+    }
+
+    return null;
+}

@@ -219,6 +219,261 @@ export interface CarDetails {
     keyFeatures?: string[];
 }
 
+// ==========================================
+// NEW SUBSCHEMA INTERFACES
+// ==========================================
+
+export interface ShoeDetails {
+    gender?: 'Men' | 'Women' | 'Unisex' | 'Boys' | 'Girls' | 'Baby';
+    shoeType?: string;
+    sizes?: string[];
+    upperMaterial?: string;
+    soleMaterial?: string;
+    closureType?: string;
+    heelHeight?: string;
+}
+
+export interface BagDetails {
+    gender?: 'Men' | 'Women' | 'Unisex' | 'Kids';
+    bagType?: string;
+    material?: string;
+    size?: 'Mini' | 'Small' | 'Medium' | 'Large' | 'Extra Large';
+    closureType?: string;
+    compartments?: number;
+    isWaterResistant?: boolean;
+}
+
+export interface WatchDetails {
+    gender?: 'Men' | 'Women' | 'Unisex' | 'Kids';
+    watchType?: 'Analog' | 'Digital' | 'Chronograph' | 'Smartwatch' | 'Hybrid';
+    movement?: string;
+    strapMaterial?: string;
+    caseMaterial?: string;
+    dialColor?: string;
+    waterResistance?: string;
+    features?: string[];
+}
+
+export interface DressDetails {
+    dressStyle?: string;
+    sizes?: string[];
+    length?: 'Mini' | 'Knee-Length' | 'Midi' | 'Maxi' | 'Floor-Length';
+    sleeveLength?: 'Sleeveless' | 'Strappy' | 'Short Sleeve' | '3/4 Sleeve' | 'Long Sleeve' | 'Off-Shoulder';
+    neckline?: string;
+    material?: string;
+    occasion?: string;
+}
+
+export interface ShirtDetails {
+    gender?: 'Men' | 'Women' | 'Unisex' | 'Boys' | 'Girls';
+    shirtType?: string;
+    sizes?: string[];
+    fit?: 'Slim Fit' | 'Regular Fit' | 'Relaxed Fit' | 'Oversized' | 'Tailored';
+    sleeveLength?: 'Sleeveless' | 'Short Sleeve' | '3/4 Sleeve' | 'Long Sleeve';
+    collarType?: string;
+    material?: string;
+    pattern?: string;
+}
+
+export interface ComputingDetails {
+    deviceType?: string;
+    model?: string;
+    processor?: string;
+    ram?: string;
+    storageCapacity?: string;
+    storageType?: 'SSD' | 'HDD' | 'NVMe' | 'Hybrid' | 'eMMC';
+    screenSize?: string;
+    graphicsCard?: string;
+    operatingSystem?: string;
+    batteryHealth?: string;
+    exchangePossible?: boolean;
+}
+
+export interface MobileDeviceDetails {
+    model?: string;
+    storageCapacity?: string;
+    ram?: string;
+    screenSize?: string;
+    batteryHealth?: string;
+    simType?: 'Single SIM' | 'Dual SIM' | 'eSIM' | 'Dual SIM + eSIM' | 'Wi-Fi Only';
+    network?: '4G LTE' | '5G' | '3G' | 'Wi-Fi/Bluetooth';
+    isUnlocked?: boolean;
+    hasBoxAndAccessories?: boolean;
+    exchangePossible?: boolean;
+}
+
+export interface TvAudioDetails {
+    model?: string;
+    screenSize?: string;
+    displayTechnology?: string;
+    isSmartTv?: boolean;
+    wattage?: string;
+    connectivity?: string[];
+    channels?: string;
+}
+
+export interface CameraConsoleDetails {
+    model?: string;
+    resolution?: string;
+    storageCapacity?: string;
+    includedAccessories?: string[];
+    exchangePossible?: boolean;
+}
+
+export interface TechAccessoryDetails {
+    accessoryType?: string;
+    compatibleWith?: string;
+    connectivity?: string;
+    wattageOrCapacity?: string;
+}
+
+export interface MotorcycleDetails {
+    model?: string;
+    yearOfManufacture?: number;
+    engineCapacityCC?: number;
+    transmission?: 'Manual' | 'Automatic' | 'Semi-Automatic';
+    mileage?: number;
+    isRegistered?: boolean;
+    exchangePossible?: boolean;
+}
+
+export interface VehiclePartDetails {
+    partCategory?: string;
+    compatibleMakeAndModel?: string;
+    partNumber?: string;
+    isOem?: boolean;
+}
+
+export interface HeavyEquipmentDetails {
+    equipmentType?: string;
+    model?: string;
+    yearOfManufacture?: number;
+    powerSource?: 'Diesel' | 'Petrol' | 'Electric (Corded)' | 'Battery/Cordless' | 'Hydraulic' | 'Manual';
+    powerRating?: string;
+    operatingHours?: number;
+    voltage?: string;
+}
+
+export interface PropertyDetails {
+    listingType: 'For Rent' | 'For Sale' | 'Short Stay';
+    propertySubtype?: string;
+    bedrooms?: number;
+    bathrooms?: number;
+    furnishingStatus?: 'Furnished' | 'Semi-Furnished' | 'Unfurnished';
+    floorAreaSqm?: number;
+    paymentPeriod?: 'Monthly' | 'Yearly' | '2 Years Advance' | 'Outright Purchase' | 'Daily';
+    isNegotiable?: boolean;
+    amenities?: string[];
+}
+
+export interface LandDetails {
+    landType?: 'Residential' | 'Commercial' | 'Industrial' | 'Agricultural' | 'Mixed-Use';
+    plotDimensions?: string;
+    numberOfPlots?: number;
+    documentationType?: string;
+    isServiced?: boolean;
+    isNegotiable?: boolean;
+}
+
+export interface ApplianceDetails {
+    applianceType?: string;
+    model?: string;
+    capacity?: string;
+    powerRating?: string;
+    energyRating?: string;
+}
+
+export interface FurnitureHomeDetails {
+    itemType?: string;
+    material?: string;
+    dimensions?: string;
+    roomType?: string;
+}
+
+export interface ClothingDetails {
+    gender?: 'Men' | 'Women' | 'Unisex' | 'Boys' | 'Girls' | 'Baby';
+    clothingType?: string;
+    sizes?: string[];
+    fit?: string;
+    material?: string;
+    occasion?: string;
+}
+
+export interface WatchJewelryDetails {
+    gender?: 'Men' | 'Women' | 'Unisex' | 'Kids';
+    itemType?: string;
+    material?: string;
+    movement?: string;
+    waterResistance?: string;
+}
+
+export interface BeautyFragranceDetails {
+    productSubtype?: string;
+    targetGender?: 'Men' | 'Women' | 'Unisex';
+    volumeOrWeight?: string;
+    hairLengthOrTexture?: string;
+    skinOrHairType?: string;
+    scentNotes?: string;
+    expiryDate?: string;
+}
+
+export interface HealthWellnessDetails {
+    itemSubtype?: string;
+    formOrSize?: string;
+    dosageOrCapacity?: string;
+    expiryDate?: string;
+}
+
+export interface PetAnimalDetails {
+    breed?: string;
+    age?: string;
+    gender?: 'Male' | 'Female' | 'Mixed Group';
+    isVaccinated?: boolean;
+    hasPedigreePapers?: boolean;
+}
+
+export interface PetSupplyDetails {
+    targetAnimal?: string;
+    supplyType?: string;
+    weightOrSize?: string;
+    expiryDate?: string;
+}
+
+export interface AgroFoodDetails {
+    commodityType?: string;
+    unitOfMeasurement?: string;
+    minimumOrderQuantity?: number;
+    isOrganic?: boolean;
+    harvestOrExpiryDate?: string;
+}
+
+export interface KidsBabyDetails {
+    ageRange?: string;
+    gender?: 'Boys' | 'Girls' | 'Unisex';
+    material?: string;
+    safetyFeatures?: string[];
+}
+
+export interface SportsOutdoorDetails {
+    equipmentSubtype?: string;
+    weightOrSize?: string;
+    material?: string;
+    skillLevel?: 'Beginner' | 'Intermediate' | 'Professional' | 'All Levels';
+}
+
+export interface MediaArtDetails {
+    authorOrArtist?: string;
+    genreOrStyle?: string;
+    formatOrMedium?: string;
+    dimensions?: string;
+    publicationYear?: number;
+}
+
+
+// ==========================================
+// UPDATED PRODUCT INTERFACE
+// ==========================================
+
 export interface Product extends ModerationFields {
     _id: string;
     seller: string | User;
@@ -238,7 +493,37 @@ export interface Product extends ModerationFields {
     brand?: string;
     color?: string;
     condition?: ProductCondition;
+
     carDetails?: CarDetails;
+    shoeDetails?: ShoeDetails;
+    bagDetails?: BagDetails;
+    watchDetails?: WatchDetails;
+    dressDetails?: DressDetails;
+    shirtDetails?: ShirtDetails;
+    computingDetails?: ComputingDetails;
+    mobileDeviceDetails?: MobileDeviceDetails;
+    tvAudioDetails?: TvAudioDetails;
+    cameraConsoleDetails?: CameraConsoleDetails;
+    techAccessoryDetails?: TechAccessoryDetails;
+    motorcycleDetails?: MotorcycleDetails;
+    vehiclePartDetails?: VehiclePartDetails;
+    heavyEquipmentDetails?: HeavyEquipmentDetails;
+    propertyDetails?: PropertyDetails;
+    landDetails?: LandDetails;
+    applianceDetails?: ApplianceDetails;
+    furnitureHomeDetails?: FurnitureHomeDetails;
+    clothingDetails?: ClothingDetails;
+    watchJewelryDetails?: WatchJewelryDetails;
+    beautyFragranceDetails?: BeautyFragranceDetails;
+    healthWellnessDetails?: HealthWellnessDetails;
+    petAnimalDetails?: PetAnimalDetails;
+    petSupplyDetails?: PetSupplyDetails;
+    agroFoodDetails?: AgroFoodDetails;
+    kidsBabyDetails?: KidsBabyDetails;
+    sportsOutdoorDetails?: SportsOutdoorDetails;
+    mediaArtDetails?: MediaArtDetails;
+  
+
     comments: Comment[];
     isAvailable: boolean;
     views?: number;
@@ -249,6 +534,8 @@ export interface Product extends ModerationFields {
     createdAt: string;
     updatedAt: string;
 }
+
+
 
 export interface Report {
     _id: string;
