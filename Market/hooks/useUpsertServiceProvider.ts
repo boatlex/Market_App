@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { ServiceProvider, PricingBasis, AvailabilityStatus } from "../types";
+import { PromoTierKey } from "../constants/promo/promoConfig";
 
 export interface FormDataFile {
     uri: string;
@@ -9,7 +10,7 @@ export interface FormDataFile {
 }
 
 export interface UpsertServiceProviderVariables {
-    serviceId?: string; // 🔑 1. Added optional identifier payload parameter
+    serviceId?: string;
     businessName: string;
     category: string; 
     serviceType: string; 
@@ -24,6 +25,10 @@ export interface UpsertServiceProviderVariables {
     location: string;
     availabilityStatus?: AvailabilityStatus;
     portfolioImageFiles?: FormDataFile[] | null;
+    promoTier?: PromoTierKey;
+    promoDays?: number;
+    promoAmount?: number;
+    promoPaymentReference?: string | null;
 }
 
 interface UpsertServiceProviderResponse {
@@ -39,7 +44,6 @@ export const useUpsertServiceProvider = () => {
         mutationFn: async (variables) => {
             const formData = new FormData();
 
-            
             if (variables.serviceId) {
                 formData.append("serviceId", variables.serviceId);
             }
@@ -60,6 +64,22 @@ export const useUpsertServiceProvider = () => {
             formData.append("location", variables.location);
             formData.append("availabilityStatus", variables.availabilityStatus || "Available");
 
+            // Promo & Paystack Verification Fields
+            if (variables.promoTier !== undefined) {
+                formData.append("promoTier", variables.promoTier);
+                if (variables.promoTier !== "none") {
+                    if (variables.promoDays !== undefined) {
+                        formData.append("promoDays", String(variables.promoDays));
+                    }
+                    if (variables.promoAmount !== undefined) {
+                        formData.append("promoAmount", String(variables.promoAmount));
+                    }
+                    if (variables.promoPaymentReference) {
+                        formData.append("promoPaymentReference", variables.promoPaymentReference);
+                    }
+                }
+            }
+
             // Multi-file trade portfolio images serialization block
             if (variables.portfolioImageFiles && variables.portfolioImageFiles.length > 0) {
                 variables.portfolioImageFiles.forEach((file) => {
@@ -67,8 +87,6 @@ export const useUpsertServiceProvider = () => {
                 });
             }
 
-            // 🔑 3. DYNAMIC VERB SWITCHER:
-            // Use PUT if modifying a specific serviceId, fall back to POST to create a clean additional listing
             const requestUrl = "/serviceproviders/profile";
             const response = variables.serviceId
                 ? await api.put<UpsertServiceProviderResponse>(requestUrl, formData, { headers: { "Content-Type": "multipart/form-data" } })
@@ -76,9 +94,10 @@ export const useUpsertServiceProvider = () => {
 
             return response.data;
         },
-        onSuccess: (data, variables) => {
+        onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["my-provider-profile"] });
             queryClient.invalidateQueries({ queryKey: ["search-service-providers"] });
+            queryClient.invalidateQueries({ queryKey: ["my-all-ads"] });
         },
     });
 };

@@ -1,5 +1,6 @@
 import { api } from "../lib/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { PromoTierKey } from "../constants/promo/promoConfig";
 import {
     CarDetails,
     ShoeDetails,
@@ -91,6 +92,10 @@ export interface CreateProductVariables extends ProductSubschemaFields {
         from?: string;
         to?: string;
     };
+    promoTier?: PromoTierKey;
+    promoDays?: number;
+    promoAmount?: number;
+    promoPaymentReference?: string | null;
 }
 
 export const PRODUCT_DETAIL_KEYS: (keyof ProductSubschemaFields)[] = [
@@ -157,6 +162,20 @@ export const useCreateProduct = () => {
             if (data.warranty) formData.append("warranty", data.warranty);
             if (data.brand) formData.append("brand", data.brand);
             if (data.color) formData.append("color", data.color);
+
+            // Promo & Paystack Verification Fields
+            if (data.promoTier && data.promoTier !== "none") {
+                formData.append("promoTier", data.promoTier);
+                if (data.promoDays) {
+                    formData.append("promoDays", String(data.promoDays));
+                }
+                if (data.promoAmount !== undefined) {
+                    formData.append("promoAmount", String(data.promoAmount));
+                }
+                if (data.promoPaymentReference) {
+                    formData.append("promoPaymentReference", data.promoPaymentReference);
+                }
+            }
 
             // Automatically append whichever subschema is populated
             for (const key of PRODUCT_DETAIL_KEYS) {

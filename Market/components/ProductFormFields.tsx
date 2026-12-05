@@ -47,6 +47,10 @@ interface ProductFormFieldsProps {
     fieldErrors?: Record<string, string>;
     validationErrors?: string[];
     clearValidationErrors?: () => void;
+
+    promoSection?: React.ReactNode;
+    isPromoBlocked?: boolean;
+    promoBlockedAmount?: number;
 }
 
 const PRICE_TYPE_OPTIONS: { label: string; value: 'fixed' | 'range' | 'contact' }[] = [
@@ -82,6 +86,10 @@ export const ProductFormFields = ({
     fieldErrors = {},
     validationErrors = [],
     clearValidationErrors,
+
+     promoSection,
+    isPromoBlocked = false,
+    promoBlockedAmount = 0,
 }: ProductFormFieldsProps) => {
     const [keyboardHeight, setKeyboardHeight] = useState(0);
     const scrollViewRef = useRef<React.ElementRef<typeof ScrollView>>(null);
@@ -638,23 +646,31 @@ export const ProductFormFields = ({
                     onDismiss={clearValidationErrors}
                 />
 
+             {/* Reusable Promo Tier & Duration Selector */}
+                {promoSection}
+
                 {/* Submit Button */}
                 <TouchableOpacity
                     onPress={handleSubmit}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || isPromoBlocked}
                     activeOpacity={0.85}
                     className={`mt-4 py-4 rounded-xl items-center justify-center ${
-                        isSubmitting ? 'bg-gray-400' : 'bg-gray-900'
+                        isSubmitting || isPromoBlocked ? 'bg-gray-400' : 'bg-gray-900'
                     }`}
                 >
                     {isSubmitting ? (
                         <ActivityIndicator color="#FFFFFF" />
                     ) : (
                         <Text className="text-white font-bold text-base">
-                            {isEditing ? 'Save Changes' : 'Publish Listing'}
+                            {isPromoBlocked
+                                ? `Pay GHS ${promoBlockedAmount} Above to Proceed`
+                                : isEditing
+                                ? 'Save Changes'
+                                : 'Publish Listing'}
                         </Text>
                     )}
                 </TouchableOpacity>
+
             </View>
         </ScrollView>
     );

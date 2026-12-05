@@ -3,6 +3,7 @@ import { Text, TouchableOpacity, View, Dimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { JobSeekerProfile } from '../../types';
+import { PromoBadge, isPromoCurrentlyActive } from '../promo/PromoBadge';
 
 interface RelatedSeekJobCardProps {
   item: JobSeekerProfile;
@@ -19,6 +20,10 @@ export const RelatedSeekJobCard = ({
   viewMode,
 }: RelatedSeekJobCardProps) => {
   const isList = viewMode === 'list';
+
+  const hasActivePromo = isPromoCurrentlyActive(item.promoTier, item.promoExpiresAt);
+  const isPremium = hasActivePromo && item.promoTier === 'premium';
+  const promoLabel = isPremium ? 'Top Candidate' : 'Active Seeker';
 
   const displayName =
     item.user && typeof item.user === 'object'
@@ -48,9 +53,13 @@ export const RelatedSeekJobCard = ({
       onPress={onPress}
       activeOpacity={0.85}
       style={isList ? { width: '100%' } : { width: GRID_CARD_WIDTH }}
-      className={`bg-white border border-gray-100 rounded-2xl p-3 mb-3 shadow-sm ${
-        isList ? 'flex-row items-center gap-3' : 'flex-col justify-between'
-      }`}
+      className={`bg-white rounded-2xl p-3 mb-3 shadow-sm border ${
+        isPremium
+          ? 'border-amber-400'
+          : hasActivePromo
+          ? 'border-blue-300'
+          : 'border-gray-100'
+      } ${isList ? 'flex-row items-center gap-3' : 'flex-col justify-between'}`}
     >
       {/* Profile Image */}
       <View
@@ -65,6 +74,18 @@ export const RelatedSeekJobCard = ({
           transition={200}
           cachePolicy="disk"
         />
+
+        {/* Grid Mode: Top-left Promo Badge overlay */}
+        {!isList && hasActivePromo && (
+          <View className="absolute top-1.5 left-1.5 z-10">
+            <PromoBadge
+              promoTier={item.promoTier}
+              promoExpiresAt={item.promoExpiresAt}
+              labelOverride={promoLabel}
+            />
+          </View>
+        )}
+
         <View className="absolute bottom-1.5 left-1.5 bg-green-600/90 px-2 py-0.5 rounded-md">
           <Text className="text-[9px] text-white font-black uppercase tracking-wider">
             {item.workMode || 'On-site'}
@@ -75,6 +96,17 @@ export const RelatedSeekJobCard = ({
       {/* Candidate Details */}
       <View className="flex-1 justify-between">
         <View>
+          {/* List Mode: Inline Promo Badge above name */}
+          {isList && hasActivePromo && (
+            <View className="mb-1">
+              <PromoBadge
+                promoTier={item.promoTier}
+                promoExpiresAt={item.promoExpiresAt}
+                labelOverride={promoLabel}
+              />
+            </View>
+          )}
+
           <Text
             className="text-gray-950 font-extrabold text-sm leading-snug mb-0.5"
             numberOfLines={1}

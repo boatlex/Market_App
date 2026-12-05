@@ -29,6 +29,10 @@ interface CreateJobFormFieldsProps {
   handleSubmit: () => Promise<void>;
   isSubmitting: boolean;
   handleClose: () => void;
+
+  promoSection?: React.ReactNode;
+  isPromoBlocked?: boolean;
+  promoBlockedAmount?: number;
 }
 
 export const CreateJobFormFields = ({
@@ -47,6 +51,10 @@ export const CreateJobFormFields = ({
   handleSubmit,
   isSubmitting,
   handleClose,
+
+  promoSection,
+  isPromoBlocked = false,
+  promoBlockedAmount = 0,
 }: CreateJobFormFieldsProps) => {
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -89,7 +97,7 @@ export const CreateJobFormFields = ({
       className="flex-1 px-5 py-4 bg-white"
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets={true}
-      showsVerticalScrollIndicator={Platform.OS==='web'}
+      showsVerticalScrollIndicator={Platform.OS === 'web'}
       contentContainerStyle={{
         paddingBottom: keyboardHeight > 0 ? keyboardHeight + 120 : 120,
       }}
@@ -334,24 +342,28 @@ export const CreateJobFormFields = ({
           value={formData.applicationDeadline}
           onPress={() => setShowCalendarModal(true)}
         />
+        {/* Reusable Promo Tier & Duration Selector */}
+        {promoSection}
 
         {/* Submit Button */}
         <TouchableOpacity
           onPress={handleSubmit}
-          disabled={isSubmitting}
+          disabled={isSubmitting || isPromoBlocked}
           activeOpacity={0.85}
-          className={`py-4 rounded-xl items-center mt-4 ${
-            isSubmitting ? 'bg-blue-400' : 'bg-blue-600'
-          }`}
+          className={`mt-4 py-4 rounded-xl items-center justify-center ${isSubmitting || isPromoBlocked ? 'bg-gray-400' : 'bg-gray-900'
+            }`}
         >
           {isSubmitting ? (
             <ActivityIndicator color="#FFFFFF" />
           ) : (
             <Text className="text-white font-bold text-base">
-              {formData.title && isSubmitting ? 'Saving...' : 'Publish Job Vacancy'}
+              {isPromoBlocked
+                ? `Pay GHS ${promoBlockedAmount} Above to Proceed`
+                : 'Publish Job Vacancy'}
             </Text>
           )}
         </TouchableOpacity>
+
       </View>
     </ScrollView>
   );

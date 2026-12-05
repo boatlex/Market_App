@@ -1,5 +1,6 @@
 import { api } from "../lib/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { PromoTierKey } from "../constants/promo/promoConfig";
 import {
     ProductSubschemaFields,
     PRODUCT_DETAIL_KEYS,
@@ -36,6 +37,10 @@ export interface UpdateProductVariables extends ProductSubschemaFields {
         from?: string;
         to?: string;
     };
+    promoTier?: PromoTierKey;
+    promoDays?: number;
+    promoAmount?: number;
+    promoPaymentReference?: string | null;
 }
 
 export const useUpdateProduct = () => {
@@ -71,6 +76,22 @@ export const useUpdateProduct = () => {
             if (data.warranty !== undefined) formData.append("warranty", data.warranty);
             if (data.brand !== undefined) formData.append("brand", data.brand);
             if (data.color !== undefined) formData.append("color", data.color);
+
+            // Promo & Paystack Verification Fields
+            if (data.promoTier !== undefined) {
+                formData.append("promoTier", data.promoTier);
+                if (data.promoTier !== "none") {
+                    if (data.promoDays !== undefined) {
+                        formData.append("promoDays", String(data.promoDays));
+                    }
+                    if (data.promoAmount !== undefined) {
+                        formData.append("promoAmount", String(data.promoAmount));
+                    }
+                    if (data.promoPaymentReference) {
+                        formData.append("promoPaymentReference", data.promoPaymentReference);
+                    }
+                }
+            }
 
             // Serialize whichever detail subschema was updated
             for (const key of PRODUCT_DETAIL_KEYS) {

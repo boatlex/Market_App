@@ -3,6 +3,7 @@ import { Text, TouchableOpacity, View, useWindowDimensions } from "react-native"
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from 'expo-image';
 import { JobSeekerProfile } from '../../types';
+import { PromoBadge, isPromoCurrentlyActive } from '../promo/PromoBadge';
 
 interface SeekCardProps {
   item: JobSeekerProfile;
@@ -25,6 +26,9 @@ export const SeekJobCard = ({ item, onPress, cardWidth }: SeekCardProps) => {
     item.profilePicture ||
     (typeof item.user === 'object' && (item.user as any)?.profilePicture);
   const displayImage = rawImage && rawImage.trim().length > 0 ? rawImage : fallbackImage;
+
+  const hasActivePromo = isPromoCurrentlyActive(item.promoTier, item.promoExpiresAt);
+  const isPremium = hasActivePromo && item.promoTier === 'premium';
 
   const getDisplayName = () => {
     if (typeof item.user === 'object' && item.user) {
@@ -55,7 +59,13 @@ export const SeekJobCard = ({ item, onPress, cardWidth }: SeekCardProps) => {
       onPress={onPress}
       activeOpacity={0.85}
       style={{ width: computedWidth }}
-      className="bg-white border border-gray-100 rounded-2xl p-3 mb-4 shadow-sm flex-col justify-between"
+      className={`bg-white rounded-2xl p-3 mb-4 shadow-sm flex-col justify-between border ${
+        isPremium
+          ? 'border-amber-400'
+          : hasActivePromo
+          ? 'border-blue-300'
+          : 'border-gray-100'
+      }`}
     >
       {/* Header Frame - Candidate Profile Image Avatar */}
       <View
@@ -69,6 +79,17 @@ export const SeekJobCard = ({ item, onPress, cardWidth }: SeekCardProps) => {
           transition={200}
           cachePolicy="disk"
         />
+
+        {/* Top-left Promo Badge */}
+        {hasActivePromo && (
+          <View className="absolute top-1.5 left-1.5 z-10">
+            <PromoBadge
+              promoTier={item.promoTier}
+              promoExpiresAt={item.promoExpiresAt}
+              labelOverride={isPremium ? 'Top Candidate' : 'Active Seeker'}
+            />
+          </View>
+        )}
 
         {/* Floating availability indicator pill */}
         <View

@@ -137,7 +137,7 @@ const HomeScreen = () => {
       'gender',
       'size',
       'powerSource',
-        'isOem',
+      'isOem',
     ];
     return specKeys.reduce((count, key) => (activeFilters[key] ? count + 1 : count), 0);
   }, [activeFilters]);
@@ -170,8 +170,8 @@ const HomeScreen = () => {
 
   const activeDistricts = tempFilters.region
     ? GHANA_DISTRICTS_BY_REGION[
-        tempFilters.region as keyof typeof GHANA_DISTRICTS_BY_REGION
-      ] || []
+    tempFilters.region as keyof typeof GHANA_DISTRICTS_BY_REGION
+    ] || []
     : [];
 
   const formattedLocationLabel = useMemo(() => {
@@ -193,7 +193,7 @@ const HomeScreen = () => {
     // 2. Regular product categories -> open ProductSubCategoryModal
     const subs =
       SUB_CATEGORIES_BY_CATEGORY[
-        category as keyof typeof SUB_CATEGORIES_BY_CATEGORY
+      category as keyof typeof SUB_CATEGORIES_BY_CATEGORY
       ] || [];
     if (subs.length > 0) {
       setSelectedMainCategory(category);
@@ -221,8 +221,8 @@ const HomeScreen = () => {
           data={PRODUCT_CATEGORIES}
           keyExtractor={(item) => item}
           contentContainerStyle={{ paddingHorizontal: 16, gap: 14 }}
-        
-            renderItem={({ item: category }) => {
+
+          renderItem={({ item: category }) => {
             const config = CATEGORY_CONFIG[category] || {
               icon: 'grid-outline',
               color: '#16A34A',
@@ -237,11 +237,10 @@ const HomeScreen = () => {
                 className="items-center w-16"
               >
                 <View
-                  className={`w-12 h-12 rounded-2xl items-center justify-center mb-1.5 border ${
-                    isSelected
+                  className={`w-12 h-12 rounded-2xl items-center justify-center mb-1.5 border ${isSelected
                       ? 'bg-green-600 border-green-600'
                       : `${config.bgColor} border-gray-100`
-                  }`}
+                    }`}
                 >
 
                   <Ionicons
@@ -252,9 +251,8 @@ const HomeScreen = () => {
                 </View>
                 <Text
                   numberOfLines={2}
-                  className={`text-[10px] text-center leading-3 ${
-                    isSelected ? 'font-bold text-green-700' : 'font-medium text-gray-700'
-                  }`}
+                  className={`text-[10px] text-center leading-3 ${isSelected ? 'font-bold text-green-700' : 'font-medium text-gray-700'
+                    }`}
                 >
                   {category}
                 </Text>
@@ -310,7 +308,7 @@ const HomeScreen = () => {
               </Text>
             </View>
 
-                       <FlatList
+            <FlatList
               horizontal
               showsHorizontalScrollIndicator={false}
               data={trendingProducts}
@@ -424,10 +422,7 @@ const HomeScreen = () => {
             keyExtractor={(item) => item._id}
             ListHeaderComponent={renderHeader}
             contentContainerStyle={{ paddingBottom: 100 }}
-            columnWrapperStyle={{
-              paddingHorizontal: 16,
-              justifyContent: 'space-between',
-            }}
+           columnWrapperStyle={{ justifyContent: 'flex-start', gap: 12 }}
             renderItem={({ item }) => (
               <ProductCard
                 item={item}
@@ -549,11 +544,11 @@ const HomeScreen = () => {
         />
 
         {/* SPECIAL ROUTES SUBCATEGORY MODAL */}
-          <SubCategoryModal
+        <SubCategoryModal
           visible={showSpecialSubModal}
           mainCategory={selectedMainCategory}
           onClose={() => setShowSpecialSubModal(false)}
-        /> 
+        />
 
         {/* REGULAR PRODUCT SUBCATEGORY MODAL */}
         <ProductSubCategoryModal
@@ -1129,30 +1124,30 @@ export default HomeScreen;
 //           onClose={() => setShowConditionModal(false)}
 //         />
 
-        //  <SubCategoryModal
-        //   visible={showSpecialSubModal}
-        //   mainCategory={selectedMainCategory}
-        //   onClose={() => setShowSpecialSubModal(false)}
-        // />
+//  <SubCategoryModal
+//   visible={showSpecialSubModal}
+//   mainCategory={selectedMainCategory}
+//   onClose={() => setShowSpecialSubModal(false)}
+// />
 
-        //   <ProductSubCategoryModal
-        //   visible={showProductSubModal}
-        //   mainCategory={selectedMainCategory}
-        //   selectedCategory={activeFilters.category || ''}
-        //   selectedProductType={activeFilters.productType || ''}
-        //   onClose={() => setShowProductSubModal(false)}
-        //   onSelect={(category, productType) => {
-        //     const applySelection = (prev: ProductFilters) => {
-        //       const base = { ...prev, category, productType };
-        //       return isVehicleCategory(category, productType)
-        //         ? base
-        //         : clearCarFilters(base);
-        //     };
-        //     setActiveFilters(applySelection);
-        //     setTempFilters(applySelection);
-        //     setShowProductSubModal(false);
-        //   }}
-        // />
+//   <ProductSubCategoryModal
+//   visible={showProductSubModal}
+//   mainCategory={selectedMainCategory}
+//   selectedCategory={activeFilters.category || ''}
+//   selectedProductType={activeFilters.productType || ''}
+//   onClose={() => setShowProductSubModal(false)}
+//   onSelect={(category, productType) => {
+//     const applySelection = (prev: ProductFilters) => {
+//       const base = { ...prev, category, productType };
+//       return isVehicleCategory(category, productType)
+//         ? base
+//         : clearCarFilters(base);
+//     };
+//     setActiveFilters(applySelection);
+//     setTempFilters(applySelection);
+//     setShowProductSubModal(false);
+//   }}
+// />
 //       </View>
 //     </SafeScreen>
 //   );

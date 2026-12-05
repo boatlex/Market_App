@@ -10,6 +10,7 @@ export type AvailabilityStatus = 'Available' | 'Busy' | 'Away';
 export type FuelType = 'Petrol' | 'Diesel' | 'Electric (EV)' | 'Hybrid';
 export type TransmissionType = 'Automatic' | 'Manual';
 export type UserRole = 'user' | 'admin';
+export type PromoTier = 'none' | 'regular' | 'premium';
 export type ProductCondition =
     | 'New'
     | 'Refurbished'
@@ -41,6 +42,16 @@ export interface ModerationFields {
     moderationStatus?: ModerationStatus;
     rejectionReason?: string;
     reviewedAt?: string;
+}
+
+
+// Listing Promotion & Paystack Placement Types
+export interface PromoFields {
+    promoTier?: PromoTier;
+    promoPriority?: 0 | 1 | 2;
+    promoDays?: number;
+    promoExpiresAt?: string | null;
+    promoPaymentReference?: string | null;
 }
 
 export type ModeratableListing = Product | ServiceProvider | Job | JobSeekerProfile;
@@ -82,7 +93,7 @@ export interface ISalary {
     currency: string;
 }
 
-export interface Job extends ModerationFields {
+export interface Job extends ModerationFields, PromoFields {
     _id: string;
     id: string;
     employer: string | User;
@@ -137,7 +148,7 @@ export interface ExpectedSalary {
     currency: string;
 }
 
-export interface JobSeekerProfile extends ModerationFields {
+export interface JobSeekerProfile extends ModerationFields,PromoFields {
     _id: string;
     user: string | User;
     profilePicture?: string;
@@ -474,7 +485,7 @@ export interface MediaArtDetails {
 // UPDATED PRODUCT INTERFACE
 // ==========================================
 
-export interface Product extends ModerationFields {
+export interface Product extends ModerationFields,PromoFields {
     _id: string;
     seller: string | User;
     name: string;
@@ -579,7 +590,7 @@ export interface ServiceProviderPricing {
     currency: string;
 }
 
-export interface ServiceProvider extends ModerationFields {
+export interface ServiceProvider extends ModerationFields, PromoFields {
     _id: string;
     user: string | User;
     businessName: string;
@@ -703,4 +714,18 @@ export interface FeedbackItem {
     status: FeedbackStatus;
     createdAt: string;
     updatedAt: string;
+}
+export interface PromoPaymentRecord {
+    _id: string;
+    user: string;
+    reference: string;
+    listingType: 'product' | 'job' | 'service' | 'seekJob';
+    promoTier: Exclude<PromoTier, 'none'>;
+    promoDays: number;
+    amountGhs: number;
+    status: 'pending' | 'success' | 'failed';
+    isConsumed: boolean;
+    consumedListingId?: string | null;
+    paidAt?: string | null;
+    createdAt: string;
 }

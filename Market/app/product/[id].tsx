@@ -167,7 +167,7 @@ const ProductDetailsScreen = () => {
     Linking.openURL(`tel:${product.phoneNumber}`);
   }
 
-   const handleWhatsAppSeller = () => {
+  const handleWhatsAppSeller = () => {
     if (!product?.isAvailable) {
       Alert.alert("Notice", "This product has already been sold.");
       return;
@@ -190,8 +190,8 @@ const ProductDetailsScreen = () => {
       product?.priceType === 'contact'
         ? ' (Contact for Price)'
         : product?.price
-        ? ` (${formattedPrice})`
-        : '';
+          ? ` (${formattedPrice})`
+          : '';
     const message = `Hello, I'm interested in your listing "${product?.name}"${priceText} on the marketplace. Is it still available?`;
     const whatsappUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
 
@@ -237,50 +237,108 @@ const ProductDetailsScreen = () => {
       }
     });
   }
+  const showAlert = (title: string, message: string) => {
+    if (Platform.OS === 'web') {
+      window.alert(`${title}\n\n${message}`);
+    } else {
+      Alert.alert(title, message);
+    }
+  };
+
   const handleCallMeBackEmit = () => {
+    if (!user) {
+      router.push('/(auth)');
+      return;
+    }
+
+    if (owner) return;
+
+    if (!product?.isAvailable) {
+      showAlert('Notice', 'This product has already been sold.');
+      return;
+    }
+
     if (!socket || !socket.connected) {
-      Alert.alert("Connection Error", "You are currently offline.");
+      showAlert('Connection Error', 'You are currently offline.');
       return;
     }
 
     if (!targetSellerId) {
-      Alert.alert("Error", "Seller information is unavailable.");
+      showAlert('Error', 'Seller information is unavailable.');
       return;
     }
 
-    socket.emit("requestCallMeBack", {
-      sellerId: targetSellerId,
-      productId: id,
-      itemDetails: `Requested callback regarding product: "${product?.name}"`
+    recordContactIntent();
+
+    socket.emit('requestCallMeBack', {
+      sellerId: String(targetSellerId),
+      productId: String(product._id),
+      itemDetails: `Requested callback regarding product: "${product?.name}"`,
     });
 
-    Alert.alert("Request Sent", "The seller has been instantly notified to contact you back.");
+    showAlert(
+      'Request Sent',
+      'The seller has been instantly notified to contact you back.'
+    );
   };
 
   const handleOfferPrompt = () => {
-    if (!socket || !socket.connected) {
-      Alert.alert("Connection Error", "You are currently offline.");
+    if (!user) {
+      router.push('/(auth)');
       return;
     }
+
+    if (owner) return;
+
+    if (!product?.isAvailable) {
+      showAlert('Notice', 'This product has already been sold.');
+      return;
+    }
+
+    if (!socket || !socket.connected) {
+      showAlert('Connection Error', 'You are currently offline.');
+      return;
+    }
+
+    if (!targetSellerId) {
+      showAlert('Error', 'Seller information is unavailable.');
+      return;
+    }
+
     setPromptVisible(true);
   };
 
-
   const handleOfferSubmit = (amount: number) => {
-    socket.emit("sendOffer", {
-      sellerId: parsedSellerId,
-      productId: id,
+    if (!socket || !socket.connected) {
+      setPromptVisible(false);
+      showAlert('Connection Error', 'You are currently offline.');
+      return;
+    }
+
+    if (!targetSellerId || !product?._id) {
+      setPromptVisible(false);
+      showAlert('Error', 'Seller or product information is unavailable.');
+      return;
+    }
+
+    recordContactIntent();
+
+    socket.emit('sendOffer', {
+      sellerId: String(targetSellerId),
+      productId: String(product._id),
       itemDetails: `Offered deal on product: "${product?.name}"`,
-      offerPrice: amount
+      offerPrice: amount,
     });
+
     setPromptVisible(false);
 
     setTimeout(() => {
-      Alert.alert("Offer Sent", `Your offer of GHS ${amount} was transmitted successfully!`);
+      showAlert(
+        'Offer Sent',
+        `Your offer of GHS ${amount} was transmitted successfully!`
+      );
     }, 400);
   };
-
-
 
   if (isLoading) {
     return <LoadingUi />
@@ -310,19 +368,28 @@ const ProductDetailsScreen = () => {
           </TouchableOpacity>
 
           {!owner && (
-            <TouchableOpacity
-              className="bg-black/50 w-12 h-12 rounded-full items-center justify-center"
-              onPress={() =>
-                openReportModal({
-                  targetType: 'product',
-                  targetId: String(product._id),
-                  targetName: product.name,
-                })
-              }
-              activeOpacity={0.7}
-            >
-              <Ionicons name="flag-outline" size={22} color="#FFFFFF" />
-            </TouchableOpacity>
+            <View className="flex-row items-center gap-3">
+              <TouchableOpacity
+                className="bg-black/50 w-12 h-12 rounded-full items-center justify-center"
+                onPress={handleToggleFavorite}
+                activeOpacity={0.7}
+              >
+                <Ionicons
+                  name={isFavorite ? 'heart' : 'heart-outline'}
+                  size={24}
+                  color={isFavorite ? '#EF4444' : '#FFFFFF'}
+                />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                className="bg-black/50 w-12 h-12 rounded-full items-center justify-center"
+                onPress={() => openReportModal('Product', String(product._id))}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="flag-outline" size={22} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+
           )}
         </View>
 
@@ -389,9 +456,8 @@ const ProductDetailsScreen = () => {
                 {validImages.map((_: any, index: number) => (
                   <View
                     key={index}
-                    className={`h-2 rounded-full ${
-                      index === selectedImageIndex ? 'bg-green-600 w-6' : 'bg-white/50 w-2'
-                    }`}
+                    className={`h-2 rounded-full ${index === selectedImageIndex ? 'bg-green-600 w-6' : 'bg-white/50 w-2'
+                      }`}
                   />
                 ))}
               </View>
@@ -414,8 +480,8 @@ const ProductDetailsScreen = () => {
                   Array.isArray(product.conditions) && product.conditions.length > 0
                     ? product.conditions
                     : product.condition
-                    ? [product.condition]
-                    : [];
+                      ? [product.condition]
+                      : [];
 
                 return conditionList.map((cond) => (
                   <View key={cond} className="bg-gray-100 px-3 py-1 rounded-full">
@@ -425,16 +491,14 @@ const ProductDetailsScreen = () => {
               })()}
 
               <View
-                className={`px-3 py-1 rounded-full ${
-                  product.isAvailable
-                    ? 'bg-emerald-50 border border-emerald-100'
-                    : 'bg-rose-50 border border-rose-100'
-                }`}
+                className={`px-3 py-1 rounded-full ${product.isAvailable
+                  ? 'bg-emerald-50 border border-emerald-100'
+                  : 'bg-rose-50 border border-rose-100'
+                  }`}
               >
                 <Text
-                  className={`text-xs font-bold ${
-                    product.isAvailable ? 'text-emerald-600' : 'text-rose-600'
-                  }`}
+                  className={`text-xs font-bold ${product.isAvailable ? 'text-emerald-600' : 'text-rose-600'
+                    }`}
                 >
                   {product.isAvailable ? 'Available' : 'Sold Out'}
                 </Text>
@@ -469,9 +533,8 @@ const ProductDetailsScreen = () => {
             {/* Price (Supports Fixed Price, Price Range, and Contact for Price) */}
             <View className="flex-row items-center mb-5">
               <Text
-                className={`text-3xl font-black ${
-                  product.priceType === 'contact' ? 'text-teal-700' : 'text-green-600'
-                }`}
+                className={`text-3xl font-black ${product.priceType === 'contact' ? 'text-teal-700' : 'text-green-600'
+                  }`}
               >
                 {formatProductPrice(product)}
               </Text>
@@ -522,22 +585,20 @@ const ProductDetailsScreen = () => {
                   activeOpacity={0.8}
                   disabled={isTogglingSeller}
                   onPress={() => toggleFollow(String(targetSellerId))}
-                  className={`px-4 py-2 rounded-xl border ${
-                    isFollowingSeller
-                      ? 'bg-gray-100 border-gray-200'
-                      : 'bg-gray-900 border-gray-900'
-                  }`}
+                  className={`px-4 py-2 rounded-xl border ${isFollowingSeller
+                    ? 'bg-gray-100 border-gray-200'
+                    : 'bg-gray-900 border-gray-900'
+                    }`}
                 >
-                                   {isTogglingSeller ? (
+                  {isTogglingSeller ? (
                     <ActivityIndicator
                       size="small"
                       color={isFollowingSeller ? '#111827' : '#FFFFFF'}
                     />
                   ) : (
                     <Text
-                      className={`text-xs font-bold ${
-                        isFollowingSeller ? 'text-gray-800' : 'text-white'
-                      }`}
+                      className={`text-xs font-bold ${isFollowingSeller ? 'text-gray-800' : 'text-white'
+                        }`}
                     >
                       {isFollowingSeller ? 'Following' : 'Follow'}
                     </Text>
@@ -559,11 +620,38 @@ const ProductDetailsScreen = () => {
               </Text>
             </View>
 
+            {/* Quick Seller Actions: Request Callback & Make an Offer */}
+            {!owner && product.isAvailable && (
+              <View className="flex-row items-center gap-3 mb-6">
+                <TouchableOpacity
+                  onPress={handleCallMeBackEmit}
+                  activeOpacity={0.8}
+                  className="flex-1 flex-row items-center justify-center py-3 px-3 rounded-xl bg-blue-50 border border-blue-200"
+                >
+                  <Ionicons name="call-outline" size={17} color="#2563EB" />
+                  <Text className="text-blue-700 font-bold text-xs ml-1.5">
+                    Request Callback
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={handleOfferPrompt}
+                  activeOpacity={0.8}
+                  className="flex-1 flex-row items-center justify-center py-3 px-3 rounded-xl bg-amber-50 border border-amber-200"
+                >
+                  <Ionicons name="pricetag-outline" size={17} color="#D97706" />
+                  <Text className="text-amber-700 font-bold text-xs ml-1.5">
+                    Make an Offer
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
             {/* Product Reviews Section */}
             <View className="mb-6">
               <ItemReviewsSection
                 targetId={String(product._id)}
-                targetType="product"
+                targetType="Product"
                 averageRating={product.averageRating || 0}
                 totalReviewsCount={product.totalReviews || 0}
                 isOwner={owner}
@@ -572,12 +660,12 @@ const ProductDetailsScreen = () => {
 
 
             {/* Product Comments / Q&A Section */}
-            <View className="mb-6">
-              <ProductComments
-                productId={String(product._id)}
-                sellerId={String(targetSellerId || '')}
-              />
+            {!owner && (
+                <View className="mb-6">
+              <ProductComments productId={String(product._id)} />
             </View>
+            )}
+           
 
             {/* Related Listings Section */}
             {relatedProducts.length > 0 && (
@@ -586,32 +674,21 @@ const ProductDetailsScreen = () => {
                   <Text className="text-base font-extrabold text-gray-900">
                     Related Listings
                   </Text>
-                  <View className="flex-row items-center bg-gray-100 rounded-lg p-1">
-                    <TouchableOpacity
-                      onPress={() => setRelatedViewMode('grid')}
-                      className={`p-1.5 rounded-md ${
-                        relatedViewMode === 'grid' ? 'bg-white shadow-xs' : ''
-                      }`}
-                    >
-                      <Ionicons
-                        name="grid-outline"
-                        size={16}
-                        color={relatedViewMode === 'grid' ? '#111827' : '#6B7280'}
-                      />
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => setRelatedViewMode('list')}
-                      className={`p-1.5 rounded-md ${
-                        relatedViewMode === 'list' ? 'bg-white shadow-xs' : ''
-                      }`}
-                    >
-                      <Ionicons
-                        name="list-outline"
-                        size={16}
-                        color={relatedViewMode === 'list' ? '#111827' : '#6B7280'}
-                      />
-                    </TouchableOpacity>
-                  </View>
+
+                  <TouchableOpacity
+                    onPress={() =>
+                      setRelatedViewMode((prev) => (prev === 'grid' ? 'list' : 'grid'))
+                    }
+                    activeOpacity={0.75}
+                    accessibilityLabel={`Switch to ${relatedViewMode === 'grid' ? 'list' : 'grid'} view`}
+                    className="flex-row items-center gap-1.5 bg-gray-100 px-3 py-1.5 rounded-lg border border-gray-200/70"
+                  >
+                    <Ionicons
+                      name={relatedViewMode === 'grid' ? 'list-outline' : 'grid-outline'}
+                      size={16}
+                      color="#111827"
+                    />
+                  </TouchableOpacity>
                 </View>
 
                 <View
@@ -647,7 +724,7 @@ const ProductDetailsScreen = () => {
         </ScrollView>
 
         {/* Bottom Sticky Action Bar */}
-        <View className="absolute bottom-0 left-0 right-0 bg-white border-t border-gray-100 px-5 py-3.5 flex-row items-center gap-2.5">
+        <View className="absolute bottom-0 left-0 right-0 pb-14 bg-white border-t border-gray-100 px-5 py-3.5 flex-row items-center gap-2.5">
           {owner ? (
             <>
               <TouchableOpacity
@@ -668,9 +745,8 @@ const ProductDetailsScreen = () => {
                 activeOpacity={0.85}
                 disabled={toggleMutation.isPending}
                 onPress={handleStatusUpdate}
-                className={`flex-1 py-3.5 rounded-xl flex-row items-center justify-center gap-2 ${
-                  product.isAvailable ? 'bg-amber-600' : 'bg-emerald-600'
-                }`}
+                className={`flex-1 py-3.5 rounded-xl flex-row items-center justify-center gap-2 ${product.isAvailable ? 'bg-amber-600' : 'bg-emerald-600'
+                  }`}
               >
                 {toggleMutation.isPending ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
@@ -730,9 +806,9 @@ const ProductDetailsScreen = () => {
         <OfferDialog
           visible={promptVisible}
           onClose={() => setPromptVisible(false)}
-          product={product}
-          socket={socket}
+          onSubmit={handleOfferSubmit}
         />
+
       </KeyboardAvoidingView>
     </SafeScreen>
   );

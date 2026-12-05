@@ -6,6 +6,7 @@ import { Product } from '../types';
 import { useRouter } from 'expo-router';
 import useWishList from '../hooks/useWishlist';
 import { getProductCardMeta, ProductCardSpecsStrip } from './product/ProductCardSpecsStrip';
+import { PromoBadge, isPromoCurrentlyActive } from './promo/PromoBadge';
 
 interface ProductCardProps {
   item: Product;
@@ -47,6 +48,9 @@ export const ProductCard = ({ item, onPress, onFavoriteToggle, cardWidth }: Prod
   const displayImage = item.images && item.images.length > 0 ? item.images[0] : null;
   const { imageBadge, specs } = getProductCardMeta(item);
 
+  const hasActivePromo = isPromoCurrentlyActive(item.promoTier, item.promoExpiresAt);
+  const isPremium = hasActivePromo && item.promoTier === 'premium';
+
   const conditionList =
     Array.isArray(item.conditions) && item.conditions.length > 0
       ? item.conditions
@@ -77,7 +81,13 @@ export const ProductCard = ({ item, onPress, onFavoriteToggle, cardWidth }: Prod
     <TouchableOpacity
       activeOpacity={0.9}
       onPress={onPress}
-      className="bg-white border border-gray-100 rounded-2xl overflow-hidden mb-3 shadow-sm relative"
+      className={`bg-white rounded-2xl overflow-hidden mb-3 shadow-sm relative border ${
+        isPremium
+          ? 'border-amber-400'
+          : hasActivePromo
+          ? 'border-blue-300'
+          : 'border-gray-100'
+      }`}
       style={{ width: computedWidth }}
     >
       {/* IMAGE TRACK CONTAINER */}
@@ -95,12 +105,23 @@ export const ProductCard = ({ item, onPress, onFavoriteToggle, cardWidth }: Prod
           </View>
         )}
 
-        {/* CONDITION BADGE OVERLAY */}
-        {Boolean(conditionBadgeLabel) && (
-          <View className="absolute top-2 left-2 bg-black/60 px-2 py-0.5 rounded z-10">
-            <Text className="text-white text-[10px] font-semibold">
-              {conditionBadgeLabel}
-            </Text>
+        {/* TOP-LEFT STACK: PROMO BADGE & CONDITION BADGE */}
+        {(hasActivePromo || Boolean(conditionBadgeLabel)) && (
+          <View className="absolute top-2 left-2 z-10 gap-1 items-start">
+            {hasActivePromo && (
+              <PromoBadge
+                promoTier={item.promoTier}
+                promoExpiresAt={item.promoExpiresAt}
+              />
+            )}
+
+            {Boolean(conditionBadgeLabel) && (
+              <View className="bg-black/60 px-2 py-0.5 rounded">
+                <Text className="text-white text-[10px] font-semibold">
+                  {conditionBadgeLabel}
+                </Text>
+              </View>
+            )}
           </View>
         )}
 
@@ -175,7 +196,6 @@ export const ProductCard = ({ item, onPress, onFavoriteToggle, cardWidth }: Prod
     </TouchableOpacity>
   );
 };
-
 
 
 

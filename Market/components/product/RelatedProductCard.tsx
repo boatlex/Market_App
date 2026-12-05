@@ -2,6 +2,7 @@ import React from 'react';
 import { Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
+import { PromoBadge, isPromoCurrentlyActive } from '../promo/PromoBadge';
 
 interface RelatedProductCardProps {
   item: any;
@@ -25,6 +26,9 @@ export const RelatedProductCard = ({
   const computedGridWidth =
     cardWidth ?? (screenWidth - horizontalPadding - totalGap) / numColumns;
 
+  const hasActivePromo = isPromoCurrentlyActive(item.promoTier, item.promoExpiresAt);
+  const isPremium = hasActivePromo && item.promoTier === 'premium';
+
   const fallbackImage = 'https://placehold.co';
   const rawImage =
     Array.isArray(item.images) && item.images.length > 0
@@ -36,20 +40,26 @@ export const RelatedProductCard = ({
       : fallbackImage;
 
   const formattedPrice =
-    typeof item.price === 'number'
+    item.priceType === 'contact'
+      ? 'Contact for price'
+      : typeof item.price === 'number'
       ? `GHS ${item.price.toLocaleString(undefined, { minimumFractionDigits: 2 })}`
       : item.price
-        ? `GHS ${Number(item.price).toLocaleString()}`
-        : 'Contact for price';
+      ? `GHS ${Number(item.price).toLocaleString()}`
+      : 'Contact for price';
 
   return (
     <TouchableOpacity
       onPress={onPress}
       activeOpacity={0.85}
       style={isList ? { width: '100%' } : { width: computedGridWidth }}
-      className={`bg-white border border-gray-100 rounded-2xl p-3 mb-3 shadow-sm ${
-        isList ? 'flex-row items-center gap-3' : 'flex-col'
-      }`}
+      className={`bg-white rounded-2xl p-3 mb-3 shadow-sm border ${
+        isPremium
+          ? 'border-amber-400'
+          : hasActivePromo
+          ? 'border-blue-300'
+          : 'border-gray-100'
+      } ${isList ? 'flex-row items-center gap-3' : 'flex-col'}`}
     >
       {/* Product Image */}
       <View
@@ -69,6 +79,17 @@ export const RelatedProductCard = ({
           transition={200}
           cachePolicy="disk"
         />
+
+        {/* Grid Mode: Top-left Promo Badge overlay */}
+        {!isList && hasActivePromo && (
+          <View className="absolute top-1.5 left-1.5 z-10">
+            <PromoBadge
+              promoTier={item.promoTier}
+              promoExpiresAt={item.promoExpiresAt}
+            />
+          </View>
+        )}
+
         {Boolean(item.condition) && (
           <View className="absolute bottom-1.5 left-1.5 bg-black/70 px-2 py-0.5 rounded-md">
             <Text className="text-[9px] text-white font-bold uppercase tracking-wider">
@@ -80,6 +101,16 @@ export const RelatedProductCard = ({
 
       {/* Product Details */}
       <View className={isList ? 'flex-1 justify-between' : 'w-full'}>
+        {/* List Mode: Inline Promo Badge above title */}
+        {isList && hasActivePromo && (
+          <View className="mb-1">
+            <PromoBadge
+              promoTier={item.promoTier}
+              promoExpiresAt={item.promoExpiresAt}
+            />
+          </View>
+        )}
+
         <Text
           className="text-gray-950 font-extrabold text-sm leading-snug mb-1"
           numberOfLines={1}

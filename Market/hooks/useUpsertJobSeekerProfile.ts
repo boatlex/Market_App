@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api"; 
 import { JobSeekerProfile, WorkExperience, Education } from "../types";
+import { PromoTierKey } from "../constants/promo/promoConfig";
 
-// 1. Added explicit types for pseudo-file uploads in React Native FormDatas
 export interface FormDataFile {
     uri: string;
     name: string;
@@ -28,6 +28,10 @@ export interface UpsertProfileVariables {
     workMode?: string;  
     profilePictureFile?: FormDataFile | null; 
     resumeFile?: FormDataFile | null;
+    promoTier?: PromoTierKey;
+    promoDays?: number;
+    promoAmount?: number;
+    promoPaymentReference?: string | null;
 }
 
 interface UpsertProfileResponse {
@@ -44,8 +48,8 @@ export const useUpsertJobSeekerProfile = () => {
 
             // Text primitives mappings
             formData.append("professionalHeadline", variables.professionalHeadline);
-            formData.append("category", variables.category);         // 👈 Appended
-            formData.append("seekJobType", variables.seekJobType);   // 👈 Appended
+            formData.append("category", variables.category);
+            formData.append("seekJobType", variables.seekJobType);
             if (variables.bio) formData.append("bio", variables.bio);
             formData.append("expectedSalaryMin", String(variables.expectedSalaryMin || 0));
             formData.append("expectedSalaryCurrency", variables.expectedSalaryCurrency);
@@ -62,6 +66,22 @@ export const useUpsertJobSeekerProfile = () => {
             formData.append("preferredJobTypes", JSON.stringify(variables.preferredJobTypes));
             formData.append("experience", JSON.stringify(variables.experience));
             formData.append("education", JSON.stringify(variables.education));
+
+            // Promo & Paystack Verification Fields
+            if (variables.promoTier !== undefined) {
+                formData.append("promoTier", variables.promoTier);
+                if (variables.promoTier !== "none") {
+                    if (variables.promoDays !== undefined) {
+                        formData.append("promoDays", String(variables.promoDays));
+                    }
+                    if (variables.promoAmount !== undefined) {
+                        formData.append("promoAmount", String(variables.promoAmount));
+                    }
+                    if (variables.promoPaymentReference) {
+                        formData.append("promoPaymentReference", variables.promoPaymentReference);
+                    }
+                }
+            }
 
             // Image attachment pipeline mapping
             if (variables.profilePictureFile) {
@@ -86,11 +106,11 @@ export const useUpsertJobSeekerProfile = () => {
             return response.data;
         },
         onSuccess: (data) => {
-            // Synchronize local screen data streams matching getMyJobSeekingAds layout formats
             queryClient.setQueryData(["my-job-seeking-ads"], { success: true, resultsCount: 1, profile: data.profile });
             queryClient.setQueryData(["my-profile"], { isNewUser: false, profile: data.profile });
 
             queryClient.invalidateQueries({ queryKey: ["search-candidates"], refetchType: "none" });
+            queryClient.invalidateQueries({ queryKey: ["my-all-ads"] });
         },
     });
 };

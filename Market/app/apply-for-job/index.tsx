@@ -44,6 +44,8 @@ const SeekJobAdScreen = () => {
                         name: 'profile.jpg',
                         isRemote: true,
                     }]);
+                } else {
+                    setImages([]);
                 }
 
                 if (parsedJob.resumeUrl) {
@@ -53,12 +55,20 @@ const SeekJobAdScreen = () => {
                         name: 'Attached Resume.pdf',
                         isRemote: true,
                     });
+                } else {
+                    setResumeFile(null);
                 }
             } catch (error) {
                 console.error("Failed to parse job entity parameters:", error);
             }
+        } else {
+            setEditingSeekJob(null);
+            setImages([]);
+            setResumeFile(null);
+            setShowModal(true);
         }
     }, [params?.seekJobData]);
+
 
     const takePhoto = async () => {
         if (images.length >= 1) {

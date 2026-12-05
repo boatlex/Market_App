@@ -3,6 +3,7 @@ import { Text, TouchableOpacity, View, useWindowDimensions } from 'react-native'
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { JobItem } from '../../hooks/useGetJobs';
+import { PromoBadge, isPromoCurrentlyActive } from '../promo/PromoBadge';
 
 interface JobCardProps {
   item: JobItem;
@@ -22,6 +23,9 @@ export const JobCard = ({ item, onPress, cardWidth }: JobCardProps) => {
   const fallbackImage = 'https://placehold.co';
   const displayImage = item.jobImage && item.jobImage.trim().length > 0 ? item.jobImage : fallbackImage;
 
+  const hasActivePromo = isPromoCurrentlyActive(item.promoTier, item.promoExpiresAt);
+  const isPremium = hasActivePromo && item.promoTier === 'premium';
+
   const displaySalary = item.salary?.min
     ? `${item.salary.currency}${Number(item.salary.min).toLocaleString(undefined, { maximumFractionDigits: 0 })}`
     : 'Negotiable';
@@ -31,9 +35,15 @@ export const JobCard = ({ item, onPress, cardWidth }: JobCardProps) => {
       onPress={onPress}
       activeOpacity={0.85}
       style={{ width: computedWidth }}
-      className="bg-white border border-gray-100/70 rounded-2xl p-3 mb-4 shadow-sm flex-col justify-between"
+      className={`bg-white rounded-2xl p-3 mb-4 shadow-sm flex-col justify-between border ${
+        isPremium
+          ? 'border-amber-400'
+          : hasActivePromo
+          ? 'border-blue-300'
+          : 'border-gray-100/70'
+      }`}
     >
-      {/* 1. Header Frame - Image Banner & Work Mode Badge Container */}
+      {/* 1. Header Frame - Image Banner, Promo Badge & Work Mode Badge Container */}
       <View
         className="relative w-full rounded-xl overflow-hidden bg-gray-50 mb-3"
         style={{ height: imageHeight }}
@@ -45,6 +55,18 @@ export const JobCard = ({ item, onPress, cardWidth }: JobCardProps) => {
           transition={200}
           cachePolicy="disk"
         />
+
+        {/* Top-left Promo Badge */}
+        {hasActivePromo && (
+          <View className="absolute top-1.5 left-1.5 z-10">
+            <PromoBadge
+              promoTier={item.promoTier}
+              promoExpiresAt={item.promoExpiresAt}
+              labelOverride={isPremium ? 'Featured Job' : 'Urgent'}
+            />
+          </View>
+        )}
+
         {/* Absolute Floating Badges Overlay Row */}
         <View className="absolute bottom-1.5 left-1.5 bg-blue-600/90 px-2 py-0.5 rounded-md shadow-sm">
           <Text className="text-[9px] text-white font-black uppercase tracking-wider">

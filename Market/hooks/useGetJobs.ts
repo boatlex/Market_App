@@ -1,5 +1,6 @@
 import { api } from "../lib/api"; 
 import { useQuery } from "@tanstack/react-query";
+import { PromoFields } from "../types";
 
 export interface GetJobsFilters {
     category?: string;
@@ -11,7 +12,7 @@ export interface GetJobsFilters {
     limit?: number;
 }
 
-export interface JobItem {
+export interface JobItem extends PromoFields {
     _id: string;
     employer: string;
     companyName: string;

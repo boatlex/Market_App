@@ -1,5 +1,6 @@
 import { api } from "../lib/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { PromoTierKey } from "../constants/promo/promoConfig";
 
 export interface PickerImage {
     uri: string;
@@ -31,8 +32,11 @@ export interface CreateJobVariables {
     benefits: string[];
     applicationDeadline?: string;
     jobImage: PickerImage;
+    promoTier?: PromoTierKey;
+    promoDays?: number;
+    promoAmount?: number;
+    promoPaymentReference?: string | null;
 }
-
 
 export const useCreateJob = () => {
     const queryClient = useQueryClient();
@@ -42,7 +46,7 @@ export const useCreateJob = () => {
             const formData = new FormData();
 
             if (variables.jobImage && variables.jobImage.uri) {
-                const localFile = variables.jobImage; 
+                const localFile = variables.jobImage;
 
                 formData.append("image", {
                     uri: localFile.uri,
@@ -78,6 +82,20 @@ export const useCreateJob = () => {
                 formData.append("applicationDeadline", variables.applicationDeadline);
             }
 
+            // Promo & Paystack Verification Fields
+            if (variables.promoTier && variables.promoTier !== "none") {
+                formData.append("promoTier", variables.promoTier);
+                if (variables.promoDays) {
+                    formData.append("promoDays", String(variables.promoDays));
+                }
+                if (variables.promoAmount !== undefined) {
+                    formData.append("promoAmount", String(variables.promoAmount));
+                }
+                if (variables.promoPaymentReference) {
+                    formData.append("promoPaymentReference", variables.promoPaymentReference);
+                }
+            }
+
             const response = await api.post("/jobs", formData, {
                 headers: {
                     "Content-Type": "multipart/form-data",
@@ -87,6 +105,7 @@ export const useCreateJob = () => {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["jobs"] });
+            queryClient.invalidateQueries({ queryKey: ["my-all-ads"] });
         }
     });
 

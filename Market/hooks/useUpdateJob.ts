@@ -1,22 +1,22 @@
-import { api } from "../lib/api"; // Your configured Axios instance
+import { api } from "../lib/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { PromoTierKey } from "../constants/promo/promoConfig";
 
 export interface PickerImage {
     uri: string;
-    isRemote?: boolean; 
-    type?: string;   
-    name?: string;   
+    isRemote?: boolean;
+    type?: string;
+    name?: string;
 }
 
 export interface UpdateJobVariables {
-    _id: string; 
+    _id: string;
     companyName?: string;
     title?: string;
     description?: string;
     category?: string;
     jobType?: string;
     workMode?: string;
-    // Normalized variables contract matching your form text fields
     salaryMin?: number | string | null;
     salaryMax?: number | string | null;
     currency?: string;
@@ -29,8 +29,12 @@ export interface UpdateJobVariables {
     requirements?: string[];
     responsibilities?: string[];
     benefits?: string[];
-    applicationDeadline?: string | Date | null; 
-    jobImage?: PickerImage | null; 
+    applicationDeadline?: string | Date | null;
+    jobImage?: PickerImage | null;
+    promoTier?: PromoTierKey;
+    promoDays?: number;
+    promoAmount?: number;
+    promoPaymentReference?: string | null;
 }
 
 export const useUpdateJob = () => {
@@ -39,9 +43,8 @@ export const useUpdateJob = () => {
     const updateJobMutation = useMutation({
         mutationFn: async (data: UpdateJobVariables) => {
             const formData = new FormData();
-            const { _id, jobImage, ...updateFields } = data; // Pull out jobImage to handle conditionally
+            const { _id, jobImage, ...updateFields } = data;
 
-            
             if (updateFields.companyName !== undefined) formData.append("companyName", updateFields.companyName);
             if (updateFields.title !== undefined) formData.append("title", updateFields.title);
             if (updateFields.description !== undefined) formData.append("description", updateFields.description);
@@ -56,22 +59,24 @@ export const useUpdateJob = () => {
             if (updateFields.currency !== undefined) formData.append("currency", updateFields.currency);
             if (updateFields.salaryPeriod !== undefined) formData.append("salaryPeriod", updateFields.salaryPeriod);
 
-            
-            if (updateFields.salaryMin !== undefined) formData.append("salaryMin", updateFields.salaryMin !== null ? String(updateFields.salaryMin) : "0");
-            if (updateFields.salaryMax !== undefined) formData.append("salaryMax", updateFields.salaryMax !== null ? String(updateFields.salaryMax) : "0");
+            if (updateFields.salaryMin !== undefined) {
+                formData.append("salaryMin", updateFields.salaryMin !== null ? String(updateFields.salaryMin) : "0");
+            }
+            if (updateFields.salaryMax !== undefined) {
+                formData.append("salaryMax", updateFields.salaryMax !== null ? String(updateFields.salaryMax) : "0");
+            }
 
             if (updateFields.applicationDeadline !== undefined) {
                 if (updateFields.applicationDeadline === null) {
                     formData.append("applicationDeadline", "");
                 } else {
-                    const dateStr = updateFields.applicationDeadline instanceof Date 
-                        ? updateFields.applicationDeadline.toISOString() 
+                    const dateStr = updateFields.applicationDeadline instanceof Date
+                        ? updateFields.applicationDeadline.toISOString()
                         : updateFields.applicationDeadline;
                     formData.append("applicationDeadline", dateStr);
                 }
             }
 
-            
             if (updateFields.requirements !== undefined) {
                 formData.append("requirements", JSON.stringify(updateFields.requirements));
             }
@@ -82,12 +87,26 @@ export const useUpdateJob = () => {
                 formData.append("benefits", JSON.stringify(updateFields.benefits));
             }
 
-            
+            // Promo & Paystack Verification Fields
+            if (updateFields.promoTier !== undefined) {
+                formData.append("promoTier", updateFields.promoTier);
+                if (updateFields.promoTier !== "none") {
+                    if (updateFields.promoDays !== undefined) {
+                        formData.append("promoDays", String(updateFields.promoDays));
+                    }
+                    if (updateFields.promoAmount !== undefined) {
+                        formData.append("promoAmount", String(updateFields.promoAmount));
+                    }
+                    if (updateFields.promoPaymentReference) {
+                        formData.append("promoPaymentReference", updateFields.promoPaymentReference);
+                    }
+                }
+            }
+
             if (jobImage) {
                 if (jobImage.isRemote) {
                     formData.append("jobImage", jobImage.uri);
                 } else {
-                    
                     const fileType = jobImage.type || "image/jpeg";
                     const fileName = jobImage.name || `job_update_${Date.now()}.jpg`;
 
@@ -99,19 +118,19 @@ export const useUpdateJob = () => {
                 }
             }
 
-            
             const response = await api.put(`/jobs/${_id}`, formData, {
                 headers: {
                     "Content-Type": "multipart/form-data",
                 },
             });
-            
+
             return response.data;
         },
         onSuccess: (data, variables) => {
             queryClient.invalidateQueries({ queryKey: ["jobs"] });
-            queryClient.invalidateQueries({ queryKey: ["jobs", variables._id] }); 
+            queryClient.invalidateQueries({ queryKey: ["jobs", variables._id] });
             queryClient.invalidateQueries({ queryKey: ["jobs", "my-posted-jobs"] });
+            queryClient.invalidateQueries({ queryKey: ["my-all-ads"] });
         },
     });
 

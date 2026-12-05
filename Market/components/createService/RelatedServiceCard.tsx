@@ -3,6 +3,7 @@ import { Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from 'expo-image';
 import { ServiceProvider } from '../../types';
+import { PromoBadge, isPromoCurrentlyActive } from '../promo/PromoBadge';
 
 interface RelatedServiceCardProps {
   item: ServiceProvider;
@@ -12,6 +13,10 @@ interface RelatedServiceCardProps {
 
 export const RelatedServiceCard = ({ item, onPress, viewMode }: RelatedServiceCardProps) => {
   const isList = viewMode === 'list';
+
+  const hasActivePromo = isPromoCurrentlyActive(item.promoTier, item.promoExpiresAt);
+  const isPremium = hasActivePromo && item.promoTier === 'premium';
+  const promoLabel = isPremium ? 'Top Rated Spot' : 'Boosted Pro';
 
   const fallbackImage = "https://placehold.co";
   const displayImage =
@@ -28,9 +33,13 @@ export const RelatedServiceCard = ({ item, onPress, viewMode }: RelatedServiceCa
       onPress={onPress}
       activeOpacity={0.85}
       style={{ width: isList ? '100%' : '48.5%' }}
-      className={`bg-white border border-gray-100 rounded-2xl p-3 mb-3 shadow-sm ${
-        isList ? 'flex-row items-center gap-3' : 'flex-col justify-between'
-      }`}
+      className={`bg-white rounded-2xl p-3 mb-3 shadow-sm border ${
+        isPremium
+          ? 'border-amber-400'
+          : hasActivePromo
+          ? 'border-blue-300'
+          : 'border-gray-100'
+      } ${isList ? 'flex-row items-center gap-3' : 'flex-col justify-between'}`}
     >
       {/* 1. Image Banner & Availability Pill */}
       <View
@@ -46,6 +55,18 @@ export const RelatedServiceCard = ({ item, onPress, viewMode }: RelatedServiceCa
           transition={200}
           cachePolicy="disk"
         />
+
+        {/* Grid Mode: Top-left Promo Badge overlay */}
+        {!isList && hasActivePromo && (
+          <View className="absolute top-1.5 left-1.5 z-10">
+            <PromoBadge
+              promoTier={item.promoTier}
+              promoExpiresAt={item.promoExpiresAt}
+              labelOverride={promoLabel}
+            />
+          </View>
+        )}
+
         <View
           className={`absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-md shadow-sm ${
             item.availabilityStatus === 'Available' ? 'bg-green-600/90' : 'bg-amber-500/90'
@@ -60,6 +81,17 @@ export const RelatedServiceCard = ({ item, onPress, viewMode }: RelatedServiceCa
       {/* 2. Business Name & Service Type */}
       <View className="flex-1 justify-between">
         <View>
+          {/* List Mode: Inline Promo Badge above business name */}
+          {isList && hasActivePromo && (
+            <View className="mb-1">
+              <PromoBadge
+                promoTier={item.promoTier}
+                promoExpiresAt={item.promoExpiresAt}
+                labelOverride={promoLabel}
+              />
+            </View>
+          )}
+
           <Text
             className="text-gray-950 font-extrabold text-sm leading-snug mb-0.5"
             numberOfLines={1}
