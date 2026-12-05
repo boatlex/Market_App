@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-
+import { promoSchemaFields } from "./shared/promoFields.js";
 const jobSchema = new mongoose.Schema({
     employer: {
         type: mongoose.Schema.Types.ObjectId,
@@ -125,6 +125,8 @@ const jobSchema = new mongoose.Schema({
     reviewedAt: {
         type: Date,
     },
+      // Promo & Paystack Placement Fields
+        ...promoSchemaFields,
 }, { timestamps: true });
 
  

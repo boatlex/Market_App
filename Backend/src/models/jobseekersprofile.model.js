@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-
+import { promoSchemaFields } from "./shared/promoFields.js";
 const workExperienceSchema = new mongoose.Schema({
     companyName: { type: String, required: true, trim: true },
     jobTitle: { type: String, required: true, trim: true },
@@ -141,6 +141,8 @@ const jobSeekerProfileSchema = new mongoose.Schema({
     reviewedAt: {
         type: Date,
     },
+      // Promo & Paystack Placement Fields
+        ...promoSchemaFields,
 }, { timestamps: true });
 
 jobSeekerProfileSchema.index({ region: 1, district: 1 });

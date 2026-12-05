@@ -1,6 +1,49 @@
 import { Product } from "../models/product.model.js";
 import cloudinary from "../config/cloudinary.js";
 import { promises as fsPromises } from "fs";
+import { PromoPayment } from '../models/PromoPayment.js';
+import { PROMO_DAY_OPTIONS } from '../config/promoPricing.js';
+
+export const consumePromoPayment = async ({
+    userId,
+    listingType,
+    promoTier,
+    promoDays,
+    promoPaymentReference,
+    listingId,
+}) => {
+    if (!promoTier || promoTier === 'none') {
+        return { promoTier: 'none', promoPriority: 0, promoExpiresAt: null };
+    }
+
+    const payment = await PromoPayment.findOne({
+        reference: promoPaymentReference,
+        user: userId,
+        listingType,
+        promoTier,
+        promoDays: Number(promoDays),
+        status: 'success',
+        isConsumed: false,
+    });
+
+    if (!payment) {
+        throw new Error('Valid, unused Paystack payment is required for promoted listings.');
+    }
+
+    payment.isConsumed = true;
+    payment.consumedListingId = listingId;
+    await payment.save();
+
+    const expiresAt = new Date(Date.now() + Number(promoDays) * 24 * 60 * 60 * 1000);
+
+    return {
+        promoTier,
+        promoPriority: promoTier === 'premium' ? 2 : 1,
+        promoExpiresAt: expiresAt,
+        promoPaymentReference,
+    };
+};
+
 
 const extractCloudinaryPublicId = (imageUrl) => {
     if (!imageUrl || typeof imageUrl !== "string") return null;
@@ -197,7 +240,6 @@ const cleanupTempFiles = async (files) => {
     }
 };
 
-
 export const createProduct = async (req, res, next) => {
     try {
         const {
@@ -219,6 +261,9 @@ export const createProduct = async (req, res, next) => {
             color,
             condition,
             conditions,
+            promoTier,
+            promoDays,
+            promoPaymentReference,
         } = req.body;
 
         const sellerId = req.user?._id;
@@ -285,7 +330,57 @@ export const createProduct = async (req, res, next) => {
             return res.status(400).json({ success: false, message: "At least one image file is required" });
         }
 
-        // 2. Parse delivery and all subschemas before uploading images
+        // 2. Validate Paystack Promo Payment before uploading images to Cloudinary
+        const normalizedPromoTier =
+            promoTier && promoTier !== "none" ? String(promoTier).trim() : "none";
+        const parsedPromoDays = Number(promoDays || 0);
+        let verifiedPromoPayment = null;
+
+        if (normalizedPromoTier !== "none") {
+            if (!["regular", "premium"].includes(normalizedPromoTier)) {
+                await cleanupTempFiles(req.files);
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid promo tier selected.",
+                });
+            }
+
+            if (!PROMO_DAY_OPTIONS.includes(parsedPromoDays)) {
+                await cleanupTempFiles(req.files);
+                return res.status(400).json({
+                    success: false,
+                    message: "Promo duration must be one of the valid packages (minimum 7 days).",
+                });
+            }
+
+            if (!promoPaymentReference) {
+                await cleanupTempFiles(req.files);
+                return res.status(400).json({
+                    success: false,
+                    message: "Paystack payment reference is required for promoted product listings.",
+                });
+            }
+
+            verifiedPromoPayment = await PromoPayment.findOne({
+                reference: String(promoPaymentReference).trim(),
+                user: sellerId,
+                listingType: "product",
+                promoTier: normalizedPromoTier,
+                promoDays: parsedPromoDays,
+                status: "success",
+                isConsumed: false,
+            });
+
+            if (!verifiedPromoPayment) {
+                await cleanupTempFiles(req.files);
+                return res.status(400).json({
+                    success: false,
+                    message: "Valid, unused Paystack payment is required for promoted product listings.",
+                });
+            }
+        }
+
+        // 3. Parse delivery and all subschemas before uploading images
         let parsedDelivery;
         if (delivery) {
             parsedDelivery = typeof delivery === "string" ? JSON.parse(delivery) : delivery;
@@ -293,7 +388,7 @@ export const createProduct = async (req, res, next) => {
 
         const parsedSubschemas = parseAllDetailSubschemas(req.body);
 
-        // 3. Upload images to Cloudinary
+        // 4. Upload images to Cloudinary
         let imageUrls = [];
         try {
             const uploadPromises = req.files.map(async (file) => {
@@ -313,7 +408,12 @@ export const createProduct = async (req, res, next) => {
 
         await cleanupTempFiles(req.files);
 
-        // 4. Create product document
+        // 5. Create product document with promo metadata
+        const promoExpiresAt =
+            normalizedPromoTier !== "none"
+                ? new Date(Date.now() + parsedPromoDays * 24 * 60 * 60 * 1000)
+                : null;
+
         const product = await Product.create({
             seller: sellerId,
             name: name.trim(),
@@ -335,8 +435,25 @@ export const createProduct = async (req, res, next) => {
             color: color ? color.trim() : undefined,
             condition: primaryCondition,
             conditions: parsedConditions,
+            promoTier: normalizedPromoTier,
+            promoPriority:
+                normalizedPromoTier === "premium"
+                    ? 2
+                    : normalizedPromoTier === "regular"
+                    ? 1
+                    : 0,
+            promoDays: normalizedPromoTier !== "none" ? parsedPromoDays : 0,
+            promoExpiresAt,
+            promoPaymentReference: verifiedPromoPayment ? verifiedPromoPayment.reference : null,
             ...parsedSubschemas,
         });
+
+        // 6. Mark Paystack payment reference as consumed so it cannot be reused
+        if (verifiedPromoPayment) {
+            verifiedPromoPayment.isConsumed = true;
+            verifiedPromoPayment.consumedListingId = product._id;
+            await verifiedPromoPayment.save();
+        }
 
         return res.status(201).json({
             success: true,
@@ -354,51 +471,437 @@ export const createProduct = async (req, res, next) => {
     }
 };
 
+// export const createProduct = async (req, res, next) => {
+//     try {
+//         const {
+//             name,
+//             description,
+//             price,
+//             maxPrice,
+//             priceType = "fixed",
+//             phoneNumber,
+//             whatsappNumber,
+//             category,
+//             productType,
+//             region,
+//             district,
+//             location,
+//             delivery,
+//             warranty,
+//             brand,
+//             color,
+//             condition,
+//             conditions,
+//         } = req.body;
 
-export const getFilteredProducts = async (req, res, next) => {
-    try {
-        const { search, region, category, condition, priceMin, priceMax } = req.query;
+//         const sellerId = req.user?._id;
 
-        let query = { moderationStatus: "approved" };
+//         if (!sellerId) {
+//             await cleanupTempFiles(req.files);
+//             return res.status(401).json({ success: false, message: "Unauthorized: Missing user session." });
+//         }
 
-        if (search) {
-            query.name = { $regex: search, $options: "i" };
-        }
+//         const parsedConditions = parseConditionsField(conditions, condition);
+//         const primaryCondition = parsedConditions[0] || condition;
 
-        if (region) {
-            query.region = region;
-        }
+//         const isContactPrice = priceType === "contact";
+//         const isRangePrice = priceType === "range";
 
-        if (category) {
-            query.category = category;
-        }
+//         // 1. Core Field Presence Guard
+//         if (
+//             !name ||
+//             !description ||
+//             (!isContactPrice && (price === undefined || price === "")) ||
+//             (isRangePrice && (maxPrice === undefined || maxPrice === "")) ||
+//             !phoneNumber ||
+//             !category ||
+//             !productType ||
+//             !region ||
+//             !district ||
+//             !location ||
+//             !primaryCondition
+//         ) {
+//             await cleanupTempFiles(req.files);
+//             return res.status(400).json({ success: false, message: "All required text fields must be provided." });
+//         }
 
-        if (condition) {
-            query.condition = condition;
-        }
+//         if (isRangePrice && parseFloat(maxPrice) < parseFloat(price)) {
+//             await cleanupTempFiles(req.files);
+//             return res.status(400).json({
+//                 success: false,
+//                 message: "Maximum price cannot be less than minimum price.",
+//             });
+//         }
 
-        if (priceMin || priceMax) {
-            query.price = {};
-            if (priceMin) query.price.$gte = Number(priceMin);
-            if (priceMax) query.price.$lte = Number(priceMax);
-        }
+//         const cleanPhone = phoneNumber.trim().replace(/\s+/g, "");
+//         if (!/^0\d{9}$/.test(cleanPhone)) {
+//             await cleanupTempFiles(req.files);
+//             return res.status(400).json({
+//                 success: false,
+//                 message: "Invalid Phone Number. It must be exactly 10 digits long and start with 0 (e.g., 0244000000)."
+//             });
+//         }
 
-        const products = await Product.find(query).sort({ createdAt: -1 });
+//         let cleanWhatsapp;
+//         if (whatsappNumber && String(whatsappNumber).trim()) {
+//             cleanWhatsapp = String(whatsappNumber).trim().replace(/\s+/g, "");
+//             if (!/^0\d{9}$/.test(cleanWhatsapp)) {
+//                 await cleanupTempFiles(req.files);
+//                 return res.status(400).json({
+//                     success: false,
+//                     message: "Invalid WhatsApp Number. It must be exactly 10 digits long and start with 0 (e.g., 0244000000)."
+//                 });
+//             }
+//         }
 
-        return res.status(200).json({
-            success: true,
-            count: products.length,
-            data: products,
-        });
-    } catch (error) {
-        console.error("Error Filtering Products:", error);
-        next(error);
-    }
-};
+//         if (!req.files || req.files.length === 0) {
+//             return res.status(400).json({ success: false, message: "At least one image file is required" });
+//         }
+
+//         // 2. Parse delivery and all subschemas before uploading images
+//         let parsedDelivery;
+//         if (delivery) {
+//             parsedDelivery = typeof delivery === "string" ? JSON.parse(delivery) : delivery;
+//         }
+
+//         const parsedSubschemas = parseAllDetailSubschemas(req.body);
+
+//         // 3. Upload images to Cloudinary
+//         let imageUrls = [];
+//         try {
+//             const uploadPromises = req.files.map(async (file) => {
+//                 const normalizedPath = file.path.replace(/\\/g, "/");
+//                 return await cloudinary.uploader.upload(normalizedPath, {
+//                     folder: "products",
+//                     upload_preset: "images"
+//                 });
+//             });
+
+//             const uploadResults = await Promise.all(uploadPromises);
+//             imageUrls = uploadResults.map((result) => result.secure_url);
+//         } catch (uploadError) {
+//             await cleanupTempFiles(req.files);
+//             throw uploadError;
+//         }
+
+//         await cleanupTempFiles(req.files);
+
+//         // 4. Create product document
+//         const product = await Product.create({
+//             seller: sellerId,
+//             name: name.trim(),
+//             description: description.trim(),
+//             price: isContactPrice ? 0 : parseFloat(price),
+//             maxPrice: isRangePrice && maxPrice ? parseFloat(maxPrice) : undefined,
+//             priceType,
+//             phoneNumber: cleanPhone,
+//             whatsappNumber: cleanWhatsapp || undefined,
+//             productType,
+//             region,
+//             district,
+//             location: location.trim(),
+//             category,
+//             images: imageUrls,
+//             delivery: parsedDelivery,
+//             warranty: warranty ? warranty.trim() : undefined,
+//             brand: brand ? brand.trim() : undefined,
+//             color: color ? color.trim() : undefined,
+//             condition: primaryCondition,
+//             conditions: parsedConditions,
+//             ...parsedSubschemas,
+//         });
+
+//         return res.status(201).json({
+//             success: true,
+//             message: "Product submitted and is pending admin review before publishing.",
+//             product,
+//         });
+
+//     } catch (error) {
+//         console.error("Error Creating Product:", error);
+//         await cleanupTempFiles(req.files);
+//         if (error.statusCode === 400) {
+//             return res.status(400).json({ success: false, message: error.message });
+//         }
+//         next(error);
+//     }
+// };
+
+
+// export const getFilteredProducts = async (req, res, next) => {
+//     try {
+//         const { search, region, category, condition, priceMin, priceMax } = req.query;
+
+//         let query = { moderationStatus: "approved" };
+
+//         if (search) {
+//             query.name = { $regex: search, $options: "i" };
+//         }
+
+//         if (region) {
+//             query.region = region;
+//         }
+
+//         if (category) {
+//             query.category = category;
+//         }
+
+//         if (condition) {
+//             query.condition = condition;
+//         }
+
+//         if (priceMin || priceMax) {
+//             query.price = {};
+//             if (priceMin) query.price.$gte = Number(priceMin);
+//             if (priceMax) query.price.$lte = Number(priceMax);
+//         }
+
+//         const products = await Product.find(query).sort({ createdAt: -1 });
+
+//         return res.status(200).json({
+//             success: true,
+//             count: products.length,
+//             data: products,
+//         });
+//     } catch (error) {
+//         console.error("Error Filtering Products:", error);
+//         next(error);
+//     }
+// };
 
 // ==========================================
 // UPDATE PRODUCT (Supports all 31 Subschemas)
 // ==========================================
+// export const updateProduct = async (req, res, next) => {
+//     try {
+//         const {
+//             name,
+//             description,
+//             price,
+//             maxPrice,
+//             priceType,
+//             phoneNumber,
+//             whatsappNumber,
+//             category,
+//             productType,
+//             region,
+//             district,
+//             location,
+//             warranty,
+//             brand,
+//             color,
+//             delivery,
+//             condition,
+//             conditions,
+//             existingImages,
+//         } = req.body;
+
+//         const { id } = req.params;
+//         const databaseUser = req.user;
+
+//         if (!databaseUser) {
+//             await cleanupTempFiles(req.files);
+//             return res.status(401).json({ success: false, message: "Unauthorized: Session missing." });
+//         }
+
+//         const product = await Product.findById(id);
+//         if (!product) {
+//             await cleanupTempFiles(req.files);
+//             return res.status(404).json({ success: false, message: "Product Not Found" });
+//         }
+
+//         const isOwner = product.seller.equals(databaseUser._id);
+//         const isAdmin = databaseUser.role === "admin";
+
+//         if (!isOwner && !isAdmin) {
+//             await cleanupTempFiles(req.files);
+//             return res.status(403).json({
+//                 success: false,
+//                 message: "Forbidden: You do not have permission to modify this product.",
+//             });
+//         }
+
+//         if (name) product.name = name.trim();
+//         if (description) product.description = description.trim();
+
+//         // Handle flexible pricing modes (fixed | range | contact)
+//         const effectivePriceType = priceType || product.priceType || "fixed";
+//         if (priceType) product.priceType = priceType;
+
+//         if (effectivePriceType === "contact") {
+//             product.price = 0;
+//             product.maxPrice = undefined;
+//         } else if (effectivePriceType === "range") {
+//             const nextMin = price !== undefined && price !== "" ? parseFloat(price) : product.price;
+//             const nextMax = maxPrice !== undefined && maxPrice !== "" ? parseFloat(maxPrice) : product.maxPrice;
+
+//             if (nextMax === undefined || Number.isNaN(nextMax)) {
+//                 await cleanupTempFiles(req.files);
+//                 return res.status(400).json({
+//                     success: false,
+//                     message: "Maximum price is required when using Price Range.",
+//                 });
+//             }
+//             if (nextMax < nextMin) {
+//                 await cleanupTempFiles(req.files);
+//                 return res.status(400).json({
+//                     success: false,
+//                     message: "Maximum price cannot be less than minimum price.",
+//                 });
+//             }
+//             product.price = nextMin;
+//             product.maxPrice = nextMax;
+//         } else {
+//             if (price !== undefined && price !== "") {
+//                 product.price = parseFloat(price);
+//             }
+//             product.maxPrice = undefined;
+//         }
+
+//         if (phoneNumber !== undefined) {
+//             const cleanPhone = phoneNumber.trim().replace(/\s+/g, "");
+//             if (!/^0\d{9}$/.test(cleanPhone)) {
+//                 await cleanupTempFiles(req.files);
+//                 return res.status(400).json({
+//                     success: false,
+//                     message: "Invalid Phone Number. It must be 10 digits starting with 0.",
+//                 });
+//             }
+//             product.phoneNumber = cleanPhone;
+//         }
+
+//         if (whatsappNumber !== undefined) {
+//             const cleanWhatsapp = whatsappNumber.trim().replace(/\s+/g, "");
+//             if (cleanWhatsapp && !/^0\d{9}$/.test(cleanWhatsapp)) {
+//                 await cleanupTempFiles(req.files);
+//                 return res.status(400).json({
+//                     success: false,
+//                     message: "Invalid WhatsApp Number. It must be 10 digits starting with 0.",
+//                 });
+//             }
+//             product.whatsappNumber = cleanWhatsapp || undefined;
+//         }
+
+//         if (category) product.category = category;
+//         if (productType) product.productType = productType;
+//         if (region) product.region = region;
+//         if (district) product.district = district;
+//         if (location) product.location = location;
+
+//         // Handle single or multi-select conditions (for Enterprise shops)
+//         if (conditions !== undefined) {
+//             const parsedConditions = parseConditionsField(conditions, condition || product.condition);
+//             product.conditions = parsedConditions;
+//             if (parsedConditions.length > 0) {
+//                 product.condition = parsedConditions[0];
+//             }
+//         } else if (condition) {
+//             product.condition = condition;
+//             product.conditions = [condition];
+//         }
+
+//         if (warranty !== undefined) product.warranty = warranty;
+//         if (brand !== undefined) product.brand = brand;
+//         if (color !== undefined) product.color = color;
+
+//         if (delivery !== undefined) {
+//             product.delivery = typeof delivery === "string" ? JSON.parse(delivery) : delivery;
+//         }
+
+//         // Parse incoming subschemas using your shared helper & clear stale subschemas
+//         const incomingSubschemas = parseAllDetailSubschemas(req.body);
+//         const incomingKeys = Object.keys(incomingSubschemas);
+
+//         if (incomingKeys.length > 0) {
+//             for (const detailKey of ALL_DETAIL_KEYS) {
+//                 if (incomingSubschemas[detailKey]) {
+//                     product[detailKey] = incomingSubschemas[detailKey];
+//                 } else if (product[detailKey]) {
+//                     product[detailKey] = undefined;
+//                 }
+//             }
+//         }
+
+//         let parsedExisting = [];
+//         if (existingImages !== undefined) {
+//             if (typeof existingImages === "string") {
+//                 try {
+//                     const parsed = JSON.parse(existingImages);
+//                     parsedExisting = Array.isArray(parsed) ? parsed : [parsed].filter(Boolean);
+//                 } catch {
+//                     parsedExisting = [existingImages].filter(Boolean);
+//                 }
+//             } else if (Array.isArray(existingImages)) {
+//                 parsedExisting = existingImages;
+//             }
+//         }
+
+//         let finalImages = [...parsedExisting];
+//         const imagesToDelete = product.images.filter((imgUrl) => !parsedExisting.includes(imgUrl));
+
+//         for (const imgUrl of imagesToDelete) {
+//             try {
+//                 const publicId = extractCloudinaryPublicId(imgUrl);
+//                 if (publicId) {
+//                     await cloudinary.uploader.destroy(publicId, { resource_type: "image" });
+//                 }
+//             } catch (cloudinaryErr) {
+//                 console.error("Failed to delete unused asset from Cloudinary:", cloudinaryErr.message);
+//             }
+//         }
+
+//         if (req.files && req.files.length > 0) {
+//             const totalImageCount = finalImages.length + req.files.length;
+//             if (totalImageCount > 3) {
+//                 await cleanupTempFiles(req.files);
+//                 return res.status(400).json({
+//                     success: false,
+//                     message: `Maximum 3 images allowed. You have ${finalImages.length} active images and tried adding ${req.files.length} more.`,
+//                 });
+//             }
+
+//             const uploadPromises = req.files.map((file) => {
+//                 const normalizedPath = file.path.replace(/\\/g, "/");
+//                 return cloudinary.uploader.upload(normalizedPath, {
+//                     folder: "products",
+//                     upload_preset: "images",
+//                 });
+//             });
+
+//             const uploadResults = await Promise.all(uploadPromises);
+//             const newImageUrls = uploadResults.map((result) => result.secure_url);
+
+//             finalImages = [...finalImages, ...newImageUrls];
+//             await cleanupTempFiles(req.files);
+//         }
+
+//         product.images = finalImages;
+
+//         // Require admin re-approval whenever a seller edits their product
+//         if (!isAdmin) {
+//             product.moderationStatus = "pending";
+//             product.rejectionReason = "";
+//             product.reviewedAt = null;
+//         }
+
+//         await product.save();
+//         return res.status(200).json({
+//             success: true,
+//             message: isAdmin
+//                 ? "Product updated successfully."
+//                 : "Product updated and submitted for admin review.",
+//             product,
+//         });
+//     } catch (error) {
+//         console.error("Error Updating Product:", error);
+//         await cleanupTempFiles(req.files);
+//         if (error.statusCode === 400) {
+//             return res.status(400).json({ success: false, message: error.message });
+//         }
+//         next(error);
+//     }
+// };
+
 export const updateProduct = async (req, res, next) => {
     try {
         const {
@@ -421,6 +924,9 @@ export const updateProduct = async (req, res, next) => {
             condition,
             conditions,
             existingImages,
+            promoTier,
+            promoDays,
+            promoPaymentReference,
         } = req.body;
 
         const { id } = req.params;
@@ -446,6 +952,81 @@ export const updateProduct = async (req, res, next) => {
                 success: false,
                 message: "Forbidden: You do not have permission to modify this product.",
             });
+        }
+
+        // Validate Paystack Promo Payment before uploading/deleting Cloudinary assets
+        let verifiedPromoPayment = null;
+
+        if (promoTier !== undefined) {
+            const normalizedPromoTier =
+                promoTier && promoTier !== "none" ? String(promoTier).trim() : "none";
+            const parsedPromoDays = Number(promoDays || 0);
+
+            if (normalizedPromoTier !== "none") {
+                if (!["regular", "premium"].includes(normalizedPromoTier)) {
+                    await cleanupTempFiles(req.files);
+                    return res.status(400).json({
+                        success: false,
+                        message: "Invalid promo tier selected.",
+                    });
+                }
+
+                if (promoPaymentReference) {
+                    if (!PROMO_DAY_OPTIONS.includes(parsedPromoDays)) {
+                        await cleanupTempFiles(req.files);
+                        return res.status(400).json({
+                            success: false,
+                            message: "Promo duration must be one of the valid packages (minimum 7 days).",
+                        });
+                    }
+
+                    verifiedPromoPayment = await PromoPayment.findOne({
+                        reference: String(promoPaymentReference).trim(),
+                        user: databaseUser._id,
+                        listingType: "product",
+                        promoTier: normalizedPromoTier,
+                        promoDays: parsedPromoDays,
+                        status: "success",
+                        isConsumed: false,
+                    });
+
+                    if (!verifiedPromoPayment) {
+                        await cleanupTempFiles(req.files);
+                        return res.status(400).json({
+                            success: false,
+                            message: "Valid, unused Paystack payment is required to upgrade or extend promo.",
+                        });
+                    }
+
+                    product.promoTier = normalizedPromoTier;
+                    product.promoPriority = normalizedPromoTier === "premium" ? 2 : 1;
+                    product.promoDays = parsedPromoDays;
+                    product.promoExpiresAt = new Date(
+                        Date.now() + parsedPromoDays * 24 * 60 * 60 * 1000
+                    );
+                    product.promoPaymentReference = verifiedPromoPayment.reference;
+                } else {
+                    // Allow routine product edits when product already has an active, unexpired promo of this tier
+                    const hasActiveMatchingPromo =
+                        product.promoTier === normalizedPromoTier &&
+                        product.promoExpiresAt &&
+                        new Date(product.promoExpiresAt) > new Date();
+
+                    if (!hasActiveMatchingPromo && !isAdmin) {
+                        await cleanupTempFiles(req.files);
+                        return res.status(400).json({
+                            success: false,
+                            message: "Paystack payment is required to activate a promoted product listing.",
+                        });
+                    }
+                }
+            } else {
+                product.promoTier = "none";
+                product.promoPriority = 0;
+                product.promoDays = 0;
+                product.promoExpiresAt = null;
+                product.promoPaymentReference = null;
+            }
         }
 
         if (name) product.name = name.trim();
@@ -555,7 +1136,7 @@ export const updateProduct = async (req, res, next) => {
                 try {
                     const parsed = JSON.parse(existingImages);
                     parsedExisting = Array.isArray(parsed) ? parsed : [parsed].filter(Boolean);
-                } catch {
+                                } catch {
                     parsedExisting = [existingImages].filter(Boolean);
                 }
             } else if (Array.isArray(existingImages)) {
@@ -612,28 +1193,138 @@ export const updateProduct = async (req, res, next) => {
         }
 
         await product.save();
+
+        // Mark Paystack payment reference as consumed once product save succeeds
+        if (verifiedPromoPayment) {
+            verifiedPromoPayment.isConsumed = true;
+            verifiedPromoPayment.consumedListingId = product._id;
+            await verifiedPromoPayment.save();
+        }
+
         return res.status(200).json({
             success: true,
-            message: isAdmin
-                ? "Product updated successfully."
-                : "Product updated and submitted for admin review.",
+            message: "Product updated successfully.",
             product,
         });
     } catch (error) {
         console.error("Error Updating Product:", error);
         await cleanupTempFiles(req.files);
-        if (error.statusCode === 400) {
-            return res.status(400).json({ success: false, message: error.message });
-        }
         next(error);
     }
 };
 
+export const getFilteredProducts = async (req, res, next) => {
+    try {
+        const { search, region, category, condition, priceMin, priceMax } = req.query;
 
+        // 1. Automatically downgrade expired promos back to standard tier
+        const now = new Date();
+        await Product.updateMany(
+            {
+                promoPriority: { $gt: 0 },
+                promoExpiresAt: { $lte: now },
+            },
+            {
+                $set: {
+                    promoTier: "none",
+                    promoPriority: 0,
+                    promoDays: 0,
+                    promoExpiresAt: null,
+                },
+            }
+        );
+
+        let query = { moderationStatus: "approved" };
+
+        if (search) {
+            query.name = { $regex: search, $options: "i" };
+        }
+
+        if (region) {
+            query.region = region;
+        }
+
+        if (category) {
+            query.category = category;
+        }
+
+        if (condition) {
+            query.condition = condition;
+        }
+
+        if (priceMin || priceMax) {
+            query.price = {};
+            if (priceMin) query.price.$gte = Number(priceMin);
+            if (priceMax) query.price.$lte = Number(priceMax);
+        }
+
+        // 2. Sort Premium (2) -> Regular (1) -> Free (0), then newest first
+        const products = await Product.find(query).sort({
+            promoPriority: -1,
+            createdAt: -1,
+        });
+
+        return res.status(200).json({
+            success: true,
+            count: products.length,
+            data: products,
+        });
+    } catch (error) {
+        console.error("Error Filtering Products:", error);
+        next(error);
+    }
+};
 
 // ==========================================
 // GET SINGLE PRODUCT BY ID
 // ==========================================
+// export const getProduct = async (req, res, next) => {
+//     try {
+//         const { productId } = req.params;
+
+//         const userProduct = await Product.findById(productId)
+//             .populate("seller", "firstName lastName profilePicture")
+//             .populate({
+//                 path: "comments",
+//                 populate: {
+//                     path: "user",
+//                     select: "firstName lastName profilePicture"
+//                 }
+//             });
+
+//         if (!userProduct) {
+//             return res.status(404).json({ success: false, message: "Product not found." });
+//         }
+
+//         const sellerId = userProduct.seller?._id?.toString() || userProduct.seller?.toString();
+//         const isOwner = req.user && sellerId === req.user._id.toString();
+//         const isAdmin = req.user?.role === "admin";
+
+//         if (
+//             userProduct.moderationStatus &&
+//             userProduct.moderationStatus !== "approved" &&
+//             !isOwner &&
+//             !isAdmin
+//         ) {
+//             return res.status(404).json({
+//                 success: false,
+//                 message: "This product is currently under review or unavailable.",
+//             });
+//         }
+
+//         // Increment view count only for approved listings viewed by non-owners
+//         if (!isOwner && (!userProduct.moderationStatus || userProduct.moderationStatus === "approved")) {
+//             Product.findByIdAndUpdate(productId, { $inc: { views: 1 } }, { timestamps: false }).catch(() => { });
+//         }
+
+//         return res.status(200).json({
+//             success: true,
+//             product: userProduct,
+//         });
+//     } catch (error) {
+//         next(error);
+//     }
+// };
 export const getProduct = async (req, res, next) => {
     try {
         const { productId } = req.params;
@@ -668,9 +1359,22 @@ export const getProduct = async (req, res, next) => {
             });
         }
 
+        // Automatically downgrade promo fields if the promo period has expired
+        if (
+            userProduct.promoPriority > 0 &&
+            userProduct.promoExpiresAt &&
+            new Date(userProduct.promoExpiresAt) <= new Date()
+        ) {
+            userProduct.promoTier = "none";
+            userProduct.promoPriority = 0;
+            userProduct.promoDays = 0;
+            userProduct.promoExpiresAt = null;
+            await userProduct.save();
+        }
+
         // Increment view count only for approved listings viewed by non-owners
         if (!isOwner && (!userProduct.moderationStatus || userProduct.moderationStatus === "approved")) {
-            Product.findByIdAndUpdate(productId, { $inc: { views: 1 } }, { timestamps: false }).catch(() => {});
+            Product.findByIdAndUpdate(productId, { $inc: { views: 1 } }, { timestamps: false }).catch(() => { });
         }
 
         return res.status(200).json({
@@ -685,18 +1389,63 @@ export const getProduct = async (req, res, next) => {
 // ==========================================
 // GET LOGGED-IN SELLER'S PRODUCTS
 // ==========================================
-export const getUserProducts = async (req, res, next) => {
-    try {
+// export const getUserProducts = async (req, res, next) => {
+//     try {
 
+//         const databaseUser = req.user;
+
+//         if (!databaseUser) {
+//             return res.status(404).json({ success: false, error: "User Not Found" });
+//         }
+
+//         // 2. Query products using the cleanly available database User ID
+//         const products = await Product.find({ seller: databaseUser._id })
+//             .sort({ createdAt: -1 })
+//             .populate("seller", "firstName lastName profilePicture")
+//             .populate({
+//                 path: "comments",
+//                 populate: {
+//                     path: "user",
+//                     select: "firstName lastName profilePicture"
+//                 }
+//             });
+
+//         return res.status(200).json({ success: true, products });
+
+//     } catch (error) {
+//         console.error("Error Fetching User Products:", error);
+//         next(error);
+//     }
+// };
+ export const getUserProducts = async (req, res, next) => {
+    try {
         const databaseUser = req.user;
 
         if (!databaseUser) {
             return res.status(404).json({ success: false, error: "User Not Found" });
         }
 
-        // 2. Query products using the cleanly available database User ID
+        // 1. Automatically downgrade expired promos for this seller's listings
+        const now = new Date();
+        await Product.updateMany(
+            {
+                seller: databaseUser._id,
+                promoPriority: { $gt: 0 },
+                promoExpiresAt: { $lte: now },
+            },
+            {
+                $set: {
+                    promoTier: "none",
+                    promoPriority: 0,
+                    promoDays: 0,
+                    promoExpiresAt: null,
+                },
+            }
+        );
+
+        // 2. Query products sorted with active promoted items first, then newest
         const products = await Product.find({ seller: databaseUser._id })
-            .sort({ createdAt: -1 })
+            .sort({ promoPriority: -1, createdAt: -1 })
             .populate("seller", "firstName lastName profilePicture")
             .populate({
                 path: "comments",
@@ -766,6 +1515,179 @@ export const deleteProduct = async (req, res, next) => {
 // ==========================================
 // GET ALL APPROVED & AVAILABLE PRODUCTS (Feed)
 // ==========================================
+// export const getProducts = async (req, res, next) => {
+//     try {
+//         const {
+//             page = 1,
+//             limit = 20,
+//             category,
+//             productType,
+//             region,
+//             district,
+//             condition,
+//             minPrice,
+//             maxPrice,
+//             search,
+//             sort = "newest"
+//         } = req.query;
+
+//         const filter = {
+//             moderationStatus: "approved",
+//             isAvailable: true,
+//         };
+
+//         const { powerSource, isOem } = req.query;
+
+//         if (powerSource) {
+//             filter["heavyEquipmentDetails.powerSource"] = powerSource.trim();
+//         }
+//         if (isOem === "true") {
+//             filter["vehiclePartDetails.isOem"] = true;
+//         }
+
+//         if (category) filter.category = category.trim().toLowerCase();
+//         if (productType) filter.productType = productType.trim().toLowerCase();
+//         if (region) filter.region = region.trim();
+//         if (district) filter.district = district.trim();
+//         if (condition) filter.condition = condition.trim();
+
+//         if (minPrice !== undefined || maxPrice !== undefined) {
+//             filter.price = {};
+//             if (minPrice !== undefined && minPrice !== "") filter.price.$gte = Number(minPrice);
+//             if (maxPrice !== undefined && maxPrice !== "") filter.price.$lte = Number(maxPrice);
+//         }
+
+//         if (search && search.trim()) {
+//             filter.$text = { $search: search.trim() };
+//         }
+
+//         // Sorting options aligned with your compound indexes
+//         let sortOption = { createdAt: -1 };
+//         if (sort === "price_asc") sortOption = { price: 1, createdAt: -1 };
+//         if (sort === "price_desc") sortOption = { price: -1, createdAt: -1 };
+//         if (sort === "popular") sortOption = { views: -1, createdAt: -1 };
+
+//         // ==========================================
+//         // SUBSCHEMA DOT-NOTATION FILTERS
+//         // ==========================================
+//         const {
+//             // Vehicles
+//             fuelType,
+//             transmission,
+//             isRegistered,
+//             exchangePossible,
+//             // Property & Land
+//             listingType,
+//             bedrooms,
+//             furnishingStatus,
+//             landType,
+//             // Electronics & Phones
+//             ram,
+//             storageCapacity,
+//             network,
+//             // Fashion & Apparel
+//             gender,
+//             size,
+//         } = req.query;
+
+//         // Vehicle filters
+//         if (fuelType) filter["carDetails.fuelType"] = fuelType.trim();
+//         if (transmission) {
+//             filter.$or = [
+//                 { "carDetails.transmission": transmission.trim() },
+//                 { "motorcycleDetails.transmission": transmission.trim() },
+//             ];
+//         }
+//         if (isRegistered !== undefined && isRegistered !== "") {
+//             filter["carDetails.isRegistered"] = isRegistered === "true";
+//         }
+//         if (exchangePossible === "true") {
+//             filter.$or = [
+//                 { "carDetails.exchangePossible": true },
+//                 { "mobileDeviceDetails.exchangePossible": true },
+//                 { "computingDetails.exchangePossible": true },
+//                 { "cameraConsoleDetails.exchangePossible": true },
+//             ];
+//         }
+
+//         // Property & Land filters
+//         if (listingType) filter["propertyDetails.listingType"] = listingType.trim();
+//         if (bedrooms) filter["propertyDetails.bedrooms"] = Number(bedrooms);
+//         if (furnishingStatus) filter["propertyDetails.furnishingStatus"] = furnishingStatus.trim();
+//         if (landType) filter["landDetails.landType"] = landType.trim();
+
+//         // Electronics & Phones filters
+//         if (ram) {
+//             filter.$or = [
+//                 { "computingDetails.ram": ram.trim() },
+//                 { "mobileDeviceDetails.ram": ram.trim() },
+//             ];
+//         }
+//         if (storageCapacity) {
+//             filter.$or = [
+//                 { "computingDetails.storageCapacity": storageCapacity.trim() },
+//                 { "mobileDeviceDetails.storageCapacity": storageCapacity.trim() },
+//                 { "cameraConsoleDetails.storageCapacity": storageCapacity.trim() },
+//             ];
+//         }
+//         if (network) filter["mobileDeviceDetails.network"] = network.trim();
+
+//         // Fashion & Apparel filters
+//         if (gender) {
+//             filter.$or = [
+//                 { "clothingDetails.gender": gender.trim() },
+//                 { "shoeDetails.gender": gender.trim() },
+//                 { "bagDetails.gender": gender.trim() },
+//                 { "watchDetails.gender": gender.trim() },
+//                 { "watchJewelryDetails.gender": gender.trim() },
+//             ];
+//         }
+//         if (size) {
+//             const cleanSize = size.trim();
+//             filter.$or = [
+//                 { "clothingDetails.sizes": cleanSize },
+//                 { "dressDetails.sizes": cleanSize },
+//                 { "shirtDetails.sizes": cleanSize },
+//                 { "shoeDetails.sizes": cleanSize },
+//             ];
+//         }
+
+//         const pageNumber = Math.max(1, parseInt(page, 10) || 1);
+//         const pageSize = Math.min(50, Math.max(1, parseInt(limit, 10) || 20));
+//         const skip = (pageNumber - 1) * pageSize;
+
+//         const [products, total] = await Promise.all([
+//             Product.find(filter)
+//                 .populate("seller", "name profilePicture")
+//                 .sort(sortOption)
+//                 .skip(skip)
+//                 .limit(pageSize)
+//                 .lean(),
+//             Product.countDocuments(filter),
+//         ]);
+
+//         const totalPages = Math.ceil(total / pageSize);
+
+//         return res.status(200).json({
+//             success: true,
+//             count: products.length,
+//             products,
+//             pagination: {
+//                 totalProducts: total,
+//                 currentPage: pageNumber,
+//                 totalPages,
+//                 hasNextPage: pageNumber < totalPages,
+//             },
+//         });
+
+//     } catch (error) {
+//         console.error("Error Fetching Products:", error);
+//         next(error);
+//     }
+// };
+// ==========================================
+// GET ALL APPROVED & AVAILABLE PRODUCTS (Feed)
+// ==========================================
 export const getProducts = async (req, res, next) => {
     try {
         const {
@@ -782,11 +1704,29 @@ export const getProducts = async (req, res, next) => {
             sort = "newest"
         } = req.query;
 
+        // 1. Automatically reset expired promos back to standard tier
+        const now = new Date();
+        await Product.updateMany(
+            {
+                promoPriority: { $gt: 0 },
+                promoExpiresAt: { $lte: now },
+            },
+            {
+                $set: {
+                    promoTier: "none",
+                    promoPriority: 0,
+                    promoDays: 0,
+                    promoExpiresAt: null,
+                },
+            }
+        );
+
         const filter = {
             moderationStatus: "approved",
             isAvailable: true,
         };
-         
+        const andConditions = [];
+
         const { powerSource, isOem } = req.query;
 
         if (powerSource) {
@@ -812,11 +1752,11 @@ export const getProducts = async (req, res, next) => {
             filter.$text = { $search: search.trim() };
         }
 
-        // Sorting options aligned with your compound indexes
-        let sortOption = { createdAt: -1 };
-        if (sort === "price_asc") sortOption = { price: 1, createdAt: -1 };
-        if (sort === "price_desc") sortOption = { price: -1, createdAt: -1 };
-        if (sort === "popular") sortOption = { views: -1, createdAt: -1 };
+        // 2. Sorting options: Always sort active Promos (Premium -> Regular -> Free) first
+        let sortOption = { promoPriority: -1, createdAt: -1 };
+        if (sort === "price_asc") sortOption = { promoPriority: -1, price: 1, createdAt: -1 };
+        if (sort === "price_desc") sortOption = { promoPriority: -1, price: -1, createdAt: -1 };
+        if (sort === "popular") sortOption = { promoPriority: -1, views: -1, createdAt: -1 };
 
         // ==========================================
         // SUBSCHEMA DOT-NOTATION FILTERS
@@ -844,21 +1784,25 @@ export const getProducts = async (req, res, next) => {
         // Vehicle filters
         if (fuelType) filter["carDetails.fuelType"] = fuelType.trim();
         if (transmission) {
-            filter.$or = [
-                { "carDetails.transmission": transmission.trim() },
-                { "motorcycleDetails.transmission": transmission.trim() },
-            ];
+            andConditions.push({
+                $or: [
+                    { "carDetails.transmission": transmission.trim() },
+                    { "motorcycleDetails.transmission": transmission.trim() },
+                ],
+            });
         }
         if (isRegistered !== undefined && isRegistered !== "") {
             filter["carDetails.isRegistered"] = isRegistered === "true";
         }
         if (exchangePossible === "true") {
-            filter.$or = [
-                { "carDetails.exchangePossible": true },
-                { "mobileDeviceDetails.exchangePossible": true },
-                { "computingDetails.exchangePossible": true },
-                { "cameraConsoleDetails.exchangePossible": true },
-            ];
+            andConditions.push({
+                $or: [
+                    { "carDetails.exchangePossible": true },
+                    { "mobileDeviceDetails.exchangePossible": true },
+                    { "computingDetails.exchangePossible": true },
+                    { "cameraConsoleDetails.exchangePossible": true },
+                ],
+            });
         }
 
         // Property & Land filters
@@ -869,38 +1813,50 @@ export const getProducts = async (req, res, next) => {
 
         // Electronics & Phones filters
         if (ram) {
-            filter.$or = [
-                { "computingDetails.ram": ram.trim() },
-                { "mobileDeviceDetails.ram": ram.trim() },
-            ];
+            andConditions.push({
+                $or: [
+                    { "computingDetails.ram": ram.trim() },
+                    { "mobileDeviceDetails.ram": ram.trim() },
+                ],
+            });
         }
         if (storageCapacity) {
-            filter.$or = [
-                { "computingDetails.storageCapacity": storageCapacity.trim() },
-                { "mobileDeviceDetails.storageCapacity": storageCapacity.trim() },
-                { "cameraConsoleDetails.storageCapacity": storageCapacity.trim() },
-            ];
+            andConditions.push({
+                $or: [
+                    { "computingDetails.storageCapacity": storageCapacity.trim() },
+                    { "mobileDeviceDetails.storageCapacity": storageCapacity.trim() },
+                    { "cameraConsoleDetails.storageCapacity": storageCapacity.trim() },
+                ],
+            });
         }
         if (network) filter["mobileDeviceDetails.network"] = network.trim();
 
         // Fashion & Apparel filters
         if (gender) {
-            filter.$or = [
-                { "clothingDetails.gender": gender.trim() },
-                { "shoeDetails.gender": gender.trim() },
-                { "bagDetails.gender": gender.trim() },
-                { "watchDetails.gender": gender.trim() },
-                { "watchJewelryDetails.gender": gender.trim() },
-            ];
+            andConditions.push({
+                $or: [
+                    { "clothingDetails.gender": gender.trim() },
+                    { "shoeDetails.gender": gender.trim() },
+                    { "bagDetails.gender": gender.trim() },
+                    { "watchDetails.gender": gender.trim() },
+                    { "watchJewelryDetails.gender": gender.trim() },
+                ],
+            });
         }
         if (size) {
             const cleanSize = size.trim();
-            filter.$or = [
-                { "clothingDetails.sizes": cleanSize },
-                { "dressDetails.sizes": cleanSize },
-                { "shirtDetails.sizes": cleanSize },
-                { "shoeDetails.sizes": cleanSize },
-            ];
+            andConditions.push({
+                $or: [
+                    { "clothingDetails.sizes": cleanSize },
+                    { "dressDetails.sizes": cleanSize },
+                    { "shirtDetails.sizes": cleanSize },
+                    { "shoeDetails.sizes": cleanSize },
+                ],
+            });
+        }
+
+        if (andConditions.length > 0) {
+            filter.$and = andConditions;
         }
 
         const pageNumber = Math.max(1, parseInt(page, 10) || 1);

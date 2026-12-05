@@ -1,4 +1,6 @@
 import mongoose from "mongoose";
+import { promoSchemaFields } from "./shared/promoFileds.js";
+
 import {
     carDetailsSchema,
     shoeDetailsSchema,
@@ -367,6 +369,9 @@ const productSchema = new mongoose.Schema({
         type: Number,
         default: 0
     },
+
+    // Promo & Paystack Placement Fields
+    ...promoSchemaFields,
 
 }, { timestamps: true });
 

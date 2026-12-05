@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { promoSchemaFields } from "./shared/promoFields.js";
 
 const serviceProviderSchema = new mongoose.Schema({
     user: {
@@ -59,7 +60,6 @@ const serviceProviderSchema = new mongoose.Schema({
             message: props => `${props.value} is not a valid 10-digit phone number!`
         }
     },
-
     region: {
         type: String,
         required: true,
@@ -85,7 +85,6 @@ const serviceProviderSchema = new mongoose.Schema({
         default: "Available",
         enum: ["Available", "Busy", "Away"]
     },
-
     averageRating: {
         type: Number,
         default: 0,
@@ -98,7 +97,7 @@ const serviceProviderSchema = new mongoose.Schema({
     },
     isVerifiedProvider: {
         type: Boolean,
-        default: false // Admin can change this to true after checking credentials
+        default: false
     },
     moderationStatus: {
         type: String,
@@ -115,11 +114,13 @@ const serviceProviderSchema = new mongoose.Schema({
         type: Date,
     },
 
+    // Promo & Paystack Placement Fields
+    ...promoSchemaFields,
+
 }, { timestamps: true });
 
+serviceProviderSchema.index({ promoPriority: -1, createdAt: -1 });
 serviceProviderSchema.index({ region: 1, district: 1 });
-
-
 serviceProviderSchema.index({ businessName: 'text', serviceType: 'text', description: 'text' });
 
 export const ServiceProvider = mongoose.model("ServiceProvider", serviceProviderSchema);
