@@ -145,6 +145,9 @@ const jobSeekerProfileSchema = new mongoose.Schema({
         ...promoSchemaFields,
 }, { timestamps: true });
 
+jobSeekerProfileSchema.index({ promoPriority: -1, updatedAt: -1 });
+
+
 jobSeekerProfileSchema.index({ region: 1, district: 1 });
 
 jobSeekerProfileSchema.index(

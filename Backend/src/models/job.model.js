@@ -129,7 +129,7 @@ const jobSchema = new mongoose.Schema({
         ...promoSchemaFields,
 }, { timestamps: true });
 
- 
+jobSchema.index({ promoPriority: -1, createdAt: -1 });
 jobSchema.index({ isOpen: 1 });
 jobSchema.index({ region: 1, district: 1 });
 jobSchema.index({ category: 1 });
