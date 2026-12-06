@@ -25,6 +25,7 @@ import {
     SERVICE_CATEGORIES,
 } from '../../constants/createServices';
 import { PricingBasis, AvailabilityStatus } from '../../types';
+import { PaystackCheckoutModal } from '../promo/PaystackCheckoutModal';
 
 export interface SelectedFileMeta {
     uri: string;
@@ -63,7 +64,8 @@ const CreateServiceForm = ({
     const { mutateAsync, isPending } = useUpsertServiceProvider();
 
     const promo = usePromoSelection('service');
-    const { payForPromo, isProcessing } = usePaystackPromo();
+    const { payForPromo, isProcessing, checkoutUrl, verifyAndComplete, closeCheckout } =
+        usePaystackPromo();
 
     // Modal open/close visibility states
     const [showRegionModal, setShowRegionModal] = useState(false);
@@ -151,11 +153,11 @@ const CreateServiceForm = ({
             setPortfolioImages(
                 editingService.portfolioImages
                     ? editingService.portfolioImages.map((url: string, i: number) => ({
-                          uri: url,
-                          isRemote: true,
-                          type: 'image/jpeg',
-                          name: `portfolio_${i}.jpg`,
-                      }))
+                        uri: url,
+                        isRemote: true,
+                        type: 'image/jpeg',
+                        name: `portfolio_${i}.jpg`,
+                    }))
                     : []
             );
         } else {
@@ -280,11 +282,11 @@ const CreateServiceForm = ({
                 availabilityStatus: formData.availabilityStatus,
                 portfolioImageFiles:
                     localPicks.length > 0
-                                             ? localPicks.map((img) => ({
-                              uri: img.uri,
-                              name: img.name || 'upload.jpg',
-                              type: img.type || 'image/jpeg',
-                          }))
+                        ? localPicks.map((img) => ({
+                            uri: img.uri,
+                            name: img.name || 'upload.jpg',
+                            type: img.type || 'image/jpeg',
+                        }))
                         : null,
                 promoTier: promo.promoTier,
                 promoDays: promo.promoTier === 'none' ? 0 : promo.promoDays,
@@ -398,9 +400,8 @@ const CreateServiceForm = ({
                         onPress={handleSubmit}
                         disabled={isPending || promo.isPostBlockedByPromo}
                         activeOpacity={0.85}
-                        className={`mt-4 py-4 rounded-xl items-center justify-center ${
-                            isPending || promo.isPostBlockedByPromo ? 'bg-gray-400' : 'bg-gray-900'
-                        }`}
+                        className={`mt-4 py-4 rounded-xl items-center justify-center ${isPending || promo.isPostBlockedByPromo ? 'bg-gray-400' : 'bg-gray-900'
+                            }`}
                     >
                         {isPending ? (
                             <ActivityIndicator color="#FFFFFF" />
@@ -409,8 +410,8 @@ const CreateServiceForm = ({
                                 {promo.isPostBlockedByPromo
                                     ? `Pay GHS ${promo.totalPromoCost} Above to Proceed`
                                     : isEditing
-                                    ? 'Save Changes'
-                                    : 'Register Business'}
+                                        ? 'Save Changes'
+                                        : 'Register Business'}
                             </Text>
                         )}
                     </TouchableOpacity>
@@ -484,6 +485,13 @@ const CreateServiceForm = ({
                     setShowAvailabilityModal(false);
                 }}
                 onClose={() => setShowAvailabilityModal(false)}
+            />
+
+            {/* Paystack In-App Checkout Modal */}
+            <PaystackCheckoutModal
+                checkoutUrl={checkoutUrl}
+                onSuccessRedirect={verifyAndComplete}
+                onClose={closeCheckout}
             />
         </KeyboardAvoidingView>
     );

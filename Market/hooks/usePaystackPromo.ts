@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Platform, Alert } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { api } from '../lib/api';
@@ -18,6 +18,13 @@ interface InitializePromoPayload {
 
 export const usePaystackPromo = () => {
   const [isProcessing, setIsProcessing] = useState(false);
+  const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
+  const activeRef = useRef<{
+    reference: string;
+    amountGhs: number;
+    onVerified: (reference: string) => void;
+  } | null>(null);
+  const isVerifying = useRef(false);
 
   const showNotice = (title: string, message: string) => {
     if (Platform.OS === 'web') {
@@ -25,6 +32,43 @@ export const usePaystackPromo = () => {
     } else {
       Alert.alert(title, message);
     }
+  };
+
+  const verifyAndComplete = async () => {
+    const current = activeRef.current;
+    if (!current || isVerifying.current) return;
+
+    isVerifying.current = true;
+    setCheckoutUrl(null); // Closes the Paystack modal immediately
+
+    try {
+      const verifyRes = await api.get(`/payments/promo/verify/${current.reference}`);
+      if (verifyRes.data?.status === 'success' || verifyRes.data?.verified) {
+        current.onVerified(current.reference);
+        showNotice('Payment Successful', `Your GHS ${current.amountGhs} promo payment is confirmed.`);
+      } else {
+        showNotice(
+          'Payment Incomplete',
+          'We could not confirm your Paystack payment. Please try again if you were not charged.'
+        );
+      }
+    } catch (error: any) {
+      const errMsg =
+        error?.response?.data?.message ||
+        error?.message ||
+        'Unable to verify Paystack payment.';
+      showNotice('Payment Error', errMsg);
+    } finally {
+      activeRef.current = null;
+      isVerifying.current = false;
+      setIsProcessing(false);
+    }
+  };
+
+  const closeCheckout = () => {
+    setCheckoutUrl(null);
+    setIsProcessing(false);
+    activeRef.current = null;
   };
 
   const payForPromo = async (
@@ -39,11 +83,11 @@ export const usePaystackPromo = () => {
     try {
       setIsProcessing(true);
 
-      // 1. Initialize transaction on your backend (converts GHS to pesewas on server or client)
       const { data } = await api.post('/payments/promo/initialize', {
         email: payload.email,
-        amount: Math.round(payload.amountGhs * 100), // Paystack expects pesewas for GHS
+        amount: Math.round(payload.amountGhs * 100),
         currency: 'GHS',
+        callbackUrl: 'https://example.com',
         metadata: {
           purpose: 'listing_promo',
           listingType: payload.listingType,
@@ -57,23 +101,13 @@ export const usePaystackPromo = () => {
         throw new Error('Could not initialize Paystack checkout.');
       }
 
-      // 2. Open Paystack checkout on Web or Mobile
       if (Platform.OS === 'web') {
         await WebBrowser.openBrowserAsync(authorization_url);
+        activeRef.current = { reference, amountGhs: payload.amountGhs, onVerified };
+        await verifyAndComplete();
       } else {
-        await WebBrowser.openAuthSessionAsync(authorization_url);
-      }
-
-      // 3. Verify transaction status with your backend after checkout closes
-      const verifyRes = await api.get(`/payments/promo/verify/${reference}`);
-      if (verifyRes.data?.status === 'success' || verifyRes.data?.verified) {
-        onVerified(reference);
-        showNotice('Payment Successful', `Your GHS ${payload.amountGhs} promo payment is confirmed.`);
-      } else {
-        showNotice(
-          'Payment Incomplete',
-          'We could not confirm your Paystack payment. Please try again if you were not charged.'
-        );
+        activeRef.current = { reference, amountGhs: payload.amountGhs, onVerified };
+        setCheckoutUrl(authorization_url); // Opens <PaystackCheckoutModal />
       }
     } catch (error: any) {
       const errMsg =
@@ -81,7 +115,6 @@ export const usePaystackPromo = () => {
         error?.message ||
         'Unable to process Paystack payment.';
       showNotice('Payment Error', errMsg);
-    } finally {
       setIsProcessing(false);
     }
   };
@@ -89,5 +122,8 @@ export const usePaystackPromo = () => {
   return {
     payForPromo,
     isProcessing,
+    checkoutUrl,
+    verifyAndComplete,
+    closeCheckout,
   };
 };

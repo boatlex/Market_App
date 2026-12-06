@@ -27,6 +27,7 @@ import {
     WORK_MODE,
 } from '../../constants/seekJob';
 import { AddEducationModal, EducationItem } from './AddEducationModal';
+import { PaystackCheckoutModal } from '../promo/PaystackCheckoutModal';
 
 type WorkModeType = typeof WORK_MODE[number];
 
@@ -71,7 +72,8 @@ const SeekJobForm = ({
     const { mutateAsync, isPending } = useUpsertJobSeekerProfile();
 
     const promo = usePromoSelection('seekJob');
-    const { payForPromo, isProcessing } = usePaystackPromo();
+    const { payForPromo, isProcessing, checkoutUrl, verifyAndComplete, closeCheckout } =
+        usePaystackPromo();
 
     const [educationList, setEducationList] = useState<EducationItem[]>([]);
     const [showAddEducationModal, setShowAddEducationModal] = useState(false);
@@ -289,15 +291,15 @@ const SeekJobForm = ({
 
         const parsedSkillsArray = formData.skillsString
             ? formData.skillsString
-                  .split(',')
-                  .map((s) => s.trim())
-                  .filter((s) => s !== '')
+                .split(',')
+                .map((s) => s.trim())
+                .filter((s) => s !== '')
             : [];
 
         const localImageFile = images.find((img) => !img.isRemote);
         const localResumeFile = resumeFile && !resumeFile.isRemote ? resumeFile : undefined;
 
-               const formattedEducation = educationList.map((edu) => ({
+        const formattedEducation = educationList.map((edu) => ({
             ...edu,
             startDate:
                 edu.startDate instanceof Date
@@ -307,8 +309,8 @@ const SeekJobForm = ({
                 edu.endDate instanceof Date
                     ? edu.endDate.toISOString()
                     : edu.endDate
-                    ? String(edu.endDate)
-                    : undefined,
+                        ? String(edu.endDate)
+                        : undefined,
         }));
 
         try {
@@ -444,9 +446,8 @@ const SeekJobForm = ({
                         onPress={handleSubmit}
                         disabled={isPending || promo.isPostBlockedByPromo}
                         activeOpacity={0.85}
-                        className={`mt-4 py-4 rounded-xl items-center justify-center ${
-                            isPending || promo.isPostBlockedByPromo ? 'bg-gray-400' : 'bg-gray-900'
-                        }`}
+                        className={`mt-4 py-4 rounded-xl items-center justify-center ${isPending || promo.isPostBlockedByPromo ? 'bg-gray-400' : 'bg-gray-900'
+                            }`}
                     >
                         {isPending ? (
                             <ActivityIndicator color="#FFFFFF" />
@@ -455,8 +456,8 @@ const SeekJobForm = ({
                                 {promo.isPostBlockedByPromo
                                     ? `Pay GHS ${promo.totalPromoCost} Above to Proceed`
                                     : editingJob
-                                    ? 'Update Profile'
-                                    : 'Publish Profile'}
+                                        ? 'Update Profile'
+                                        : 'Publish Profile'}
                             </Text>
                         )}
                     </TouchableOpacity>
@@ -539,6 +540,13 @@ const SeekJobForm = ({
                     setShowWorkModeModal(false);
                 }}
                 onClose={() => setShowWorkModeModal(false)}
+            />
+
+            {/* Paystack In-App Checkout Modal */}
+            <PaystackCheckoutModal
+                checkoutUrl={checkoutUrl}
+                onSuccessRedirect={verifyAndComplete}
+                onClose={closeCheckout}
             />
         </KeyboardAvoidingView>
     );

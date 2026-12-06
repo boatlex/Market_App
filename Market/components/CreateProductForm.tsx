@@ -18,6 +18,7 @@ import {
     getActiveDetailKey,
     ProductDetailKey,
 } from '../constants/products';
+import { PaystackCheckoutModal } from './promo/PaystackCheckoutModal';
 
 interface CreateProductFormProps {
     showModal: boolean;
@@ -50,7 +51,9 @@ const CreateProductForm = ({
     const { updateProductAsync, isUpdatingProduct } = useUpdateProduct();
 
     const promo = usePromoSelection('product');
-    const { payForPromo, isProcessing } = usePaystackPromo();
+   const { payForPromo, isProcessing, checkoutUrl, verifyAndComplete, closeCheckout } =
+          usePaystackPromo();
+  
 
     const [showRegionModal, setShowRegionModal] = useState(false);
     const [showCategoryModal, setShowCategoryModal] = useState(false);
@@ -536,6 +539,12 @@ const CreateProductForm = ({
                     setShowConditionModal(false);
                 }}
                 onClose={() => setShowConditionModal(false)}
+            />
+            {/* Paystack In-App Checkout Modal */}
+            <PaystackCheckoutModal
+                checkoutUrl={checkoutUrl}
+                onSuccessRedirect={verifyAndComplete}
+                onClose={closeCheckout}
             />
         </KeyboardAvoidingView>
     );

@@ -19,6 +19,7 @@ import { useAuth } from '../../contexts/authContext';
 import { usePromoSelection } from '../../hooks/usePromoSelection';
 import { usePaystackPromo } from '../../hooks/usePaystackPromo';
 import { ListingPromoSelector } from '../promo/ListingPromoSelecter';
+import { PaystackCheckoutModal } from '../promo/PaystackCheckoutModal';
 import {
     GHANA_DISTRICTS_BY_REGION,
     GHANA_REGIONS,
@@ -72,7 +73,8 @@ const CreateJobForm = ({
     const { updateJobAsync, isUpdatingJob } = useUpdateJob();
 
     const promo = usePromoSelection('job');
-    const { payForPromo, isProcessing } = usePaystackPromo();
+    const { payForPromo, isProcessing, checkoutUrl, verifyAndComplete, closeCheckout } =
+        usePaystackPromo();
 
     const [showRegionModal, setShowRegionModal] = useState(false);
     const [showDistrictModal, setShowDistrictModal] = useState(false);
@@ -336,6 +338,32 @@ const CreateJobForm = ({
         ? GHANA_DISTRICTS_BY_REGION[formData.region as keyof typeof GHANA_DISTRICTS_BY_REGION] || []
         : [];
 
+
+
+        
+    const daysInMonth = new Date(
+        currentCalendarDate.getFullYear(),
+        currentCalendarDate.getMonth() + 1,
+        0
+    ).getDate();
+    const firstDayOfMonth = new Date(
+        currentCalendarDate.getFullYear(),
+        currentCalendarDate.getMonth(),
+        1
+    ).getDay();
+
+    const handleSelectCalendarDate = (day: number) => {
+        const selected = new Date(
+            currentCalendarDate.getFullYear(),
+            currentCalendarDate.getMonth(),
+            day
+        );
+        const formatted = selected.toISOString().split('T')[0];
+        handleInputChange('applicationDeadline', formatted);
+        setShowCalendarModal(false);
+    };
+
+
     if (!showModal) return null;
 
     return (
@@ -443,6 +471,93 @@ const CreateJobForm = ({
                 }}
                 onClose={() => setShowJobTypeModal(false)}
             />
+
+            {/* Paystack In-App Checkout Modal */}
+            <PaystackCheckoutModal
+                checkoutUrl={checkoutUrl}
+                onSuccessRedirect={verifyAndComplete}
+                onClose={closeCheckout}
+            />
+
+              {/* Application Deadline Calendar Modal */}
+            {showCalendarModal && (
+                <Modal
+                    visible={showCalendarModal}
+                    transparent
+                    animationType="fade"
+                    onRequestClose={() => setShowCalendarModal(false)}
+                >
+                    <View className="flex-1 justify-center items-center bg-black/50 px-5">
+                        <View className="bg-white rounded-3xl w-full p-5 shadow-xl">
+                            <View className="flex-row justify-between items-center mb-4">
+                                <TouchableOpacity
+                                    onPress={() =>
+                                        setCurrentCalendarDate(
+                                            new Date(
+                                                currentCalendarDate.getFullYear(),
+                                                currentCalendarDate.getMonth() - 1,
+                                                1
+                                            )
+                                        )
+                                    }
+                                    className="p-2 bg-gray-100 rounded-full"
+                                >
+                                    <Ionicons name="chevron-back" size={18} color="#374151" />
+                                </TouchableOpacity>
+
+                                <Text className="text-base font-bold text-gray-900">
+                                    {currentCalendarDate.toLocaleDateString('en-US', {
+                                        month: 'long',
+                                        year: 'numeric',
+                                    })}
+                                </Text>
+
+                                <TouchableOpacity
+                                    onPress={() =>
+                                        setCurrentCalendarDate(
+                                            new Date(
+                                                currentCalendarDate.getFullYear(),
+                                                currentCalendarDate.getMonth() + 1,
+                                                1
+                                            )
+                                        )
+                                    }
+                                    className="p-2 bg-gray-100 rounded-full"
+                                >
+                                    <Ionicons name="chevron-forward" size={18} color="#374151" />
+                                </TouchableOpacity>
+                            </View>
+
+                            <View className="flex-row flex-wrap">
+                                {Array.from({ length: firstDayOfMonth }).map((_, idx) => (
+                                    <View key={`empty-${idx}`} className="w-[14.28%] h-10" />
+                                ))}
+                                {Array.from({ length: daysInMonth }).map((_, idx) => {
+                                    const day = idx + 1;
+                                    return (
+                                        <TouchableOpacity
+                                            key={day}
+                                            onPress={() => handleSelectCalendarDate(day)}
+                                            className="w-[14.28%] h-10 items-center justify-center rounded-full active:bg-blue-100"
+                                        >
+                                            <Text className="text-gray-800 font-medium text-sm">
+                                                {day}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </View>
+
+                            <TouchableOpacity
+                                onPress={() => setShowCalendarModal(false)}
+                                className="mt-4 py-2.5 bg-gray-100 rounded-xl items-center"
+                            >
+                                <Text className="text-gray-700 font-bold text-sm">Cancel</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </Modal>
+            )}
         </KeyboardAvoidingView>
     );
 };
@@ -732,29 +847,29 @@ export default CreateJobForm;
 //         setShowDistrictModal(open);
 //     };
 
-//     const daysInMonth = new Date(
-//         currentCalendarDate.getFullYear(),
-//         currentCalendarDate.getMonth() + 1,
-//         0
-//     ).getDate();
-//     const firstDayOfMonth = new Date(
-//         currentCalendarDate.getFullYear(),
-//         currentCalendarDate.getMonth(),
-//         1
-//     ).getDay();
+    // const daysInMonth = new Date(
+    //     currentCalendarDate.getFullYear(),
+    //     currentCalendarDate.getMonth() + 1,
+    //     0
+    // ).getDate();
+    // const firstDayOfMonth = new Date(
+    //     currentCalendarDate.getFullYear(),
+    //     currentCalendarDate.getMonth(),
+    //     1
+    // ).getDay();
 
-//     const handleSelectCalendarDate = (day: number) => {
-//         const selected = new Date(
-//             currentCalendarDate.getFullYear(),
-//             currentCalendarDate.getMonth(),
-//             day
-//         );
-//         const formatted = selected.toISOString().split('T')[0];
-//         handleInputChange('applicationDeadline', formatted);
-//         setShowCalendarModal(false);
-//     };
+    // const handleSelectCalendarDate = (day: number) => {
+    //     const selected = new Date(
+    //         currentCalendarDate.getFullYear(),
+    //         currentCalendarDate.getMonth(),
+    //         day
+    //     );
+    //     const formatted = selected.toISOString().split('T')[0];
+    //     handleInputChange('applicationDeadline', formatted);
+    //     setShowCalendarModal(false);
+    // };
 
-//     if (!showModal) return null;
+    // if (!showModal) return null;
 
 //     return (
 //         <View className="flex-1 bg-white relative">
@@ -865,84 +980,84 @@ export default CreateJobForm;
 //                 onClose={() => setShowDistrictModal(false)}
 //             />
 
-//             {/* Application Deadline Calendar Modal */}
-//             {showCalendarModal && (
-//                 <Modal
-//                     visible={showCalendarModal}
-//                     transparent
-//                     animationType="fade"
-//                     onRequestClose={() => setShowCalendarModal(false)}
-//                 >
-//                     <View className="flex-1 justify-center items-center bg-black/50 px-5">
-//                         <View className="bg-white rounded-3xl w-full p-5 shadow-xl">
-//                             <View className="flex-row justify-between items-center mb-4">
-//                                 <TouchableOpacity
-//                                     onPress={() =>
-//                                         setCurrentCalendarDate(
-//                                             new Date(
-//                                                 currentCalendarDate.getFullYear(),
-//                                                 currentCalendarDate.getMonth() - 1,
-//                                                 1
-//                                             )
-//                                         )
-//                                     }
-//                                     className="p-2 bg-gray-100 rounded-full"
-//                                 >
-//                                     <Ionicons name="chevron-back" size={18} color="#374151" />
-//                                 </TouchableOpacity>
+            // {/* Application Deadline Calendar Modal */}
+            // {showCalendarModal && (
+            //     <Modal
+            //         visible={showCalendarModal}
+            //         transparent
+            //         animationType="fade"
+            //         onRequestClose={() => setShowCalendarModal(false)}
+            //     >
+            //         <View className="flex-1 justify-center items-center bg-black/50 px-5">
+            //             <View className="bg-white rounded-3xl w-full p-5 shadow-xl">
+            //                 <View className="flex-row justify-between items-center mb-4">
+            //                     <TouchableOpacity
+            //                         onPress={() =>
+            //                             setCurrentCalendarDate(
+            //                                 new Date(
+            //                                     currentCalendarDate.getFullYear(),
+            //                                     currentCalendarDate.getMonth() - 1,
+            //                                     1
+            //                                 )
+            //                             )
+            //                         }
+            //                         className="p-2 bg-gray-100 rounded-full"
+            //                     >
+            //                         <Ionicons name="chevron-back" size={18} color="#374151" />
+            //                     </TouchableOpacity>
 
-//                                 <Text className="text-base font-bold text-gray-900">
-//                                     {currentCalendarDate.toLocaleDateString('en-US', {
-//                                         month: 'long',
-//                                         year: 'numeric',
-//                                     })}
-//                                 </Text>
+            //                     <Text className="text-base font-bold text-gray-900">
+            //                         {currentCalendarDate.toLocaleDateString('en-US', {
+            //                             month: 'long',
+            //                             year: 'numeric',
+            //                         })}
+            //                     </Text>
 
-//                                 <TouchableOpacity
-//                                     onPress={() =>
-//                                         setCurrentCalendarDate(
-//                                             new Date(
-//                                                 currentCalendarDate.getFullYear(),
-//                                                 currentCalendarDate.getMonth() + 1,
-//                                                 1
-//                                             )
-//                                         )
-//                                     }
-//                                     className="p-2 bg-gray-100 rounded-full"
-//                                 >
-//                                     <Ionicons name="chevron-forward" size={18} color="#374151" />
-//                                 </TouchableOpacity>
-//                             </View>
+            //                     <TouchableOpacity
+            //                         onPress={() =>
+            //                             setCurrentCalendarDate(
+            //                                 new Date(
+            //                                     currentCalendarDate.getFullYear(),
+            //                                     currentCalendarDate.getMonth() + 1,
+            //                                     1
+            //                                 )
+            //                             )
+            //                         }
+            //                         className="p-2 bg-gray-100 rounded-full"
+            //                     >
+            //                         <Ionicons name="chevron-forward" size={18} color="#374151" />
+            //                     </TouchableOpacity>
+            //                 </View>
 
-//                             <View className="flex-row flex-wrap">
-//                                 {Array.from({ length: firstDayOfMonth }).map((_, idx) => (
-//                                     <View key={`empty-${idx}`} className="w-[14.28%] h-10" />
-//                                 ))}
-//                                 {Array.from({ length: daysInMonth }).map((_, idx) => {
-//                                     const day = idx + 1;
-//                                     return (
-//                                         <TouchableOpacity
-//                                             key={day}
-//                                             onPress={() => handleSelectCalendarDate(day)}
-//                                             className="w-[14.28%] h-10 items-center justify-center rounded-full active:bg-blue-100"
-//                                         >
-//                                             <Text className="text-gray-800 font-medium text-sm">
-//                                                 {day}
-//                                             </Text>
-//                                         </TouchableOpacity>
-//                                     );
-//                                 })}
-//                             </View>
+            //                 <View className="flex-row flex-wrap">
+            //                     {Array.from({ length: firstDayOfMonth }).map((_, idx) => (
+            //                         <View key={`empty-${idx}`} className="w-[14.28%] h-10" />
+            //                     ))}
+            //                     {Array.from({ length: daysInMonth }).map((_, idx) => {
+            //                         const day = idx + 1;
+            //                         return (
+            //                             <TouchableOpacity
+            //                                 key={day}
+            //                                 onPress={() => handleSelectCalendarDate(day)}
+            //                                 className="w-[14.28%] h-10 items-center justify-center rounded-full active:bg-blue-100"
+            //                             >
+            //                                 <Text className="text-gray-800 font-medium text-sm">
+            //                                     {day}
+            //                                 </Text>
+            //                             </TouchableOpacity>
+            //                         );
+            //                     })}
+            //                 </View>
 
-//                             <TouchableOpacity
-//                                 onPress={() => setShowCalendarModal(false)}
-//                                 className="mt-4 py-2.5 bg-gray-100 rounded-xl items-center"
-//                             >
-//                                 <Text className="text-gray-700 font-bold text-sm">Cancel</Text>
-//                             </TouchableOpacity>
-//                         </View>
-//                     </View>
-//                 </Modal>
+            //                 <TouchableOpacity
+            //                     onPress={() => setShowCalendarModal(false)}
+            //                     className="mt-4 py-2.5 bg-gray-100 rounded-xl items-center"
+            //                 >
+            //                     <Text className="text-gray-700 font-bold text-sm">Cancel</Text>
+            //                 </TouchableOpacity>
+            //             </View>
+            //         </View>
+            //     </Modal>
 //             )}
 //         </View>
 //     );
