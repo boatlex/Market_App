@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { promoSchemaFields } from "./shared/promoFields.js";
+import { promoSchemaFields } from "./shared/promoFileds.js";
 
 const serviceProviderSchema = new mongoose.Schema({
     user: {

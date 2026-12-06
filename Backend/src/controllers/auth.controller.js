@@ -294,14 +294,14 @@ export const forgotPassword = async (req, res, next) => {
       service: 'Gmail', 
       auth: {
         user: ENV.EMAIL_USER,
-        pass: ENV.EMAIL_PASS, // Reminder: This must be a Google App Password
+        pass: ENV.EMAIL_PASS, 
       },
     });
 
     // 📱 DEVELOPMENT DEEP LINK METHOD:
     // Uses the local computer IP matching your React Native Axios setup
-    const devIP = "192.168.0.4"; 
-    const resetUrl = `exp://${devIP}:8081/--/reset-password/${resetToken}`;
+    const deepLinkBase = ENV.APP_DEEP_LINK_BASE; 
+    const resetUrl = `${deepLinkBase}/reset-password/${resetToken}`;
 
     const mailOptions = {
       to: user.email,

@@ -2,7 +2,7 @@ import { ServiceProvider } from "../models/serviceprovider.model.js";
 import cloudinary from "cloudinary";
 import mongoose from "mongoose";
 import { ServiceProviderReview } from "../models/serviceProviderReview.model.js";
-import { PromoPayment } from '../models/PromoPayment.js';
+import { PromoPayment } from '../models/promoPayment.model.js';
 import { PROMO_DAY_OPTIONS } from '../config/promoPricing.js';
 
 

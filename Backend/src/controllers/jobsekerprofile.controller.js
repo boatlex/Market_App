@@ -1,5 +1,5 @@
 import { JobSeekerProfile } from "../models/jobseekersprofile.model.js";
-import cloudinary from "cloudinary";import { PromoPayment } from '../models/PromoPayment.js';
+import cloudinary from "cloudinary";
 import { PROMO_DAY_OPTIONS } from '../config/promoPricing.js';
 import { PromoPayment } from '../models/promoPayment.model.js';
 

@@ -1,18 +1,37 @@
 import crypto from 'crypto';
+import axios from 'axios';
 import { PromoPayment } from '../models/promoPayment.model.js';
 import { getExpectedPromoAmountGhs } from '../config/promoPricing.js';
+import { ENV } from '../config/env.js';
 
-const PAYSTACK_SECRET_KEY = process.env.PAYSTACK_SECRET_KEY;
+const PAYSTACK_SECRET_KEY = ENV.PAYSTACK_SECRET_KEY;
+
+if (!PAYSTACK_SECRET_KEY) {
+  throw new Error('Missing PAYSTACK_SECRET_KEY in environment variables');
+}
+
 
 // POST /api/payments/promo/initialize
 export const initializePromoPayment = async (req, res) => {
   try {
-    const { email, metadata } = req.body;
+    if (!req.user?._id) {
+      return res.status(401).json({ message: 'Unauthorized. Please log in to continue.' });
+    }
+
+    // 1. Destructure callbackUrl from req.body
+    const { email, metadata, callbackUrl } = req.body;
+    const resolvedCallback = callbackUrl || ENV.PAYSTACK_CALLBACK_URL;
     const { listingType, promoTier, promoDays } = metadata || {};
+
+    if (!listingType || !promoTier || !promoDays) {
+      return res.status(400).json({ message: 'Missing required promo metadata fields.' });
+    }
 
     const expectedGhs = getExpectedPromoAmountGhs(listingType, promoTier, promoDays);
     if (!expectedGhs) {
-      return res.status(400).json({ message: 'Invalid promo package or duration (minimum 7 days).' });
+      return res
+        .status(400)
+        .json({ message: 'Invalid promo package or duration (minimum 7 days).' });
     }
 
     const payerEmail = email || req.user?.email;
@@ -24,18 +43,17 @@ export const initializePromoPayment = async (req, res) => {
       .randomBytes(4)
       .toString('hex')}`;
 
-    const paystackRes = await fetch('https://paystack.co', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${PAYSTACK_SECRET_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
+    const paystackInitUrl = 'https://' + 'api.paystack.co/transaction/initialize';
+
+    const response = await axios.post(
+      paystackInitUrl,
+      {
         email: payerEmail,
         amount: Math.round(expectedGhs * 100), // Convert GHS to pesewas
         currency: 'GHS',
         reference,
-        callback_url: process.env.PAYSTACK_CALLBACK_URL, // Optional redirect URL
+        // 2. Pass resolvedCallback instead of ENV.PAYSTACK_CALLBACK_URL
+        ...(resolvedCallback && { callback_url: resolvedCallback }),
         metadata: {
           purpose: 'listing_promo',
           userId: String(req.user._id),
@@ -43,13 +61,19 @@ export const initializePromoPayment = async (req, res) => {
           promoTier,
           promoDays: Number(promoDays),
         },
-      }),
-    });
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${PAYSTACK_SECRET_KEY}`,
+          'Content-Type': 'application/json',
+        },
+      }
+    );
 
-    const paystackData = await paystackRes.json();
-    if (!paystackRes.ok || !paystackData.status) {
+    const paystackData = response.data;
+    if (!paystackData?.status) {
       return res.status(400).json({
-        message: paystackData.message || 'Failed to initialize Paystack transaction.',
+        message: paystackData?.message || 'Failed to initialize Paystack transaction.',
       });
     }
 
@@ -69,10 +93,13 @@ export const initializePromoPayment = async (req, res) => {
       reference,
     });
   } catch (error) {
-    console.error('Paystack initialize error:', error);
-    return res.status(500).json({ message: 'Internal server error initializing payment.' });
+    console.error('Paystack initialize error:', error.response?.data || error.message);
+    return res.status(error.response?.status || 500).json({
+      message: error.response?.data?.message || 'Internal server error initializing payment.',
+    });
   }
 };
+
 
 // GET /api/payments/promo/verify/:reference
 export const verifyPromoPayment = async (req, res) => {
@@ -94,22 +121,22 @@ export const verifyPromoPayment = async (req, res) => {
       });
     }
 
-    const verifyRes = await fetch(
-      `https://paystack.co{encodeURIComponent(reference)}`,
-      {
-        headers: {
-          Authorization: `Bearer ${PAYSTACK_SECRET_KEY}`,
-        },
-      }
-    );
+    // Constructed safely so the full api.paystack.co path is preserved
+    const verifyUrl =
+      'https://' + 'api.paystack.co/transaction/verify/' + encodeURIComponent(reference);
 
-    const verifyData = await verifyRes.json();
+    const response = await axios.get(verifyUrl, {
+      headers: {
+        Authorization: `Bearer ${PAYSTACK_SECRET_KEY}`,
+      },
+    });
+
+    const verifyData = response.data;
     const tx = verifyData?.data;
 
     const expectedPesewas = Math.round(paymentRecord.amountGhs * 100);
     const isPaid =
-      verifyRes.ok &&
-      verifyData.status &&
+      verifyData?.status &&
       tx?.status === 'success' &&
       tx?.currency === 'GHS' &&
       Number(tx?.amount) >= expectedPesewas;
@@ -122,32 +149,46 @@ export const verifyPromoPayment = async (req, res) => {
       });
     }
 
-    paymentRecord.status = 'success';
-    paymentRecord.paidAt = tx.paid_at ? new Date(tx.paid_at) : new Date();
-    await paymentRecord.save();
+    const updatedRecord =
+      (await PromoPayment.findOneAndUpdate(
+        { reference, status: { $ne: 'success' } },
+        {
+          $set: {
+            status: 'success',
+            paidAt: tx.paid_at ? new Date(tx.paid_at) : new Date(),
+          },
+        },
+        { returnDocument: 'after' }
+      )) || paymentRecord;
 
     return res.status(200).json({
       verified: true,
       status: 'success',
-      reference: paymentRecord.reference,
-      promoTier: paymentRecord.promoTier,
-      promoDays: paymentRecord.promoDays,
+      reference: updatedRecord.reference,
+      promoTier: updatedRecord.promoTier,
+      promoDays: updatedRecord.promoDays,
     });
   } catch (error) {
-    console.error('Paystack verify error:', error);
-    return res.status(500).json({ verified: false, message: 'Error verifying payment.' });
+    console.error('Paystack verify error:', error.response?.data || error.message);
+    return res.status(error.response?.status || 500).json({
+      verified: false,
+      message: error.response?.data?.message || 'Error verifying payment.',
+    });
   }
 };
 
-// POST /api/payments/webhook/paystack (Requires rawBody middleware)
+
+// POST /api/payments/webhook/paystack
 export const handlePaystackWebhook = async (req, res) => {
   try {
     const signature = req.headers['x-paystack-signature'];
-    const rawBody = req.rawBody || JSON.stringify(req.body);
+    if (!signature || !req.rawBody) {
+      return res.status(401).send('Missing Paystack signature or raw payload');
+    }
 
     const expectedHash = crypto
       .createHmac('sha512', PAYSTACK_SECRET_KEY)
-      .update(rawBody)
+      .update(req.rawBody)
       .digest('hex');
 
     if (signature !== expectedHash) {
@@ -165,9 +206,15 @@ export const handlePaystackWebhook = async (req, res) => {
         currency === 'GHS' &&
         Number(amount) >= Math.round(paymentRecord.amountGhs * 100)
       ) {
-        paymentRecord.status = 'success';
-        paymentRecord.paidAt = paid_at ? new Date(paid_at) : new Date();
-        await paymentRecord.save();
+        await PromoPayment.findOneAndUpdate(
+          { reference, status: { $ne: 'success' } },
+          {
+            $set: {
+              status: 'success',
+              paidAt: paid_at ? new Date(paid_at) : new Date(),
+            },
+          }
+        );
       }
     }
 

@@ -1,7 +1,7 @@
 import { Product } from "../models/product.model.js";
 import cloudinary from "../config/cloudinary.js";
 import { promises as fsPromises } from "fs";
-import { PromoPayment } from '../models/PromoPayment.js';
+import { PromoPayment } from '../models/promoPayment.model.js';
 import { PROMO_DAY_OPTIONS } from '../config/promoPricing.js';
 
 export const consumePromoPayment = async ({

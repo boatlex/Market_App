@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { promoSchemaFields } from "./shared/promoFields.js";
+import { promoSchemaFields } from "./shared/promoFileds.js";
 const jobSchema = new mongoose.Schema({
     employer: {
         type: mongoose.Schema.Types.ObjectId,
