@@ -36,6 +36,38 @@ export const sendMessage = async (req, res, next) => {
     const { id: receiverId } = req.params;
     const senderId = req.user._id;
 
+
+      // Prevent messaging if either user has blocked the other
+    const [sender, receiver] = await Promise.all([
+      User.findById(senderId).select("blockedUsers"),
+      User.findById(receiverId).select("blockedUsers"),
+    ]);
+
+    if (!receiver) {
+      return res.status(404).json({ success: false, message: "Recipient not found." });
+    }
+
+    const senderBlockedReceiver = sender?.blockedUsers?.some(
+      (id) => String(id) === String(receiverId)
+    );
+    const receiverBlockedSender = receiver?.blockedUsers?.some(
+      (id) => String(id) === String(senderId)
+    );
+
+    if (senderBlockedReceiver) {
+      return res.status(403).json({
+        success: false,
+        message: "You have blocked this user. Unblock them to send a message.",
+      });
+    }
+
+    if (receiverBlockedSender) {
+      return res.status(403).json({
+        success: false,
+        message: "You cannot send messages to this user.",
+      });
+    }
+
     const activeType = messageType || "text";
 
     let uploadedAttachmentUrl = null;
@@ -372,3 +404,51 @@ export const markMessagesAsRead = async (req, res, next) => {
     next(error);
   }
 };
+
+export const clearChat = async (req, res, next) => {
+  try {
+    const { id: targetUserId } = req.params;
+    const currentUserId = req.user._id;
+
+    const conversation = await Conversation.findOne({
+      participants: { $all: [currentUserId, targetUserId], $size: 2 },
+    });
+
+    if (!conversation) {
+      return res.status(200).json({
+        success: true,
+        message: "Chat cleared successfully.",
+      });
+    }
+
+    // Delete any Cloudinary attachments belonging to messages in this conversation
+    const mediaMessages = await Message.find({
+      conversationId: conversation._id,
+      attachment: { $exists: true, $ne: null },
+    }).select("attachment messageType");
+
+    for (const msg of mediaMessages) {
+      const publicId = getCloudinaryPublicId(msg.attachment);
+      if (publicId) {
+        const resourceType = msg.messageType === "voice" ? "video" : "image";
+        await cloudinary.v2.uploader
+          .destroy(publicId, { resource_type: resourceType })
+          .catch(() => {});
+      }
+    }
+
+    await Message.deleteMany({ conversationId: conversation._id });
+
+    conversation.lastMessage = undefined;
+    await conversation.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Conversation cleared successfully.",
+    });
+  } catch (error) {
+    console.error("Error in clearChat controller:", error.message);
+    next(error);
+  }
+};
+

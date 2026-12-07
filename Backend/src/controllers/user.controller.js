@@ -411,6 +411,19 @@ export const toggleFollowUser = async (req, res, next) => {
             });
         }
 
+        // block users cannot follow each other
+        const isBlockedEitherWay =
+            currentUser.blockedUsers?.some((id) => String(id) === String(targetUserId)) ||
+            targetUser.blockedUsers?.some((id) => String(id) === String(currentUserId));
+
+        if (isBlockedEitherWay) {
+            return res.status(403).json({
+                status: "fail",
+                message: "Action unavailable because one of you has blocked the other.",
+            });
+        }
+
+
         const isAlreadyFollowing = currentUser.following?.some(
             (id) => String(id) === String(targetUserId)
         );
@@ -537,6 +550,120 @@ export const getPublicUserProfile = async (req, res, next) => {
         next(error);
     }
 };
+
+
+
+export const toggleBlockUser = async (req, res, next) => {
+    try {
+        const currentUserId = req.user._id;
+        const { targetUserId } = req.params;
+
+        if (!mongoose.Types.ObjectId.isValid(targetUserId)) {
+            return res.status(400).json({
+                status: "fail",
+                message: "Invalid target user ID",
+            });
+        }
+
+        if (String(currentUserId) === String(targetUserId)) {
+            return res.status(400).json({
+                status: "fail",
+                message: "You cannot block yourself",
+            });
+        }
+
+        const [currentUser, targetUser] = await Promise.all([
+            User.findById(currentUserId).select("blockedUsers"),
+            User.findById(targetUserId).select("_id firstName lastName"),
+        ]);
+
+        if (!currentUser || !targetUser) {
+            return res.status(404).json({
+                status: "fail",
+                message: "User not found",
+            });
+        }
+
+        const isAlreadyBlocked = currentUser.blockedUsers?.some(
+            (id) => String(id) === String(targetUserId)
+        );
+
+        if (isAlreadyBlocked) {
+            await User.findByIdAndUpdate(currentUserId, {
+                $pull: { blockedUsers: targetUserId },
+            });
+
+            return res.status(200).json({
+                status: "success",
+                isBlocked: false,
+                message: `${targetUser.firstName || "User"} has been unblocked.`,
+            });
+        } else {
+            await Promise.all([
+                User.findByIdAndUpdate(currentUserId, {
+                    $addToSet: { blockedUsers: targetUserId },
+                    $pull: { following: targetUserId, followers: targetUserId },
+                }),
+                User.findByIdAndUpdate(targetUserId, {
+                    $pull: { following: currentUserId, followers: currentUserId },
+                }),
+            ]);
+
+            return res.status(200).json({
+                status: "success",
+                isBlocked: true,
+                message: `${targetUser.firstName || "User"} has been blocked.`,
+            });
+        }
+    } catch (error) {
+        console.error("Error toggling block:", error);
+        next(error);
+    }
+};
+
+export const getBlockStatus = async (req, res, next) => {
+    try {
+        const currentUserId = req.user._id;
+        const { targetUserId } = req.params;
+
+        if (!mongoose.Types.ObjectId.isValid(targetUserId)) {
+            return res.status(400).json({
+                status: "fail",
+                message: "Invalid target user ID",
+            });
+        }
+
+        const [currentUser, targetUser] = await Promise.all([
+            User.findById(currentUserId).select("blockedUsers"),
+            User.findById(targetUserId).select("blockedUsers"),
+        ]);
+
+        if (!currentUser || !targetUser) {
+            return res.status(404).json({
+                status: "fail",
+                message: "User not found",
+            });
+        }
+
+        const isBlockedByMe = Boolean(
+            currentUser.blockedUsers?.some((id) => String(id) === String(targetUserId))
+        );
+        const hasBlockedMe = Boolean(
+            targetUser.blockedUsers?.some((id) => String(id) === String(currentUserId))
+        );
+
+        return res.status(200).json({
+            status: "success",
+            isBlockedByMe,
+            hasBlockedMe,
+        });
+    } catch (error) {
+        console.error("Error checking block status:", error);
+        next(error);
+    }
+};
+
+
 
 
 

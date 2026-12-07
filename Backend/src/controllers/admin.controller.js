@@ -1041,7 +1041,7 @@ export const reviewListing = async (req, res, next) => {
                             : "",
                     reviewedAt: new Date(),
                 },
-                { new: true, runValidators: true }
+                { returnDocument: "after" }
             )
             .populate(config.populateField, config.populateSelect);
 

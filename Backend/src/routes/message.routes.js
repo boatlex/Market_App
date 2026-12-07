@@ -6,6 +6,7 @@ import {
   getConversations,
   deleteMessage,
   markMessagesAsRead,
+  clearChat,
 } from "../controllers/message.controller.js";
 import { upload } from "../middleware/message.middleware.js";
 
@@ -16,6 +17,7 @@ router.get("/:id", protectRoute, getMessages);
 
 router.post("/send/:id", protectRoute, upload.single("attachment"), sendMessage);
 router.patch("/read/:id", protectRoute, markMessagesAsRead);
+router.delete("/clear/:id", protectRoute, clearChat);
 router.delete("/:messageId", protectRoute, deleteMessage);
 
 export default router;

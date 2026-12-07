@@ -92,7 +92,7 @@ const productSchema = new mongoose.Schema({
         required: true,
         trim: true
     },
-       price: {
+    price: {
         type: Number,
         required: true,
         min: 0,
@@ -181,7 +181,7 @@ const productSchema = new mongoose.Schema({
         type: String,
         trim: true
     },
-        condition: {
+    condition: {
         type: String,
         trim: true,
         enum: {
@@ -370,25 +370,34 @@ const productSchema = new mongoose.Schema({
         default: 0
     },
 
+    allowsBulk: {
+        type: Boolean,
+        default: false,
+    },
+    bulkOptions: [
+        {
+            quantity: { type: Number, required: true, min: 2 },
+            price: { type: Number, required: true, min: 0 },
+            label: { type: String, trim: true },
+        },
+    ],
+
+
     // Promo & Paystack Placement Fields
     ...promoSchemaFields,
 
 }, { timestamps: true });
 
-// Ensure only one detail subschema is kept if multiple empty objects are sent
-productSchema.pre("validate", function (next) {
+productSchema.pre("validate", function () {
     const populatedKeys = ALL_DETAIL_KEYS.filter(
-        (key) => this[key] && Object.keys(this[key].toObject()).length > 0
+        (key) => this[key] !== undefined && this[key] !== null
     );
 
-    // Clear out empty detail objects so unused subschemas aren't saved as {}
-    for (const key of ALL_DETAIL_KEYS) {
-        if (!populatedKeys.includes(key)) {
-            this[key] = undefined;
-        }
+    if (populatedKeys.length > 1) {
+        throw new Error(
+            `A product cannot have multiple detail schemas: ${populatedKeys.join(", ")}`
+        );
     }
-
-    next();
 });
 
 // 1. Existing text index remains for keyword inputs

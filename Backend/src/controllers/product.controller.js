@@ -240,6 +240,55 @@ const cleanupTempFiles = async (files) => {
     }
 };
 
+const PAID_ONLY_CATEGORIES = new Set(["enterprise"]);
+
+const PAID_ONLY_SUBCATEGORIES = new Set([
+    "cars & suvs",
+    "cars&suvs",
+    "buses & microbuses",
+    "buses&microbuses",
+    "trucks & trailers",
+    "trucks&trailers",
+]);
+
+const requiresPaidPromo = (category, productType) => {
+    const normalizedCat = String(category || "").toLowerCase().replace(/\s+/g, " ").trim();
+    const normalizedSub = String(productType || "").toLowerCase().replace(/\s+/g, " ").trim();
+
+    return (
+        PAID_ONLY_CATEGORIES.has(normalizedCat) ||
+        PAID_ONLY_SUBCATEGORIES.has(normalizedSub)
+    );
+};
+
+const parseBulkOptions = (rawBulkOptions) => {
+    if (!rawBulkOptions) return [];
+    let list = rawBulkOptions;
+
+    if (typeof rawBulkOptions === "string") {
+        try {
+            list = JSON.parse(rawBulkOptions);
+        } catch {
+            return [];
+        }
+    }
+
+    if (!Array.isArray(list)) return [];
+
+    return list
+        .map((item) => ({
+            quantity: Number(item.quantity),
+            price: Number(item.price),
+            label: item.label ? String(item.label).trim() : undefined,
+        }))
+        .filter((item) => item.quantity >= 2 && !Number.isNaN(item.price) && item.price >= 0)
+        .sort((a, b) => a.quantity - b.quantity);
+};
+
+
+
+
+
 export const createProduct = async (req, res, next) => {
     try {
         const {
@@ -264,6 +313,8 @@ export const createProduct = async (req, res, next) => {
             promoTier,
             promoDays,
             promoPaymentReference,
+            allowsBulk,
+            bulkOptions,
         } = req.body;
 
         const sellerId = req.user?._id;
@@ -278,6 +329,21 @@ export const createProduct = async (req, res, next) => {
 
         const isContactPrice = priceType === "contact";
         const isRangePrice = priceType === "range";
+
+
+        // Enforce mandatory promo payment for Enterprise and heavy/passenger vehicles
+        if (
+            requiresPaidPromo(category, productType) &&
+            (!promoTier || String(promoTier).trim().toLowerCase() === "none")
+        ) {
+            await cleanupTempFiles(req.files);
+            return res.status(400).json({
+                success: false,
+                message:
+                    "A paid promo package (Regular or Premium) is required to post listings in Enterprise, Cars & SUVs, Buses & MicroBuses, or Trucks & Trailers.",
+            });
+        }
+
 
         // 1. Core Field Presence Guard
         if (
@@ -385,6 +451,10 @@ export const createProduct = async (req, res, next) => {
         if (delivery) {
             parsedDelivery = typeof delivery === "string" ? JSON.parse(delivery) : delivery;
         }
+          
+        const parsedBulkOptions = parseBulkOptions(bulkOptions);
+        const hasBulk =
+            (allowsBulk === true || allowsBulk === "true") && parsedBulkOptions.length > 0;
 
         const parsedSubschemas = parseAllDetailSubschemas(req.body);
 
@@ -435,13 +505,15 @@ export const createProduct = async (req, res, next) => {
             color: color ? color.trim() : undefined,
             condition: primaryCondition,
             conditions: parsedConditions,
+            allowsBulk: hasBulk,
+            bulkOptions: hasBulk ? parsedBulkOptions : [],
             promoTier: normalizedPromoTier,
             promoPriority:
                 normalizedPromoTier === "premium"
                     ? 2
                     : normalizedPromoTier === "regular"
-                    ? 1
-                    : 0,
+                        ? 1
+                        : 0,
             promoDays: normalizedPromoTier !== "none" ? parsedPromoDays : 0,
             promoExpiresAt,
             promoPaymentReference: verifiedPromoPayment ? verifiedPromoPayment.reference : null,
@@ -927,6 +999,8 @@ export const updateProduct = async (req, res, next) => {
             promoTier,
             promoDays,
             promoPaymentReference,
+            allowsBulk,
+            bulkOptions,
         } = req.body;
 
         const { id } = req.params;
@@ -955,11 +1029,14 @@ export const updateProduct = async (req, res, next) => {
         }
 
         // Validate Paystack Promo Payment before uploading/deleting Cloudinary assets
+               // Validate Paystack Promo Payment before uploading/deleting Cloudinary assets
         let verifiedPromoPayment = null;
 
         if (promoTier !== undefined) {
             const normalizedPromoTier =
-                promoTier && promoTier !== "none" ? String(promoTier).trim() : "none";
+                promoTier && String(promoTier).trim().toLowerCase() !== "none"
+                    ? String(promoTier).trim().toLowerCase()
+                    : "none";
             const parsedPromoDays = Number(promoDays || 0);
 
             if (normalizedPromoTier !== "none") {
@@ -1021,6 +1098,18 @@ export const updateProduct = async (req, res, next) => {
                     }
                 }
             } else {
+                const effectiveCategory = category || product.category;
+                const effectiveProductType = productType || product.productType;
+
+                if (requiresPaidPromo(effectiveCategory, effectiveProductType) && !isAdmin) {
+                    await cleanupTempFiles(req.files);
+                    return res.status(400).json({
+                        success: false,
+                        message:
+                            "A paid promo package (Regular or Premium) is required for Enterprise, Cars & SUVs, Buses & MicroBuses, and Trucks & Trailers.",
+                    });
+                }
+
                 product.promoTier = "none";
                 product.promoPriority = 0;
                 product.promoDays = 0;
@@ -1028,6 +1117,7 @@ export const updateProduct = async (req, res, next) => {
                 product.promoPaymentReference = null;
             }
         }
+
 
         if (name) product.name = name.trim();
         if (description) product.description = description.trim();
@@ -1116,6 +1206,38 @@ export const updateProduct = async (req, res, next) => {
             product.delivery = typeof delivery === "string" ? JSON.parse(delivery) : delivery;
         }
 
+                if (category) product.category = category;
+        if (productType) product.productType = productType;
+
+        if (
+            requiresPaidPromo(product.category, product.productType) &&
+            product.promoTier === "none" &&
+            !isAdmin
+        ) {
+            await cleanupTempFiles(req.files);
+            return res.status(400).json({
+                success: false,
+                message:
+                    "Switching to Enterprise, Cars & SUVs, Buses & MicroBuses, or Trucks & Trailers requires an active paid promo package.",
+            });
+        }
+
+        // Handle bulk / wholesale pricing updates
+        if (allowsBulk !== undefined || bulkOptions !== undefined) {
+            const parsedBulkOptions =
+                bulkOptions !== undefined
+                    ? parseBulkOptions(bulkOptions)
+                    : product.bulkOptions || [];
+            const nextAllowsBulk =
+                allowsBulk !== undefined
+                    ? allowsBulk === true || allowsBulk === "true"
+                    : Boolean(product.allowsBulk);
+
+            const hasBulk = nextAllowsBulk && parsedBulkOptions.length > 0;
+            product.allowsBulk = hasBulk;
+            product.bulkOptions = hasBulk ? parsedBulkOptions : [];
+        }
+
         // Parse incoming subschemas using your shared helper & clear stale subschemas
         const incomingSubschemas = parseAllDetailSubschemas(req.body);
         const incomingKeys = Object.keys(incomingSubschemas);
@@ -1136,7 +1258,7 @@ export const updateProduct = async (req, res, next) => {
                 try {
                     const parsed = JSON.parse(existingImages);
                     parsedExisting = Array.isArray(parsed) ? parsed : [parsed].filter(Boolean);
-                                } catch {
+                } catch {
                     parsedExisting = [existingImages].filter(Boolean);
                 }
             } else if (Array.isArray(existingImages)) {
@@ -1249,7 +1371,10 @@ export const getFilteredProducts = async (req, res, next) => {
         }
 
         if (condition) {
-            query.condition = condition;
+            query.$or = [
+                { condition },
+                { conditions: condition },
+            ];
         }
 
         if (priceMin || priceMax) {
@@ -1417,7 +1542,7 @@ export const getProduct = async (req, res, next) => {
 //         next(error);
 //     }
 // };
- export const getUserProducts = async (req, res, next) => {
+export const getUserProducts = async (req, res, next) => {
     try {
         const databaseUser = req.user;
 

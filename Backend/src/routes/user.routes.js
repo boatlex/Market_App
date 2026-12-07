@@ -11,6 +11,8 @@ import {
   toggleFollowUser,
   getPublicUserProfile,
   getMyAllListings,
+  toggleBlockUser,
+  getBlockStatus,
 } from "../controllers/user.controller.js";
 import upload from "../middleware/jobmulter.middleware.js";
 
@@ -38,5 +40,7 @@ router.delete("/delete-account", protectRoute, deleteMyAccount);
 router.get("/:userId/public-profile", getPublicUserProfile);
 router.get("/:userId/connections", protectRoute, getUserConnections);
 router.post("/:targetUserId/follow", protectRoute, toggleFollowUser);
+router.get("/:targetUserId/block-status", protectRoute, getBlockStatus);
+router.post("/:targetUserId/block", protectRoute, toggleBlockUser);
 
 export default router;
