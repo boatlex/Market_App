@@ -108,7 +108,7 @@ const SellScreen = () => {
                 name: asset.fileName || `img_${Date.now()}.jpg`
             }));
 
-            setImages(prev => [...prev, ...selectedImages]);
+            setImages(prev => [...prev, ...selectedImages])
         }
     };
 

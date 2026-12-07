@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { Message } from '../types';
@@ -22,7 +22,7 @@ export interface SendMessagePayload {
   fileName?: string;
   fileType?: string;
   duration?: number;
-  replyTo?: string; // Added optional replyTo message ID
+  replyTo?: string;
 }
 
 export const useMessages = (userToChatId: string) => {
@@ -61,7 +61,6 @@ export const useMessages = (userToChatId: string) => {
           formData.append('voiceDuration', String(payload.duration));
         }
 
-        // Attach replyTo to FormData if replying to a message
         if (payload.replyTo) {
           formData.append('replyTo', payload.replyTo);
         }
@@ -73,7 +72,6 @@ export const useMessages = (userToChatId: string) => {
             payload.fileType || (payload.type === 'image' ? 'image/jpeg' : 'audio/m4a');
 
           if (Platform.OS === 'web') {
-            // Convert blob:/data: URI into a real Blob so Multer parses req.file on web
             const fileResponse = await fetch(payload.fileUri);
             const fileBlob = await fileResponse.blob();
             formData.append('attachment', fileBlob, fallbackName);
@@ -98,7 +96,6 @@ export const useMessages = (userToChatId: string) => {
         return data.message;
       }
 
-      // Attach replyTo to JSON payload for text messages
       const { data } = await api.post<SendMessageResponse>(
         `/messages/send/${userToChatId}`,
         {
@@ -118,10 +115,19 @@ export const useMessages = (userToChatId: string) => {
       queryClient.invalidateQueries({ queryKey: ['conversations'] });
     },
     onError: (error: any) => {
-      console.error('Send message failed:', error?.response?.data || error?.message);
+      const msg =
+        error?.response?.data?.message ||
+        error?.message ||
+        'Failed to send message.';
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.alert(msg);
+      } else {
+        Alert.alert('Message Not Sent', msg);
+      }
     },
   });
 
+  // 3. Delete Single Message
   const deleteMessageMutation = useMutation({
     mutationFn: async (messageId: string) => {
       await api.delete(`/messages/${messageId}`);
@@ -138,6 +144,35 @@ export const useMessages = (userToChatId: string) => {
     },
   });
 
+  // 4. Clear Full Conversation History
+  const clearChatMutation = useMutation({
+    mutationFn: async () => {
+      if (!isValidTarget) {
+        throw new Error('Recipient user ID is missing.');
+      }
+      const { data } = await api.delete<{ success: boolean; message: string }>(
+        `/messages/clear/${userToChatId}`
+      );
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.setQueryData<Message[]>(queryKey, []);
+      queryClient.invalidateQueries({ queryKey });
+      queryClient.invalidateQueries({ queryKey: ['conversations'] });
+    },
+    onError: (error: any) => {
+      const msg =
+        error?.response?.data?.message ||
+        error?.message ||
+        'Failed to clear conversation.';
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.alert(msg);
+      } else {
+        Alert.alert('Error', msg);
+      }
+    },
+  });
+
   return {
     messages: messages || [],
     isLoading,
@@ -148,5 +183,8 @@ export const useMessages = (userToChatId: string) => {
 
     deleteMessage: deleteMessageMutation.mutate,
     isDeleting: deleteMessageMutation.isPending,
+
+    clearChat: clearChatMutation.mutate,
+    isClearingChat: clearChatMutation.isPending,
   };
 };

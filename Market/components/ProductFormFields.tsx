@@ -4,6 +4,7 @@ import {
     ValidatedField,
     PRODUCT_FIELD_ORDER,
 } from './product/FormValidationBanner';
+import { BulkOption } from '../types';
 import {
     View,
     Text,
@@ -17,7 +18,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { FormInput } from './FormInput';
 import { FormDropdown } from './FormDropdown';
-import { ProductDetailKey, PRODUCT_CONDITIONS } from '../constants/products';
+import { ProductDetailKey, PRODUCT_CONDITIONS,  isBulkEligible,
+    DEFAULT_BULK_QUANTITIES, } from '../constants/products';
 import { CategorySubschemaFields } from './product/CategorySubSchemaFields';
 
 interface ProductFormFieldsProps {
@@ -92,7 +94,7 @@ export const ProductFormFields = ({
     promoBlockedAmount = 0,
 }: ProductFormFieldsProps) => {
     const [keyboardHeight, setKeyboardHeight] = useState(0);
-    const scrollViewRef = useRef<React.ElementRef<typeof ScrollView>>(null);
+   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
     const fieldPositions = useRef<Record<string, number>>({});
 
     const isEnterprise = formData.category === 'Enterprise';
@@ -145,6 +147,65 @@ export const ProductFormFields = ({
         handleInputChange('conditions', updated);
         handleInputChange('condition', updated[0] || '');
     };
+
+    const canSellInBulk = isBulkEligible(formData.category, formData.productType);
+    const bulkList: BulkOption[] = Array.isArray(formData.bulkOptions)
+        ? formData.bulkOptions
+        : [];
+
+    const toggleBulkEnabled = () => {
+        const nextEnabled = !formData.allowsBulk;
+        handleInputChange('allowsBulk', nextEnabled);
+        if (nextEnabled && bulkList.length === 0) {
+            handleInputChange('bulkOptions', [{ quantity: 12, price: 0, label: '1 Dozen' }]);
+        }
+    };
+
+    const togglePresetQuantity = (qty: number) => {
+        const exists = bulkList.some((item) => item.quantity === qty);
+        if (exists) {
+            handleInputChange(
+                'bulkOptions',
+                bulkList.filter((item) => item.quantity !== qty)
+            );
+        } else {
+            const unitPrice = Number(formData.price) || 0;
+            const suggestedPrice = unitPrice > 0 ? Math.round(unitPrice * qty * 0.9) : 0;
+            const nextList = [...bulkList, { quantity: qty, price: suggestedPrice, label: '' }].sort(
+                (a, b) => a.quantity - b.quantity
+            );
+            handleInputChange('bulkOptions', nextList);
+        }
+    };
+
+    const addCustomBulkRow = () => {
+        const maxQty = bulkList.reduce((max, item) => Math.max(max, item.quantity), 0);
+        const nextQty = maxQty > 0 ? maxQty + 10 : 5;
+        handleInputChange('bulkOptions', [
+            ...bulkList,
+            { quantity: nextQty, price: 0, label: '' },
+        ]);
+    };
+
+    const updateBulkRow = (index: number, field: keyof BulkOption, value: string) => {
+        const updated = bulkList.map((item, idx) => {
+            if (idx !== index) return item;
+            if (field === 'quantity' || field === 'price') {
+                return { ...item, [field]: Number(value.replace(/[^0-9.]/g, '')) || 0 };
+            }
+            return { ...item, [field]: value };
+        });
+        handleInputChange('bulkOptions', updated);
+    };
+
+    const removeBulkRow = (index: number) => {
+        const updated = bulkList.filter((_, idx) => idx !== index);
+        handleInputChange('bulkOptions', updated);
+        if (updated.length === 0) {
+            handleInputChange('allowsBulk', false);
+        }
+    };
+
 
     return (
         <ScrollView
@@ -244,7 +305,7 @@ export const ProductFormFields = ({
                     error={fieldErrors.name}
                     onRegisterY={handleRegisterY}
                 >
-                                      <FormInput
+                    <FormInput
                         label="Title *"
                         placeholder={
                             isEnterprise
@@ -317,11 +378,11 @@ export const ProductFormFields = ({
                                     return (
                                         <TouchableOpacity
                                             key={cond}
-                                            activeOpacity={0.8}
                                             onPress={() => toggleEnterpriseCondition(cond)}
-                                            className={`px-3.5 py-2 rounded-full border ${
+                                            activeOpacity={0.75}
+                                            className={`px-3 py-1.5 rounded-full border ${
                                                 isSelected
-                                                    ? 'bg-teal-700 border-teal-700'
+                                                    ? 'bg-gray-900 border-gray-900'
                                                     : 'bg-gray-50 border-gray-300'
                                             }`}
                                         >
@@ -330,7 +391,7 @@ export const ProductFormFields = ({
                                                     isSelected ? 'text-white' : 'text-gray-700'
                                                 }`}
                                             >
-                                                {isSelected ? `✓ ${cond}` : cond}
+                                                {cond}
                                             </Text>
                                         </TouchableOpacity>
                                     );
@@ -347,113 +408,7 @@ export const ProductFormFields = ({
                     )}
                 </ValidatedField>
 
-                {/* Pricing: Flexible Modes for Enterprise vs Single Price for Regular Items */}
-                <ValidatedField
-                    fieldKey="price"
-                    error={fieldErrors.price}
-                    onRegisterY={handleRegisterY}
-                >
-                    {isEnterprise ? (
-                        <View className="space-y-3">
-                            <View>
-                                <Text className="text-black text-sm font-semibold mb-1.5">
-                                    Pricing Option *
-                                </Text>
-                                <View className="flex-row flex-wrap gap-2">
-                                    {PRICE_TYPE_OPTIONS.map((opt) => {
-                                        const selected = currentPriceType === opt.value;
-                                        return (
-                                            <TouchableOpacity
-                                                key={opt.value}
-                                                activeOpacity={0.8}
-                                                onPress={() => {
-                                                    handleInputChange('priceType', opt.value);
-                                                    if (opt.value === 'contact') {
-                                                        handleInputChange('price', '0');
-                                                        handleInputChange('maxPrice', '');
-                                                    } else if (opt.value === 'fixed') {
-                                                        handleInputChange('maxPrice', '');
-                                                        if (formData.price === '0') {
-                                                            handleInputChange('price', '');
-                                                        }
-                                                    } else if (opt.value === 'range') {
-                                                        if (formData.price === '0') {
-                                                            handleInputChange('price', '');
-                                                        }
-                                                    }
-                                                }}
-                                                className={`px-3.5 py-2 rounded-full border ${
-                                                    selected
-                                                        ? 'bg-teal-700 border-teal-700'
-                                                        : 'bg-gray-50 border-gray-300'
-                                                }`}
-                                            >
-                                                <Text
-                                                    className={`text-xs font-semibold ${
-                                                        selected ? 'text-white' : 'text-gray-700'
-                                                    }`}
-                                                >
-                                                    {opt.label}
-                                                </Text>
-                                            </TouchableOpacity>
-                                        );
-                                    })}
-                                </View>
-                            </View>
-
-                            {currentPriceType === 'fixed' && (
-                                <FormInput
-                                    label="Price (GHS) *"
-                                    placeholder="e.g., 1500"
-                                    keyboardType="numeric"
-                                    value={formData.price}
-                                    onChangeText={(text) => handleInputChange('price', text)}
-                                />
-                            )}
-
-                            {currentPriceType === 'range' && (
-                                <View className="flex-row space-x-3">
-                                    <View className="flex-1">
-                                        <FormInput
-                                            label="Min Price (GHS) *"
-                                            placeholder="e.g., 500"
-                                            keyboardType="numeric"
-                                            value={formData.price}
-                                            onChangeText={(text) => handleInputChange('price', text)}
-                                        />
-                                    </View>
-                                    <View className="flex-1">
-                                        <FormInput
-                                            label="Max Price (GHS) *"
-                                            placeholder="e.g., 5000"
-                                                                                      keyboardType="numeric"
-                                            value={formData.maxPrice || ''}
-                                            onChangeText={(text) => handleInputChange('maxPrice', text)}
-                                        />
-                                    </View>
-                                </View>
-                            )}
-
-                            {currentPriceType === 'contact' && (
-                                <View className="p-3 bg-teal-50 border border-teal-200 rounded-xl flex-row items-center">
-                                    <Ionicons name="call-outline" size={16} color="#0F766E" />
-                                    <Text className="text-xs text-teal-800 font-medium ml-2 flex-1">
-                                        Buyers will see "Contact for Price" and reach out for quotes on specific items.
-                                    </Text>
-                                </View>
-                            )}
-                        </View>
-                    ) : (
-                        <FormInput
-                            label="Price (GHS) *"
-                            placeholder="e.g., 1500"
-                            keyboardType="numeric"
-                            value={formData.price}
-                            onChangeText={(text) => handleInputChange('price', text)}
-                        />
-                    )}
-                </ValidatedField>
-
+                            {/* Description */}
                 <ValidatedField
                     fieldKey="description"
                     error={fieldErrors.description}
@@ -461,51 +416,245 @@ export const ProductFormFields = ({
                 >
                     <FormInput
                         label="Description *"
-                        placeholder={
-                            isEnterprise
-                                ? 'Describe the range of goods, brands, or spare parts stocked in your shop...'
-                                : 'Describe your item in detail...'
-                        }
-                        multiline
-                        numberOfLines={4}
+                        placeholder="Describe features, defects, specs, and reason for selling..."
                         value={formData.description}
                         onChangeText={(text) => handleInputChange('description', text)}
+                        multiline
+                        numberOfLines={4}
+                        style={{ minHeight: 100, textAlignVertical: 'top' }}
                     />
                 </ValidatedField>
 
-                {/* Contact Information (Strict 10-Digit Ghana Format) */}
+                {/* Price Type Selector & Price Inputs */}
+                <ValidatedField
+                    fieldKey="price"
+                    error={fieldErrors.price || fieldErrors.maxPrice}
+                    onRegisterY={handleRegisterY}
+                >
+                    <View className="space-y-3">
+                        <View>
+                            <Text className="text-black text-sm font-semibold mb-1.5">
+                                Pricing Option *
+                            </Text>
+                            <View className="flex-row gap-2">
+                                {PRICE_TYPE_OPTIONS.map((opt) => {
+                                    const active = currentPriceType === opt.value;
+                                    return (
+                                        <TouchableOpacity
+                                            key={opt.value}
+                                            onPress={() => handleInputChange('priceType', opt.value)}
+                                            activeOpacity={0.75}
+                                            className={`flex-1 py-2.5 px-2 rounded-xl border items-center ${
+                                                active
+                                                    ? 'bg-gray-900 border-gray-900'
+                                                    : 'bg-gray-50 border-gray-200'
+                                            }`}
+                                        >
+                                            <Text
+                                                className={`text-xs font-semibold ${
+                                                    active ? 'text-white' : 'text-gray-700'
+                                                }`}
+                                            >
+                                                {opt.label}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </View>
+                        </View>
+
+                        {currentPriceType !== 'contact' && (
+                            <View className="flex-row gap-3">
+                                <View className="flex-1">
+                                    <FormInput
+                                        label={
+                                            currentPriceType === 'range'
+                                                ? 'Min Price (GHS) *'
+                                                : 'Price (GHS) *'
+                                        }
+                                        placeholder="e.g., 1500"
+                                        keyboardType="numeric"
+                                        value={formData.price}
+                                        onChangeText={(text) => handleInputChange('price', text)}
+                                    />
+                                </View>
+
+                                {currentPriceType === 'range' && (
+                                    <View className="flex-1">
+                                        <FormInput
+                                            label="Max Price (GHS) *"
+                                            placeholder="e.g., 2500"
+                                            keyboardType="numeric"
+                                            value={formData.maxPrice}
+                                            onChangeText={(text) =>
+                                                handleInputChange('maxPrice', text)
+                                            }
+                                        />
+                                    </View>
+                                )}
+                            </View>
+                        )}
+                    </View>
+                </ValidatedField>
+
+                
+
+                {/* Bulk / Wholesale Options */}
+                {canSellInBulk && (
+                    <View className="bg-amber-50/60 border border-amber-200 rounded-2xl p-4 space-y-3">
+                        <TouchableOpacity
+                            onPress={toggleBulkEnabled}
+                            activeOpacity={0.8}
+                            className="flex-row items-center justify-between"
+                        >
+                            <View className="flex-1 pr-3">
+                                <Text className="text-sm font-extrabold text-gray-900">
+                                    Sell in Bulk / Wholesale (Optional)
+                                </Text>
+                                <Text className="text-xs text-gray-600 mt-0.5">
+                                    Offer bulk bundles (e.g., 5, 12, 20, 40, 50 pcs)
+                                </Text>
+                            </View>
+                            <Ionicons
+                                name={formData.allowsBulk ? 'checkbox' : 'square-outline'}
+                                size={24}
+                                color={formData.allowsBulk ? '#D97706' : '#6B7280'}
+                            />
+                        </TouchableOpacity>
+
+                        {formData.allowsBulk && (
+                            <View className="pt-2 border-t border-amber-200/80 space-y-3">
+                                <View>
+                                    <Text className="text-xs font-bold text-gray-700 mb-1.5">
+                                        Tap to add or remove preset quantities:
+                                    </Text>
+                                    <View className="flex-row flex-wrap gap-2">
+                                        {DEFAULT_BULK_QUANTITIES.map((qty) => {
+                                            const active = bulkList.some(
+                                                (item) => item.quantity === qty
+                                            );
+                                            return (
+                                                <TouchableOpacity
+                                                    key={qty}
+                                                    onPress={() => togglePresetQuantity(qty)}
+                                                    className={`px-3 py-1.5 rounded-full border ${
+                                                        active
+                                                            ? 'bg-amber-600 border-amber-600'
+                                                            : 'bg-white border-gray-300'
+                                                    }`}
+                                                >
+                                                    <Text
+                                                        className={`text-xs font-bold ${
+                                                            active
+                                                                ? 'text-white'
+                                                                : 'text-gray-700'
+                                                        }`}
+                                                    >
+                                                        {qty} pcs
+                                                    </Text>
+                                                </TouchableOpacity>
+                                            );
+                                        })}
+                                    </View>
+                                </View>
+
+                                {bulkList.map((row, idx) => (
+                                    <View
+                                        key={idx}
+                                        className="bg-white p-3 rounded-xl border border-gray-200 space-y-2"
+                                    >
+                                        <View className="flex-row items-center justify-between">
+                                            <Text className="text-xs font-extrabold text-gray-800">
+                                                Bundle #{idx + 1}
+                                            </Text>
+                                            <TouchableOpacity onPress={() => removeBulkRow(idx)}>
+                                                <Ionicons
+                                                    name="trash-outline"
+                                                    size={16}
+                                                    color="#EF4444"
+                                                />
+                                            </TouchableOpacity>
+                                        </View>
+
+                                        <View className="flex-row gap-2">
+                                            <View className="flex-1">
+                                                <FormInput
+                                                    label="Qty (Pieces)"
+                                                    placeholder="e.g., 12"
+                                                    keyboardType="numeric"
+                                                                                                       value={row.quantity ? String(row.quantity) : ''}
+                                                    onChangeText={(val) =>
+                                                        updateBulkRow(idx, 'quantity', val)
+                                                    }
+                                                />
+                                            </View>
+                                            <View className="flex-1">
+                                                <FormInput
+                                                    label="Bundle Price (GHS)"
+                                                    placeholder="e.g., 600"
+                                                    keyboardType="numeric"
+                                                    value={row.price ? String(row.price) : ''}
+                                                    onChangeText={(val) =>
+                                                        updateBulkRow(idx, 'price', val)
+                                                    }
+                                                />
+                                            </View>
+                                        </View>
+
+                                        <FormInput
+                                            label="Bundle Label (Optional)"
+                                            placeholder="e.g., 1 Dozen, Half Bale, Full Box"
+                                            value={row.label || ''}
+                                            onChangeText={(val) =>
+                                                updateBulkRow(idx, 'label', val)
+                                            }
+                                        />
+                                    </View>
+                                ))}
+
+                                <TouchableOpacity
+                                    onPress={addCustomBulkRow}
+                                    activeOpacity={0.75}
+                                    className="flex-row items-center justify-center py-2.5 rounded-xl border border-dashed border-amber-500 bg-white gap-1.5"
+                                >
+                                    <Ionicons
+                                        name="add-circle-outline"
+                                        size={18}
+                                        color="#D97706"
+                                    />
+                                    <Text className="text-xs font-bold text-amber-700">
+                                        Add Custom Bulk Quantity
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
+                        )}
+                    </View>
+                )}
+
+                {/* Contact Numbers */}
                 <ValidatedField
                     fieldKey="phoneNumber"
-                    error={fieldErrors.phoneNumber}
+                    error={fieldErrors.phoneNumber || fieldErrors.whatsappNumber}
                     onRegisterY={handleRegisterY}
                 >
-                    <FormInput
-                        label="Phone Number *"
-                        placeholder="e.g., 0244000000"
-                        keyboardType="phone-pad"
-                        maxLength={10}
-                        value={formData.phoneNumber}
-                        onChangeText={(text) =>
-                            handleInputChange('phoneNumber', text.replace(/\D/g, '').slice(0, 10))
-                        }
-                    />
-                </ValidatedField>
-
-                <ValidatedField
-                    fieldKey="whatsappNumber"
-                    error={fieldErrors.whatsappNumber}
-                    onRegisterY={handleRegisterY}
-                >
-                    <FormInput
-                        label="WhatsApp Number (Optional)"
-                        placeholder="e.g., 0244000000"
-                        keyboardType="phone-pad"
-                        maxLength={10}
-                        value={formData.whatsappNumber}
-                        onChangeText={(text) =>
-                            handleInputChange('whatsappNumber', text.replace(/\D/g, '').slice(0, 10))
-                        }
-                    />
+                    <View className="space-y-3">
+                        <FormInput
+                            label="Phone Number *"
+                            placeholder="e.g., 0244123456"
+                            keyboardType="phone-pad"
+                            maxLength={10}
+                            value={formData.phoneNumber}
+                            onChangeText={(text) => handleInputChange('phoneNumber', text)}
+                        />
+                        <FormInput
+                            label="WhatsApp Number (Optional)"
+                            placeholder="e.g., 0244123456"
+                            keyboardType="phone-pad"
+                            maxLength={10}
+                            value={formData.whatsappNumber}
+                            onChangeText={(text) => handleInputChange('whatsappNumber', text)}
+                        />
+                    </View>
                 </ValidatedField>
 
                 {/* Location Fields */}
@@ -543,14 +692,14 @@ export const ProductFormFields = ({
                     onRegisterY={handleRegisterY}
                 >
                     <FormInput
-                        label="Exact Location / Town *"
-                        placeholder="e.g., Abossey Okai, Suame Magazine, East Legon"
+                        label="Town / Specific Area *"
+                        placeholder="e.g., East Legon, Madina, Adum"
                         value={formData.location}
                         onChangeText={(text) => handleInputChange('location', text)}
                     />
                 </ValidatedField>
 
-                {/* Optional Add-ons Section */}
+                {/* Optional Config Toggles: Brand/Color, Warranty, Delivery */}
                 <View className="pt-2 space-y-3">
                     <TouchableOpacity
                         onPress={() => setShowDiscountConfig(!showDiscountConfig)}
@@ -565,21 +714,24 @@ export const ProductFormFields = ({
                             color="#4B5563"
                         />
                     </TouchableOpacity>
-
                     {showDiscountConfig && (
-                        <View className="p-3.5 bg-gray-50 rounded-xl border border-gray-200 space-y-3">
-                            <FormInput
-                                label="Brand"
-                                placeholder="e.g., Apple, Samsung, Toyota, Nike"
-                                value={formData.brand}
-                                onChangeText={(text) => handleInputChange('brand', text)}
-                            />
-                            <FormInput
-                                label="Color"
-                                placeholder="e.g., Black, Silver, White"
-                                value={formData.color}
-                                onChangeText={(text) => handleInputChange('color', text)}
-                            />
+                        <View className="flex-row gap-3 px-1">
+                            <View className="flex-1">
+                                <FormInput
+                                    label="Brand"
+                                    placeholder="e.g., Apple, Nike"
+                                    value={formData.brand}
+                                    onChangeText={(text) => handleInputChange('brand', text)}
+                                />
+                            </View>
+                            <View className="flex-1">
+                                <FormInput
+                                    label="Color"
+                                    placeholder="e.g., Space Black"
+                                    value={formData.color}
+                                    onChangeText={(text) => handleInputChange('color', text)}
+                                />
+                            </View>
                         </View>
                     )}
 
@@ -596,12 +748,11 @@ export const ProductFormFields = ({
                             color="#4B5563"
                         />
                     </TouchableOpacity>
-
                     {showWarrantyConfig && (
-                        <View className="p-3.5 bg-gray-50 rounded-xl border border-gray-200">
+                        <View className="px-1">
                             <FormInput
-                                label="Warranty Period / Terms"
-                                placeholder="e.g., 1 Year Manufacturer Warranty"
+                                label="Warranty Period"
+                                placeholder="e.g., 6 months seller warranty"
                                 value={formData.warranty}
                                 onChangeText={(text) => handleInputChange('warranty', text)}
                             />
@@ -621,41 +772,46 @@ export const ProductFormFields = ({
                             color="#4B5563"
                         />
                     </TouchableOpacity>
-
                     {showDeliveryConfig && (
-                        <View className="p-3.5 bg-gray-50 rounded-xl border border-gray-200 space-y-3">
-                            <FormInput
-                                label="Delivery From (Date YYYY-MM-DD)"
-                                placeholder="e.g., 2026-12-05"
-                                value={formData.deliveryFrom}
-                                onChangeText={(text) => handleInputChange('deliveryFrom', text)}
-                            />
-                            <FormInput
-                                label="Delivery To (Date YYYY-MM-DD)"
-                                placeholder="e.g., 2026-12-10"
-                                                              value={formData.deliveryTo}
-                                onChangeText={(text) => handleInputChange('deliveryTo', text)}
-                            />
+                        <View className="flex-row gap-3 px-1">
+                            <View className="flex-1">
+                                <FormInput
+                                    label="From (Days)"
+                                    placeholder="e.g., 1"
+                                    keyboardType="numeric"
+                                                                       value={formData.deliveryFrom}
+                                    onChangeText={(text) =>
+                                        handleInputChange('deliveryFrom', text)
+                                    }
+                                />
+                            </View>
+                            <View className="flex-1">
+                                <FormInput
+                                    label="To (Days)"
+                                    placeholder="e.g., 3"
+                                    keyboardType="numeric"
+                                    value={formData.deliveryTo}
+                                    onChangeText={(text) => handleInputChange('deliveryTo', text)}
+                                />
+                            </View>
                         </View>
                     )}
                 </View>
 
-                {/* Validation Summary Banner */}
-                <FormValidationBanner
-                    errors={validationErrors}
-                    onDismiss={clearValidationErrors}
-                />
-
-             {/* Reusable Promo Tier & Duration Selector */}
+                {/* Promo Boost Selector */}
                 {promoSection}
 
                 {/* Submit Button */}
                 <TouchableOpacity
                     onPress={handleSubmit}
-                    disabled={isSubmitting || isPromoBlocked}
+                    disabled={isSubmitting}
                     activeOpacity={0.85}
-                    className={`mt-4 py-4 rounded-xl items-center justify-center ${
-                        isSubmitting || isPromoBlocked ? 'bg-gray-400' : 'bg-gray-900'
+                    className={`mt-4 py-4 rounded-2xl items-center justify-center flex-row ${
+                        isPromoBlocked
+                            ? 'bg-amber-600'
+                            : isSubmitting
+                              ? 'bg-gray-400'
+                              : 'bg-gray-900'
                     }`}
                 >
                     {isSubmitting ? (
@@ -663,18 +819,20 @@ export const ProductFormFields = ({
                     ) : (
                         <Text className="text-white font-bold text-base">
                             {isPromoBlocked
-                                ? `Pay GHS ${promoBlockedAmount} Above to Proceed`
+                                ? `Pay GHS ${promoBlockedAmount} to Post`
                                 : isEditing
-                                ? 'Save Changes'
-                                : 'Publish Listing'}
+                                  ? 'Save Changes'
+                                  : 'Post Listing'}
                         </Text>
                     )}
                 </TouchableOpacity>
-
             </View>
         </ScrollView>
     );
 };
+
+
+
 
 
 

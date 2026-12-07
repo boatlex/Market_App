@@ -18,6 +18,51 @@ export interface ListingPromoConfig {
   tiers: PromoTierOption[];
 }
 
+export const PAID_ONLY_PRODUCT_CATEGORIES = ['enterprise'] as const;
+
+export const PAID_ONLY_PRODUCT_SUBCATEGORIES = [
+  'cars & suvs',
+  'cars&suvs',
+  'buses & microbuses',
+  'buses&microbuses',
+  'trucks & trailers',
+  'trucks&trailers',
+] as const;
+
+/**
+ * Returns true if the listing can be posted for free ('none' promo tier).
+ * Jobs, Services, Job Seeker profiles, and all regular products are free-eligible.
+ * Only Enterprise listings and Cars & SUVs, Buses & MicroBuses, and Trucks & Trailers require payment.
+ */
+export const isFreePostEligible = (
+  listingType: ListingPromoCategory,
+  category?: string,
+  productType?: string
+): boolean => {
+  if (listingType !== 'product') return true;
+
+  const normalizedCategory = category?.toLowerCase().replace(/\s+/g, ' ').trim() || '';
+  const normalizedSubcategory = productType?.toLowerCase().replace(/\s+/g, ' ').trim() || '';
+
+  if (
+    PAID_ONLY_PRODUCT_CATEGORIES.includes(
+      normalizedCategory as (typeof PAID_ONLY_PRODUCT_CATEGORIES)[number]
+    )
+  ) {
+    return false;
+  }
+
+  if (
+    PAID_ONLY_PRODUCT_SUBCATEGORIES.includes(
+      normalizedSubcategory as (typeof PAID_ONLY_PRODUCT_SUBCATEGORIES)[number]
+    )
+  ) {
+    return false;
+  }
+
+  return true;
+};
+
 export const PROMO_CONFIG_BY_TYPE: Record<ListingPromoCategory, ListingPromoConfig> = {
   product: {
     label: 'Product',

@@ -20,6 +20,7 @@ import {
   ModerationStatus,
   ModeratableListing,
 } from '../types';
+import { Alert } from 'react-native';
 
 
 // --- Response & Parameter Types ---
@@ -200,6 +201,7 @@ export const useAdminUsers = (params: AdminListParams = {}) => {
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
       queryClient.invalidateQueries({ queryKey: ['admin-stats'] });
       queryClient.invalidateQueries({ queryKey: ['admin-products'] });
+      queryClient.invalidateQueries({ queryKey: ['products'] });
       queryClient.invalidateQueries({ queryKey: ['admin-providers'] });
       queryClient.invalidateQueries({ queryKey: ['admin-jobs'] });
       queryClient.invalidateQueries({ queryKey: ['admin-job-seekers'] });
@@ -264,11 +266,23 @@ export const useAdminListingReview = <T extends ModeratableListing = Moderatable
       queryClient.invalidateQueries({ queryKey: ['admin-listing-review'] });
       queryClient.invalidateQueries({ queryKey: ['admin-stats'] });
       queryClient.invalidateQueries({ queryKey: ['admin-products'] });
+      queryClient.invalidateQueries({ queryKey: ['products'] });
       queryClient.invalidateQueries({ queryKey: ['admin-providers'] });
       queryClient.invalidateQueries({ queryKey: ['admin-jobs'] });
       queryClient.invalidateQueries({ queryKey: ['admin-job-seekers'] });
     },
+    onError: (error: any) => {
+      const msg =
+        error?.response?.data?.message ||
+        error?.message ||
+        'Failed to review listing.';
+      if (typeof window !== 'undefined' && window.alert) {
+        window.alert(`Review Error: ${msg}`);
+      }
+      Alert.alert('Review Error', msg);
+    },
   });
+
 
   return {
     listings: reviewQuery.data?.listings || [],

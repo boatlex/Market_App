@@ -3,6 +3,7 @@ import { View, Text, Image, TouchableOpacity, ActivityIndicator, Alert } from 'r
 import { Ionicons } from '@expo/vector-icons';
 import { Product } from '../../types';
 import { getProductCardMeta, ProductCardSpecsStrip } from '../product/ProductCardSpecsStrip';
+import { formatProductPrice } from '../ProductCard';
 
 interface AdminProductCardProps {
   product: Product;
@@ -26,6 +27,17 @@ export default function AdminProductCard({
       : null;
 
   const { specs } = getProductCardMeta(product);
+  const hasBulk = Boolean(
+    product.allowsBulk && Array.isArray(product.bulkOptions) && product.bulkOptions.length > 0
+  );
+
+  const status = product.moderationStatus || 'pending';
+  const statusBadgeStyle =
+    status === 'approved'
+      ? { bg: 'bg-emerald-50 border-emerald-200', text: 'text-emerald-700', label: 'Approved' }
+      : status === 'rejected'
+      ? { bg: 'bg-rose-50 border-rose-200', text: 'text-rose-700', label: 'Rejected' }
+      : { bg: 'bg-amber-50 border-amber-200', text: 'text-amber-700', label: 'Pending Review' };
 
   const handleConfirmDelete = () => {
     Alert.alert(
@@ -56,11 +68,44 @@ export default function AdminProductCard({
       )}
 
       <View className="flex-1">
+        {/* Status, Promo & Bulk Badges */}
+        <View className="flex-row items-center flex-wrap gap-1.5 mb-1">
+          <View className={`px-2 py-0.5 rounded-full border ${statusBadgeStyle.bg}`}>
+            <Text className={`text-[10px] font-bold ${statusBadgeStyle.text}`}>
+              {statusBadgeStyle.label}
+            </Text>
+          </View>
+
+          {product.promoTier && product.promoTier !== 'none' && (
+            <View
+              className={`px-2 py-0.5 rounded-full ${
+                product.promoTier === 'premium' ? 'bg-amber-100' : 'bg-blue-100'
+              }`}
+            >
+              <Text
+                className={`text-[10px] font-bold capitalize ${
+                  product.promoTier === 'premium' ? 'text-amber-800' : 'text-blue-700'
+                }`}
+              >
+                {product.promoTier}
+              </Text>
+            </View>
+          )}
+
+          {hasBulk && (
+            <View className="bg-emerald-100 px-2 py-0.5 rounded-full">
+              <Text className="text-[10px] font-bold text-emerald-800">
+                Bulk ({product.bulkOptions?.length})
+              </Text>
+            </View>
+          )}
+        </View>
+
         <Text className="text-sm font-semibold text-gray-900" numberOfLines={1}>
           {product.name}
         </Text>
         <Text className="text-xs font-bold text-emerald-600 mt-0.5">
-          GHS {product.price.toLocaleString()}
+          {formatProductPrice(product)}
         </Text>
         <Text className="text-xs text-gray-500 mt-0.5" numberOfLines={1}>
           {[product.category, product.productType].filter(Boolean).join(' • ')} • By {sellerName}

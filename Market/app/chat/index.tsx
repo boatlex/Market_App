@@ -38,6 +38,11 @@ import { MemePickerSheet, MemeItem } from '../../components/chat/MemePickerSheet
 import { capitalizeFirstLetter, isSameDay } from '../../lib/utils';
 import { MessageActionsSheet } from '../../components/chat/MessageActionsSheet';
 import { SwipeableMessageWrapper } from '../../components/chat/SwipeableMessageWrapper';
+import ChatMenuDrawer from '../../components/chat/ChatMenueDrawer';
+import { useReportModalStore } from '../../stores/useReportModalStore';
+import { useBlockUser } from '../../hooks/useBlockedUsers';
+
+
 
 export default function ChatScreen() {
   const params = useLocalSearchParams<{
@@ -50,6 +55,8 @@ export default function ChatScreen() {
   const router = useRouter();
   const { user: currentUser } = useAuth();
   const { unreadCount } = useNotifications();
+  const openReportModal = useReportModalStore((state) => state.openReportModal);
+
   const isAdmin = currentUser?.role === 'admin';
   const currentUserId = currentUser?._id || (currentUser as any)?.id;
 
@@ -60,11 +67,12 @@ export default function ChatScreen() {
     useState<PendingAttachment | null>(null);
   const [selectedMessage, setSelectedMessage] = useState<any | null>(null);
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
-
+  const { isBlockedByMe, hasBlockedMe, toggleBlockUser } = useBlockUser(targetUserId);
+  
   const socketInstance = getSocket();
   const socket = socketInstance?.socket || socketInstance;
 
-  const { messages, sendMessage, isSending, deleteMessage } = useMessages(
+  const { messages, sendMessage, isSending, deleteMessage,clearChat } = useMessages(
     targetUserId || ''
   );
   const { isPeerTyping } = useRealTimeMessages(targetUserId || '');
@@ -229,7 +237,7 @@ export default function ChatScreen() {
       type: 'text',
       replyTo: replyId,
     });
-      setReplyingTo(null);
+    setReplyingTo(null);
     setText('');
   };
 
@@ -324,7 +332,7 @@ export default function ChatScreen() {
     try {
       await audioRecorder.stop();
       await setAudioModeAsync({ allowsRecording: false });
-    } catch (err) {}
+    } catch (err) { }
   };
 
   const handleScrollToMessage = (replyMessageId: string) => {
@@ -337,6 +345,8 @@ export default function ChatScreen() {
       });
     }
   };
+
+ 
 
   return (
     <View
@@ -478,10 +488,10 @@ export default function ChatScreen() {
                 {replyingTo.messageType === 'image'
                   ? '📷 Photo'
                   : replyingTo.messageType === 'voice'
-                  ? '🎤 Voice message'
-                  : replyingTo.content?.startsWith('[MEME]|')
-                  ? '🎭 Meme'
-                  : replyingTo.content}
+                    ? '🎤 Voice message'
+                    : replyingTo.content?.startsWith('[MEME]|')
+                      ? '🎭 Meme'
+                      : replyingTo.content}
               </Text>
             </View>
 
@@ -491,25 +501,38 @@ export default function ChatScreen() {
           </View>
         )}
 
-        <ChatInputBar
-          text={text}
-          onChangeText={handleTextChange}
-          onSend={handleSend}
-          onPickImage={handlePickImage}
-          onOpenMemePicker={() => setShowMemePicker(true)}
-          isRecording={isRecording}
-          recordingDuration={recordingDuration}
-          onStartRecording={startRecording}
-          onStopRecording={stopRecordingForPreview}
-          onCancelRecording={cancelRecording}
-          pendingAttachment={pendingAttachment}
-          isSending={isSending}
-          bottomInset={insets.bottom}
-        />
+        {isBlockedByMe || hasBlockedMe ? (
+          <View
+            style={{ paddingBottom: Math.max(insets.bottom, 14) }}
+            className="bg-gray-100 border-t border-gray-200 px-4 py-3.5 items-center"
+          >
+            <Text className="text-xs font-semibold text-gray-600 text-center">
+              {isBlockedByMe
+                ? `You blocked ${peerName}. Unblock them in the menu to send messages.`
+                : `You cannot reply to this conversation.`}
+            </Text>
+          </View>
+        ) : (
+          <ChatInputBar
+            text={text}
+            onChangeText={handleTextChange}
+            onSend={handleSend}
+            onPickImage={handlePickImage}
+            onOpenMemePicker={() => setShowMemePicker(true)}
+            isRecording={isRecording}
+            recordingDuration={recordingDuration}
+            onStartRecording={startRecording}
+            onStopRecording={stopRecordingForPreview}
+            onCancelRecording={cancelRecording}
+            pendingAttachment={pendingAttachment}
+            isSending={isSending}
+            bottomInset={insets.bottom}
+          />
+        )}
+
       </Animated.View>
 
       {/* Modals & Drawers */}
-           {/* Modals & Drawers */}
       <MessageActionsSheet
         visible={Boolean(selectedMessage)}
         message={selectedMessage}
@@ -525,15 +548,26 @@ export default function ChatScreen() {
         onSelectMeme={handleSelectMemeForPreview}
       />
 
-      <ProfileMenuDrawer
+      <ChatMenuDrawer
         visible={isMenuOpen}
         onClose={() => setIsMenuOpen(false)}
-        unreadCount={unreadCount}
-        isAdmin={isAdmin}
+        targetUserId={targetUserId ? String(targetUserId) : undefined}
+        targetUserName={peerName}
+        isBlocked={isBlockedByMe}
+        onToggleBlockUser={targetUserId ? () => toggleBlockUser() : undefined}
+        onClearChat={targetUserId ? () => clearChat() : undefined}
+        onReportUser={
+          targetUserId
+            ? () => openReportModal('User', String(targetUserId))
+            : undefined
+        }
       />
+
+
     </View>
   );
 }
+
 
 
 

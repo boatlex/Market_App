@@ -28,6 +28,9 @@ export const RelatedProductCard = ({
 
   const hasActivePromo = isPromoCurrentlyActive(item.promoTier, item.promoExpiresAt);
   const isPremium = hasActivePromo && item.promoTier === 'premium';
+  const hasBulk = Boolean(
+    item.allowsBulk && Array.isArray(item.bulkOptions) && item.bulkOptions.length > 0
+  );
 
   const fallbackImage = 'https://placehold.co';
   const rawImage =
@@ -80,13 +83,24 @@ export const RelatedProductCard = ({
           cachePolicy="disk"
         />
 
-        {/* Grid Mode: Top-left Promo Badge overlay */}
-        {!isList && hasActivePromo && (
-          <View className="absolute top-1.5 left-1.5 z-10">
-            <PromoBadge
-              promoTier={item.promoTier}
-              promoExpiresAt={item.promoExpiresAt}
-            />
+        {/* Grid Mode: Top-left Promo & Bulk Badge overlays */}
+        {!isList && (hasActivePromo || hasBulk) && (
+          <View className="absolute top-1.5 left-1.5 z-10 gap-1 items-start">
+            {hasActivePromo && (
+              <PromoBadge
+                promoTier={item.promoTier}
+                promoExpiresAt={item.promoExpiresAt}
+              />
+            )}
+
+            {hasBulk && (
+              <View className="bg-emerald-600/95 px-2 py-0.5 rounded flex-row items-center gap-1">
+                <Ionicons name="layers-outline" size={10} color="#FFFFFF" />
+                <Text className="text-white text-[9px] font-bold">
+                  Bulk
+                </Text>
+              </View>
+            )}
           </View>
         )}
 
@@ -101,13 +115,24 @@ export const RelatedProductCard = ({
 
       {/* Product Details */}
       <View className={isList ? 'flex-1 justify-between' : 'w-full'}>
-        {/* List Mode: Inline Promo Badge above title */}
-        {isList && hasActivePromo && (
-          <View className="mb-1">
-            <PromoBadge
-              promoTier={item.promoTier}
-              promoExpiresAt={item.promoExpiresAt}
-            />
+        {/* List Mode: Inline Promo & Bulk Badges above title */}
+        {isList && (hasActivePromo || hasBulk) && (
+          <View className="mb-1 flex-row items-center gap-1.5 flex-wrap">
+            {hasActivePromo && (
+              <PromoBadge
+                promoTier={item.promoTier}
+                promoExpiresAt={item.promoExpiresAt}
+              />
+            )}
+
+            {hasBulk && (
+              <View className="bg-emerald-600 px-2 py-0.5 rounded flex-row items-center gap-1">
+                <Ionicons name="layers-outline" size={10} color="#FFFFFF" />
+                <Text className="text-white text-[9px] font-bold">
+                  Bulk
+                </Text>
+              </View>
+            )}
           </View>
         )}
 

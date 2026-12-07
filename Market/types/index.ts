@@ -484,8 +484,14 @@ export interface MediaArtDetails {
 // ==========================================
 // UPDATED PRODUCT INTERFACE
 // ==========================================
+export interface BulkOption {
+    _id?: string;
+    quantity: number;
+    price: number;
+    label?: string;
+}
 
-export interface Product extends ModerationFields,PromoFields {
+export interface Product extends ModerationFields, PromoFields {
     _id: string;
     seller: string | User;
     name: string;
@@ -507,6 +513,8 @@ export interface Product extends ModerationFields,PromoFields {
     color?: string;
     condition?: ProductCondition;
     conditions?: ProductCondition[];
+    allowsBulk?: boolean;
+    bulkOptions?: BulkOption[];
 
     carDetails?: CarDetails;
     shoeDetails?: ShoeDetails;
@@ -547,9 +555,6 @@ export interface Product extends ModerationFields,PromoFields {
     createdAt: string;
     updatedAt: string;
 }
-
-
-
 
 export interface Report {
     _id: string;

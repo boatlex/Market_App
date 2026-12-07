@@ -30,6 +30,7 @@ import {
     KidsBabyDetails,
     SportsOutdoorDetails,
     MediaArtDetails,
+     BulkOption,
 } from "../types";
 
 interface PickerImage {
@@ -92,6 +93,8 @@ export interface CreateProductVariables extends ProductSubschemaFields {
         from?: string;
         to?: string;
     };
+    allowsBulk?: boolean;
+    bulkOptions?: BulkOption[];
     promoTier?: PromoTierKey;
     promoDays?: number;
     promoAmount?: number;
@@ -187,6 +190,14 @@ export const useCreateProduct = () => {
 
             if (data.delivery) {
                 formData.append("delivery", JSON.stringify(data.delivery));
+            }
+
+                // Bulk / Wholesale Options
+            if (data.allowsBulk && data.bulkOptions && data.bulkOptions.length > 0) {
+                formData.append("allowsBulk", "true");
+                formData.append("bulkOptions", JSON.stringify(data.bulkOptions));
+            } else {
+                formData.append("allowsBulk", "false");
             }
 
             data.images.forEach((img, index) => {

@@ -5,12 +5,14 @@ import {
     ProductSubschemaFields,
     PRODUCT_DETAIL_KEYS,
 } from "./usecreateProduct";
+import { BulkOption } from "../types";
 
 interface PickerImage {
     uri: string;
     type?: string;
     name?: string;
 }
+
 
 export interface UpdateProductVariables extends ProductSubschemaFields {
     productId: string;
@@ -37,6 +39,8 @@ export interface UpdateProductVariables extends ProductSubschemaFields {
         from?: string;
         to?: string;
     };
+    allowsBulk?: boolean;
+    bulkOptions?: BulkOption[];
     promoTier?: PromoTierKey;
     promoDays?: number;
     promoAmount?: number;
@@ -104,6 +108,15 @@ export const useUpdateProduct = () => {
             if (data.delivery) {
                 formData.append("delivery", JSON.stringify(data.delivery));
             }
+
+                // Bulk / Wholesale Options
+            if (data.allowsBulk && data.bulkOptions && data.bulkOptions.length > 0) {
+                formData.append("allowsBulk", "true");
+                formData.append("bulkOptions", JSON.stringify(data.bulkOptions));
+            } else {
+                formData.append("allowsBulk", "false");
+            }
+
 
             if (data.existingImages) {
                 formData.append("existingImages", JSON.stringify(data.existingImages));

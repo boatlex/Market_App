@@ -9,6 +9,8 @@ import { useAuth } from '../contexts/authContext';
 import { usePromoSelection } from '../hooks/usePromoSelection';
 import { usePaystackPromo } from '../hooks/usePaystackPromo';
 import { ListingPromoSelector } from './promo/ListingPromoSelecter';
+import { isFreePostEligible } from '../constants/promo/promoConfig';
+import { BulkOption } from '../types';
 import {
     GHANA_DISTRICTS_BY_REGION,
     GHANA_REGIONS,
@@ -50,10 +52,8 @@ const CreateProductForm = ({
     const { createProductAsync, isCreatingProduct } = useCreateProduct();
     const { updateProductAsync, isUpdatingProduct } = useUpdateProduct();
 
-    const promo = usePromoSelection('product');
-   const { payForPromo, isProcessing, checkoutUrl, verifyAndComplete, closeCheckout } =
-          usePaystackPromo();
-  
+    const { payForPromo, isProcessing, checkoutUrl, verifyAndComplete, closeCheckout } =
+        usePaystackPromo();
 
     const [showRegionModal, setShowRegionModal] = useState(false);
     const [showCategoryModal, setShowCategoryModal] = useState(false);
@@ -87,6 +87,8 @@ const CreateProductForm = ({
         color: string;
         deliveryFrom: string;
         deliveryTo: string;
+        allowsBulk: boolean;
+        bulkOptions: BulkOption[];
         subschemaDetails: Record<string, any>;
     }>({
         name: '',
@@ -108,8 +110,17 @@ const CreateProductForm = ({
         color: '',
         deliveryFrom: '',
         deliveryTo: '',
+        allowsBulk: false,
+        bulkOptions: [],
         subschemaDetails: {},
     });
+
+    const canPostWithoutPaying = useMemo(
+        () => isFreePostEligible('product', formData.category, formData.productType),
+        [formData.category, formData.productType]
+    );
+
+    const promo = usePromoSelection('product', canPostWithoutPaying);
 
     const activeDetailKey: ProductDetailKey | null = useMemo(
         () => getActiveDetailKey(formData.category, formData.productType),
@@ -200,13 +211,16 @@ const CreateProductForm = ({
                 deliveryTo: editingProduct.delivery?.to
                     ? String(editingProduct.delivery.to)
                     : '',
+                allowsBulk: Boolean(editingProduct.allowsBulk),
+                bulkOptions: Array.isArray(editingProduct.bulkOptions)
+                    ? editingProduct.bulkOptions
+                    : [],
                 subschemaDetails: existingDetails,
             });
 
             if (editingProduct.warranty) setShowWarrantyConfig(true);
             if (editingProduct.brand || editingProduct.color) setShowDiscountConfig(true);
             if (editingProduct.delivery) setShowDeliveryConfig(true);
-
             setImages(
                 editingProduct.images
                     ? editingProduct.images.map((img: string) => ({ uri: img, isRemote: true }))
@@ -239,58 +253,74 @@ const CreateProductForm = ({
             color: '',
             deliveryFrom: '',
             deliveryTo: '',
+            allowsBulk: false,
+            bulkOptions: [],
             subschemaDetails: {},
         });
         setImages([]);
-        promo.clearPromo();
         setFieldErrors({});
         setShowDeliveryConfig(false);
         setShowWarrantyConfig(false);
         setShowDiscountConfig(false);
-        setShowDistrictModal(false);
+        promo.clearPromo();
     };
 
     const handleCloseModal = () => {
-        setShowModal(false);
-        setEditingProduct(null);
         resetForm();
-
+        setEditingProduct(null);
+        setShowModal(false);
         if (router.canGoBack()) {
             router.back();
         } else {
-            router.replace('/my-adds' as any);
+            router.replace('/(tabs)');
         }
     };
-    const handleInputChange = (field: string, value: any) => {
-        setFieldErrors((prev) => {
-            if (!prev[field]) return prev;
-            const next = { ...prev };
-            delete next[field];
-            return next;
-        });
 
+    const handleInputChange = (field: string, value: any) => {
         setFormData((prev) => {
-            const updated = { ...prev, [field]: value };
-            if (field === 'region') {
-                updated.district = '';
-            }
             if (field === 'category') {
-                updated.productType = '';
-                updated.subschemaDetails = {};
+                return {
+                    ...prev,
+                    category: value,
+                    productType: '',
+                    subschemaDetails: {},
+                };
             }
             if (field === 'productType') {
-                updated.subschemaDetails = {};
+                return {
+                    ...prev,
+                    productType: value,
+                    subschemaDetails: {},
+                };
             }
-            return updated;
+            if (field === 'region') {
+                return {
+                    ...prev,
+                    region: value,
+                    district: '',
+                };
+            }
+            return {
+                ...prev,
+                [field]: value,
+            };
         });
+
+        if (fieldErrors[field]) {
+            setFieldErrors((prev) => {
+                const next = { ...prev };
+                delete next[field];
+                return next;
+            });
+        }
     };
 
-    const handleSubschemaChange = (subField: string, value: any) => {
+    const handleSubschemaChange = (detailField: string, value: any) => {
         setFormData((prev) => ({
             ...prev,
             subschemaDetails: {
                 ...prev.subschemaDetails,
-                [subField]: value,
+                [detailField]: value,
             },
         }));
     };
@@ -350,6 +380,9 @@ const CreateProductForm = ({
         if (!formData.district) {
             errors.district = 'Please select a district.';
         }
+        if (!formData.location.trim()) {
+            errors.location = 'Please enter a town or specific area.';
+        }
 
         setFieldErrors(errors);
         return Object.keys(errors).length === 0;
@@ -361,7 +394,6 @@ const CreateProductForm = ({
             return;
         }
 
-        // Enforce Paystack payment before proceeding when a promo tier is chosen
         if (promo.isPostBlockedByPromo) {
             showNotice(
                 'Promo Payment Required',
@@ -377,36 +409,51 @@ const CreateProductForm = ({
             promoPaymentReference: promo.paymentReference,
         };
 
+        const validBulkOptions = formData.allowsBulk
+            ? formData.bulkOptions.filter((b) => b.quantity >= 2 && b.price > 0)
+            : [];
+
+        const { subschemaDetails, deliveryFrom, deliveryTo, ...cleanFormData } = formData;
+
         const payload: Record<string, any> = {
-            ...formData,
+            ...cleanFormData,
             ...promoPayload,
             price: formData.priceType === 'contact' ? 0 : Number(formData.price),
             maxPrice:
                 formData.priceType === 'range' ? Number(formData.maxPrice) : undefined,
+            allowsBulk: Boolean(formData.allowsBulk && validBulkOptions.length > 0),
+            bulkOptions: validBulkOptions,
             delivery:
-                showDeliveryConfig && (formData.deliveryFrom || formData.deliveryTo)
+                showDeliveryConfig && (deliveryFrom || deliveryTo)
                     ? {
-                        from: Number(formData.deliveryFrom || 0),
-                        to: Number(formData.deliveryTo || 0),
+                        from: Number(deliveryFrom || 0),
+                        to: Number(deliveryTo || 0),
                     }
                     : undefined,
             images,
         };
 
-        if (activeDetailKey && Object.keys(formData.subschemaDetails).length > 0) {
-            payload[activeDetailKey] = formData.subschemaDetails;
+        if (activeDetailKey && Object.keys(subschemaDetails).length > 0) {
+            payload[activeDetailKey] = subschemaDetails;
         }
-
         try {
             if (isEditing && editingProduct?._id) {
-                await updateProductAsync({
+                const res = await updateProductAsync({
                     productId: editingProduct._id,
                     ...payload,
                 } as any);
-                showNotice('Success', 'Product updated successfully!');
+                showNotice(
+                    'Submitted',
+                    res?.message ||
+                        'Product updated and submitted for admin review before publishing.'
+                );
             } else {
-                await createProductAsync(payload as any);
-                showNotice('Success', 'Product posted successfully!');
+                const res = await createProductAsync(payload as any);
+                showNotice(
+                    'Submitted',
+                    res?.message ||
+                        'Product submitted and is pending admin review before publishing.'
+                );
             }
 
             handleCloseModal();
@@ -424,7 +471,9 @@ const CreateProductForm = ({
         ? GHANA_DISTRICTS_BY_REGION[formData.region] || []
         : [];
     const subCategoryOptions = formData.category
-        ? SUB_CATEGORIES_BY_CATEGORY[formData.category as keyof typeof SUB_CATEGORIES_BY_CATEGORY] || []
+        ? SUB_CATEGORIES_BY_CATEGORY[
+        formData.category as keyof typeof SUB_CATEGORIES_BY_CATEGORY
+        ] || []
         : [];
 
     if (!showModal) return null;
@@ -467,6 +516,7 @@ const CreateProductForm = ({
                             promoDays={promo.promoDays}
                             isPromoPaid={promo.isPromoPaid}
                             isProcessingPayment={isProcessing}
+                            allowFreePost={canPostWithoutPaying}
                             onSelectTier={promo.selectTier}
                             onClearPromo={promo.clearPromo}
                             onSelectDays={promo.selectDays}
@@ -477,7 +527,6 @@ const CreateProductForm = ({
                     promoBlockedAmount={promo.totalPromoCost}
                 />
             </View>
-
 
             {/* Picker Modals */}
             <FlatListPickerModal
@@ -535,22 +584,149 @@ const CreateProductForm = ({
                 selectedValue={formData.condition}
                 onSelect={(val) => {
                     handleInputChange('condition', val);
-                    handleInputChange('conditions', [val]);
                     setShowConditionModal(false);
                 }}
                 onClose={() => setShowConditionModal(false)}
             />
+
             {/* Paystack In-App Checkout Modal */}
             <PaystackCheckoutModal
                 checkoutUrl={checkoutUrl}
                 onSuccessRedirect={verifyAndComplete}
                 onClose={closeCheckout}
             />
+
         </KeyboardAvoidingView>
     );
 };
 
 export default CreateProductForm;
+
+
+
+//     return (
+//         <KeyboardAvoidingView
+//             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+//             className="flex-1 bg-white"
+//         >
+//             <View className="flex-1">
+//                 <ProductFormFields
+//                     formData={formData}
+//                     handleInputChange={handleInputChange}
+//                     handleDetailChange={handleSubschemaChange}
+//                     activeDetailKey={activeDetailKey}
+//                     images={images}
+//                     pickImages={pickImages}
+//                     takePhoto={takePhoto}
+//                     handleCloseModal={handleCloseModal}
+//                     removeImage={removeImage}
+//                     setShowCategoryModal={setShowCategoryModal}
+//                     setShowSubCategoryModal={setShowSubCategoryModal}
+//                     setShowConditionModal={setShowConditionModal}
+//                     setShowRegionModal={setShowRegionModal}
+//                     setShowDistrictModal={setShowDistrictModal}
+//                     handleSubmit={handleSubmit}
+//                     isSubmitting={isSubmitting}
+//                     isEditing={isEditing}
+//                     showDeliveryConfig={showDeliveryConfig}
+//                     setShowDeliveryConfig={setShowDeliveryConfig}
+//                     showWarrantyConfig={showWarrantyConfig}
+//                     setShowWarrantyConfig={setShowWarrantyConfig}
+//                     showDiscountConfig={showDiscountConfig}
+//                     setShowDiscountConfig={setShowDiscountConfig}
+//                     fieldErrors={fieldErrors}
+//                     promoSection={
+//                         <ListingPromoSelector
+//                             listingType="product"
+//                             promoTier={promo.promoTier}
+//                             promoDays={promo.promoDays}
+//                             isPromoPaid={promo.isPromoPaid}
+//                             isProcessingPayment={isProcessing}
+//                             allowFreePost={canPostWithoutPaying}
+//                             onSelectTier={promo.selectTier}
+//                             onClearPromo={promo.clearPromo}
+//                             onSelectDays={promo.selectDays}
+//                             onPayPress={handlePaystackPromo}
+//                         />
+//                     }
+//                     isPromoBlocked={promo.isPostBlockedByPromo}
+//                     promoBlockedAmount={promo.totalPromoCost}
+//                 />
+//             </View>
+
+
+//             {/* Picker Modals */}
+//             <FlatListPickerModal
+//                 visible={showRegionModal}
+//                 title="Select Region"
+//                 data={GHANA_REGIONS}
+//                 selectedValue={formData.region}
+//                 onSelect={(val) => {
+//                     handleInputChange('region', val);
+//                     setShowRegionModal(false);
+//                 }}
+//                 onClose={() => setShowRegionModal(false)}
+//             />
+
+//             <FlatListPickerModal
+//                 visible={showDistrictModal}
+//                 title="Select District"
+//                 data={districtOptions}
+//                 selectedValue={formData.district}
+//                 onSelect={(val) => {
+//                     handleInputChange('district', val);
+//                     setShowDistrictModal(false);
+//                 }}
+//                 onClose={() => setShowDistrictModal(false)}
+//             />
+
+//             <FlatListPickerModal
+//                 visible={showCategoryModal}
+//                 title="Select Category"
+//                 data={LISTING_PRODUCT_CATEGORIES}
+//                 selectedValue={formData.category}
+//                 onSelect={(val) => {
+//                     handleInputChange('category', val);
+//                     setShowCategoryModal(false);
+//                 }}
+//                 onClose={() => setShowCategoryModal(false)}
+//             />
+
+//             <FlatListPickerModal
+//                 visible={showSubCategoryModal}
+//                 title="Select Subcategory"
+//                 data={subCategoryOptions}
+//                 selectedValue={formData.productType}
+//                 onSelect={(val) => {
+//                     handleInputChange('productType', val);
+//                     setShowSubCategoryModal(false);
+//                 }}
+//                 onClose={() => setShowSubCategoryModal(false)}
+//             />
+
+//             <FlatListPickerModal
+//                 visible={showConditionModal}
+//                 title="Select Condition"
+//                 data={PRODUCT_CONDITIONS}
+//                 selectedValue={formData.condition}
+//                 onSelect={(val) => {
+//                     handleInputChange('condition', val);
+//                     handleInputChange('conditions', [val]);
+//                     setShowConditionModal(false);
+//                 }}
+//                 onClose={() => setShowConditionModal(false)}
+//             />
+// {/* Paystack In-App Checkout Modal */}
+// <PaystackCheckoutModal
+//     checkoutUrl={checkoutUrl}
+//     onSuccessRedirect={verifyAndComplete}
+//     onClose={closeCheckout}
+// />
+//         </KeyboardAvoidingView>
+//     );
+// };
+
+// export default CreateProductForm;
 
 
 

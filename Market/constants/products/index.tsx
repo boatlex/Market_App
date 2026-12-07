@@ -372,3 +372,38 @@ export function getActiveDetailKey(
 
     return null;
 }
+
+export const DEFAULT_BULK_QUANTITIES = [5, 12, 20, 40, 50] as const;
+
+export const BULK_ELIGIBLE_KEYWORDS = [
+    "fashion",
+    "clothing",
+    "clothes",
+    "shoe",
+    "shoes",
+    "bag",
+    "bags",
+    "wig",
+    "wigs",
+    "hair",
+    "dress",
+    "dresses",
+    "shirt",
+    "shirts",
+    "jewelry",
+    "jewellery",
+    "watch",
+    "watches",
+    "beauty",
+    "fragrance",
+    "cosmetic",
+    "perfume",
+    "fabric",
+    "textile",
+    "skincare",
+] as const;
+
+export const isBulkEligible = (category?: string, productType?: string): boolean => {
+    const combined = `${category || ""} ${productType || ""}`.toLowerCase();
+    return BULK_ELIGIBLE_KEYWORDS.some((keyword) => combined.includes(keyword));
+};

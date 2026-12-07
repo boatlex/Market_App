@@ -50,6 +50,9 @@ export const ProductCard = ({ item, onPress, onFavoriteToggle, cardWidth }: Prod
 
   const hasActivePromo = isPromoCurrentlyActive(item.promoTier, item.promoExpiresAt);
   const isPremium = hasActivePromo && item.promoTier === 'premium';
+  const hasBulk = Boolean(
+    item.allowsBulk && Array.isArray(item.bulkOptions) && item.bulkOptions.length > 0
+  );
 
   const conditionList =
     Array.isArray(item.conditions) && item.conditions.length > 0
@@ -105,8 +108,8 @@ export const ProductCard = ({ item, onPress, onFavoriteToggle, cardWidth }: Prod
           </View>
         )}
 
-        {/* TOP-LEFT STACK: PROMO BADGE & CONDITION BADGE */}
-        {(hasActivePromo || Boolean(conditionBadgeLabel)) && (
+        {/* TOP-LEFT STACK: PROMO BADGE, CONDITION BADGE & BULK BADGE */}
+        {(hasActivePromo || Boolean(conditionBadgeLabel) || hasBulk) && (
           <View className="absolute top-2 left-2 z-10 gap-1 items-start">
             {hasActivePromo && (
               <PromoBadge
@@ -119,6 +122,15 @@ export const ProductCard = ({ item, onPress, onFavoriteToggle, cardWidth }: Prod
               <View className="bg-black/60 px-2 py-0.5 rounded">
                 <Text className="text-white text-[10px] font-semibold">
                   {conditionBadgeLabel}
+                </Text>
+              </View>
+            )}
+
+            {hasBulk && (
+              <View className="bg-emerald-600/95 px-2 py-0.5 rounded flex-row items-center gap-1">
+                <Ionicons name="layers-outline" size={10} color="#FFFFFF" />
+                <Text className="text-white text-[10px] font-bold">
+                  Bulk
                 </Text>
               </View>
             )}

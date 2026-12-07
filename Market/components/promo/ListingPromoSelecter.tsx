@@ -15,6 +15,7 @@ interface ListingPromoSelectorProps {
   promoDays: PromoDurationDays;
   isPromoPaid: boolean;
   isProcessingPayment: boolean;
+  allowFreePost?: boolean;
   onSelectTier: (tier: Exclude<PromoTierKey, 'none'>) => void;
   onClearPromo: () => void;
   onSelectDays: (days: PromoDurationDays) => void;
@@ -27,6 +28,7 @@ export const ListingPromoSelector: React.FC<ListingPromoSelectorProps> = ({
   promoDays,
   isPromoPaid,
   isProcessingPayment,
+  allowFreePost = true,
   onSelectTier,
   onClearPromo,
   onSelectDays,
@@ -42,7 +44,7 @@ export const ListingPromoSelector: React.FC<ListingPromoSelectorProps> = ({
         <Text className="text-base font-extrabold text-gray-900">
           Promote Your {label}
         </Text>
-        {promoTier !== 'none' && (
+        {allowFreePost && promoTier !== 'none' && (
           <TouchableOpacity onPress={onClearPromo} activeOpacity={0.7}>
             <Text className="text-xs font-semibold text-gray-500 underline">
               No Promo (Free)
@@ -52,8 +54,45 @@ export const ListingPromoSelector: React.FC<ListingPromoSelectorProps> = ({
       </View>
 
       <Text className="text-xs text-gray-500 mb-3">
-        Choose how your {label.toLowerCase()} is sorted on the platform (minimum 7 days).
+        {allowFreePost
+          ? `Post for free or boost how your ${label.toLowerCase()} is sorted on the platform (minimum 7 days).`
+          : `Select a promo package to publish your ${label.toLowerCase()} on the platform (minimum 7 days).`}
       </Text>
+
+      {/* Free / No Payment Card (Shown for Jobs, Services, Seek Job, and regular Products) */}
+      {allowFreePost && (
+        <TouchableOpacity
+          onPress={onClearPromo}
+          activeOpacity={0.85}
+          className={`mb-3 rounded-2xl p-4 border-2 ${
+            promoTier === 'none'
+              ? 'bg-emerald-50/70 border-emerald-600'
+              : 'bg-white border-gray-200'
+          }`}
+        >
+          <View className="flex-row items-center justify-between">
+            <View className="flex-row items-center gap-2 flex-1 pr-2">
+              <Ionicons
+                name={promoTier === 'none' ? 'radio-button-on' : 'radio-button-off'}
+                size={20}
+                color={promoTier === 'none' ? '#16A34A' : '#9CA3AF'}
+              />
+              <View className="flex-1">
+                <Text className="text-sm font-extrabold text-gray-900">
+                  No Promo (Free Listing)
+                </Text>
+                <Text className="text-xs text-gray-500 mt-0.5">
+                  Post without paying using standard marketplace placement
+                </Text>
+              </View>
+            </View>
+
+            <View className="bg-emerald-100 px-2.5 py-1 rounded-full">
+              <Text className="text-xs font-extrabold text-emerald-800">FREE</Text>
+            </View>
+          </View>
+        </TouchableOpacity>
+      )}
 
       {/* Two Promo Tier Buttons */}
       <View className="gap-3">
