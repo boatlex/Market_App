@@ -866,7 +866,8 @@ export const getDashboardStats = async (req, res, next) => {
             totalServiceProviders,
             totalJobs,
             totalJobSeekers,
-            pendingReports,
+            totalReports,
+            reportStatusCounts,
             pendingFeedback,
             pendingProducts,
             pendingProviders,
@@ -878,7 +879,10 @@ export const getDashboardStats = async (req, res, next) => {
             ServiceProvider.countDocuments(),
             Job.countDocuments(),
             JobSeekerProfile.countDocuments(),
-            Report.countDocuments({ status: "pending" }),
+            Report.countDocuments(),
+            Report.aggregate([
+                { $group: { _id: "$status", count: { $sum: 1 } } },
+            ]),
             Feedback.countDocuments({ status: "new" }),
             Product.countDocuments({ moderationStatus: "pending" }),
             ServiceProvider.countDocuments({ moderationStatus: "pending" }),
@@ -886,15 +890,31 @@ export const getDashboardStats = async (req, res, next) => {
             JobSeekerProfile.countDocuments({ moderationStatus: "pending" }),
         ]);
 
+        const reportBreakdown = {
+            pending: 0,
+            under_review: 0,
+            resolved: 0,
+            dismissed: 0,
+        };
+
+        reportStatusCounts.forEach((item) => {
+            if (item._id in reportBreakdown) {
+                reportBreakdown[item._id] = item.count;
+            }
+        });
+
         return res.status(200).json({
             success: true,
             stats: {
                 totalUsers,
                 totalProducts,
+                totalProviders: totalServiceProviders,
                 totalServiceProviders,
                 totalJobs,
                 totalJobSeekers,
-                pendingReports,
+                totalReports,
+                pendingReports: reportBreakdown.pending,
+                reportBreakdown,
                 pendingFeedback,
                 pendingListings:
                     pendingProducts + pendingProviders + pendingJobs + pendingSeekJobs,
@@ -905,6 +925,7 @@ export const getDashboardStats = async (req, res, next) => {
         next(error);
     }
 };
+
 
 export const getRegionalStats = async (req, res, next) => {
     try {

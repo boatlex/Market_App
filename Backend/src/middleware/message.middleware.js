@@ -4,10 +4,13 @@ const storage = multer.memoryStorage();
 
 const fileFilter = (req, file, cb) => {
   const allowedMimeTypes = [
-    // Documents
-    "application/pdf",                                                        
-    "application/msword",                                                     
+    // Documents (PDF, Word, Excel, Text)
+    "application/pdf",
+    "application/msword",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.ms-excel",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "text/plain",
     // Audio Formats (.m4a, .mp3, .aac, etc.)
     "audio/m4a",
     "audio/x-m4a",
@@ -18,20 +21,22 @@ const fileFilter = (req, file, cb) => {
     "audio/aac"
   ];
 
-  
   if (
-    file.mimetype.startsWith("image/") || 
-    file.mimetype.startsWith("audio/") || 
+    file.mimetype.startsWith("image/") ||
+    file.mimetype.startsWith("audio/") ||
     allowedMimeTypes.includes(file.mimetype)
   ) {
     cb(null, true);
   } else {
-    cb(new Error("Invalid file type! Only images, voice notes, PDFs, and Word docs are allowed."), false); 
+    cb(
+      new Error("Invalid file type! Only images, voice notes, PDFs, Office docs, and text files are allowed."),
+      false
+    );
   }
 };
 
 export const upload = multer({
   storage: storage,
   fileFilter: fileFilter,
-  limits: { fileSize: 15 * 1024 * 1024 } 
+  limits: { fileSize: 5 * 1024 * 1024 }
 });

@@ -3,6 +3,7 @@ import Message from "../models/message.model.js";
 import { getReceiverSocketIds } from "../socket/socket.js";
 import cloudinary from "cloudinary";
 import { encryptText, decryptText } from "../utils/encription.js";
+import { User} from "../models/user.model.js"
 
 const getCloudinaryPublicId = (url) => {
   if (!url) return null;
@@ -32,12 +33,11 @@ const emitMessagesRead = (req, senderId, readerId) => {
 
 export const sendMessage = async (req, res, next) => {
   try {
-    const { content, messageType, voiceDuration, replyTo } = req.body;
+    const { content, messageType, voiceDuration, replyTo, fileName } = req.body;
     const { id: receiverId } = req.params;
     const senderId = req.user._id;
 
-
-      // Prevent messaging if either user has blocked the other
+    // Prevent messaging if either user has blocked the other
     const [sender, receiver] = await Promise.all([
       User.findById(senderId).select("blockedUsers"),
       User.findById(receiverId).select("blockedUsers"),
@@ -76,13 +76,15 @@ export const sendMessage = async (req, res, next) => {
         const base64File = `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`;
 
         let uploadOptions = {
-          folder: "marketplace_chat_attachments"
+          folder: "marketplace_chat_attachments",
         };
 
         if (activeType === "voice") {
           uploadOptions.resource_type = "video";
         } else if (activeType === "image") {
           uploadOptions.resource_type = "image";
+        } else if (activeType === "document") {
+          uploadOptions.resource_type = "raw";
         }
 
         const uploadResponse = await cloudinary.v2.uploader.upload(base64File, uploadOptions);
@@ -97,18 +99,18 @@ export const sendMessage = async (req, res, next) => {
       return res.status(400).json({ success: false, message: "Text content parameter field cannot be empty." });
     }
 
-    if ((activeType === "image" || activeType === "voice") && !uploadedAttachmentUrl) {
+    if (["image", "voice", "document"].includes(activeType) && !uploadedAttachmentUrl) {
       return res.status(400).json({ success: false, message: `Missing required file parameter for: ${activeType}` });
     }
 
     let conversation = await Conversation.findOne({
-      participants: { $all: [senderId, receiverId], $size: 2 }
+      participants: { $all: [senderId, receiverId], $size: 2 },
     });
 
     if (!conversation) {
       conversation = await Conversation.create({
         participants: [senderId, receiverId],
-        createdBy: senderId
+        createdBy: senderId,
       });
     }
 
@@ -132,11 +134,12 @@ export const sendMessage = async (req, res, next) => {
     const newMessage = new Message({
       conversationId: conversation._id,
       senderId,
-      content: encryptedContent, 
+      content: encryptedContent,
       attachment: uploadedAttachmentUrl,
+      fileName: activeType === "document" ? (fileName || req.file?.originalname) : undefined,
       messageType: activeType,
       voiceDuration: activeType === "voice" ? (Number(voiceDuration) || 0) : 0,
-      replyTo: replyTo || null
+      replyTo: replyTo || null,
     });
 
     conversation.lastMessage = newMessage._id;
@@ -146,8 +149,8 @@ export const sendMessage = async (req, res, next) => {
     if (newMessage.replyTo) {
       await newMessage.populate({
         path: "replyTo",
-        select: "content messageType attachment senderId",
-        populate: { path: "senderId", select: "firstName lastName" }
+        select: "content messageType attachment fileName senderId",
+        populate: { path: "senderId", select: "firstName lastName" },
       });
     }
 
@@ -166,7 +169,7 @@ export const sendMessage = async (req, res, next) => {
       const receiverSocketIds = getReceiverSocketIds(receiverId);
 
       if (receiverSocketIds && receiverSocketIds.length > 0) {
-        receiverSocketIds.forEach(socketId => {
+        receiverSocketIds.forEach((socketId) => {
           io.to(socketId).emit("newMessage", messagePayload);
         });
       }
@@ -174,12 +177,12 @@ export const sendMessage = async (req, res, next) => {
     // ---------------------------------
 
     return res.status(201).json({ success: true, message: messagePayload });
-
   } catch (error) {
     console.error("Error in sendMessage controller:", error.message);
     next(error);
   }
 };
+
 
 export const getMessages = async (req, res, next) => {
   try {
@@ -199,7 +202,7 @@ export const getMessages = async (req, res, next) => {
     })
       .populate({
         path: "replyTo",
-        select: "content messageType attachment senderId",
+        select: "content messageType attachment fileName senderId",
         populate: { path: "senderId", select: "firstName lastName" }
       })
       .sort({ createdAt: 1 });
@@ -225,6 +228,7 @@ export const getMessages = async (req, res, next) => {
     next(error);
   }
 };
+
 
 export const getConversations = async (req, res, next) => {
   try {

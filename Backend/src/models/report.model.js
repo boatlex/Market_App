@@ -10,7 +10,7 @@ const reportSchema = new mongoose.Schema(
     },
     targetType: { 
       type: String, 
-      enum: ["Product", "User", "Comment","Service", "Job","JobSeeker"], 
+      enum: ["Product", "User", "Comment", "Service", "Job", "JobSeeker"], 
       required: true 
     },
     targetId: { 
@@ -27,6 +27,15 @@ const reportSchema = new mongoose.Schema(
       type: String, 
       trim: true,
       maxLength: 500 
+    },
+    audioUrl: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+    audioDuration: {
+      type: Number,
+      default: 0,
     },
     status: { 
       type: String, 

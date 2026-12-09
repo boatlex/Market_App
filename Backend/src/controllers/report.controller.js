@@ -1,11 +1,11 @@
 import mongoose from "mongoose";
 import { Report } from "../models/report.model.js";
-
+import cloudinary from "cloudinary";
 
 export const createReport = async (req, res, next) => {
   try {
     const reporterId = req.user._id;
-    const { targetType, targetId, reason, description } = req.body;
+    const { targetType, targetId, reason, description, audioDuration } = req.body;
 
     if (!targetType || !targetId || !reason) {
       return res.status(400).json({ success: false, message: "Missing required fields." });
@@ -15,11 +15,9 @@ export const createReport = async (req, res, next) => {
       return res.status(400).json({ success: false, message: "Invalid target ID." });
     }
 
-
     if (targetType === "User" && targetId.toString() === reporterId.toString()) {
       return res.status(400).json({ success: false, message: "You cannot report your own account." });
     }
-
 
     const existingReport = await Report.findOne({
       reporterId,
@@ -35,12 +33,35 @@ export const createReport = async (req, res, next) => {
       });
     }
 
+    // Upload optional voice note attachment to Cloudinary
+    let uploadedAudioUrl = null;
+    if (req.file) {
+      try {
+        const base64File = `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`;
+
+        const uploadResponse = await cloudinary.v2.uploader.upload(base64File, {
+          folder: "marketplace_report_attachments",
+          resource_type: "video",
+        });
+
+        uploadedAudioUrl = uploadResponse.secure_url;
+      } catch (uploadError) {
+        console.error("Cloudinary Report Audio Upload Error:", uploadError.message);
+        return res.status(500).json({
+          success: false,
+          message: "Failed to process voice note attachment upload.",
+        });
+      }
+    }
+
     const newReport = await Report.create({
       reporterId,
       targetType,
       targetId,
       reason,
       description,
+      audioUrl: uploadedAudioUrl,
+      audioDuration: uploadedAudioUrl ? Number(audioDuration) || 0 : 0,
     });
 
     return res.status(201).json({
@@ -117,6 +138,10 @@ export const getAllReports = async (req, res, next) => {
     }
     if (targetType) {
       filter.targetType = targetType;
+    }
+    
+     if (req.query.hasAudio === "true") {
+      filter.audioUrl = { $ne: null };
     }
 
     const [reports, totalReports] = await Promise.all([
