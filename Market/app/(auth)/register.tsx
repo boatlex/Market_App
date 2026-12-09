@@ -31,6 +31,8 @@ const Register = () => {
   const passwordRef = useRef("")
   const confirmPasswordRef = useRef("")
 
+    const webInputReset = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : undefined
+
   const handleSubmit = () => {
     const firstName = firstNameRef.current.trim()
     const lastName = lastNameRef.current.trim()
@@ -147,6 +149,7 @@ const Register = () => {
                   placeholderTextColor="gray"
                   ref={firstNameInputRef}
                   className="flex-1 text-black text-base"
+                  style={webInputReset}
                   placeholder="Enter Your First Name"
                   onChangeText={(value) => firstNameRef.current = value}
                   returnKeyType="next"
@@ -163,6 +166,7 @@ const Register = () => {
                   onBlur={() => setFocusedField(null)}
                   placeholderTextColor="gray"
                   ref={lastNameInputRef}
+                  style={webInputReset}
                   className="flex-1 text-black text-base"
                   placeholder="Enter Your Last Name"
                   onChangeText={(value) => lastNameRef.current = value}
@@ -180,6 +184,7 @@ const Register = () => {
                   onBlur={() => setFocusedField(null)}
                   placeholderTextColor="gray"
                   ref={emailInputRef}
+                    style={webInputReset}
                   className="flex-1 text-black text-base"
                   placeholder="Enter Your Email"
                   keyboardType="email-address"
@@ -199,6 +204,7 @@ const Register = () => {
                   onBlur={() => setFocusedField(null)}
                   placeholderTextColor="gray"
                   ref={passwordInputRef}
+                    style={webInputReset}
                   className="flex-1 text-black text-base"
                   placeholder="Enter Your Password"
                   secureTextEntry={!showPassword}
@@ -221,6 +227,7 @@ const Register = () => {
                   onBlur={() => setFocusedField(null)}
                   placeholderTextColor="gray"
                   ref={confirmPasswordInputRef}
+                    style={webInputReset}
                   className="flex-1 text-black text-base"
                   placeholder="Confirm Your Password"
                   secureTextEntry={!showConfirmPassword}

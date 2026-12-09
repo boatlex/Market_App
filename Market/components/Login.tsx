@@ -1,4 +1,4 @@
-import { Text, View, TextInput, TouchableOpacity, Pressable, ActivityIndicator, Alert } from 'react-native'
+import { Text, View, TextInput, TouchableOpacity, Pressable, ActivityIndicator, Alert, Platform } from 'react-native'
 import React, { useState, useRef } from 'react'
 import { Ionicons } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
@@ -15,6 +15,8 @@ const Login = () => {
   const emailRef = useRef("")
   const passwordRef = useRef("")
 
+  const webInputReset = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : undefined
+
   const handleLogin = () => {
     const email = emailRef.current.trim()
     const password = passwordRef.current
@@ -24,7 +26,7 @@ const Login = () => {
       return
     }
 
-      loginMutation.mutate(
+    loginMutation.mutate(
       { email, password },
       {
         onSuccess: (data) => {
@@ -68,16 +70,17 @@ const Login = () => {
 
       {/* Email Input Field */}
       <View 
-        className={`flex-row items-center h-14 bg-gray-200 rounded-2xl px-4 gap-3 border ${
-          isEmailFocus ? 'border-orange-500' : 'border-transparent'
+        className={`flex-row items-center h-14 bg-gray-200 rounded-2xl px-4 gap-3 border-2 ${
+          isEmailFocus ? 'border-orange-500 bg-white' : 'border-transparent'
         }`}
       >
-        <Ionicons name='at' size={24} color={isEmailFocus ? 'orange' : 'gray'} />
+        <Ionicons name='at' size={22} color={isEmailFocus ? '#f97316' : 'gray'} />
         <TextInput
           onFocus={() => setIsEmailFocus(true)}
           onBlur={() => setIsEmailFocus(false)}
           placeholderTextColor={'gray'}
-          className="flex-1 text-black text-base"
+          style={webInputReset}
+          className="flex-1 h-full pl-2 pr-1 text-black text-base"
           placeholder='Enter Your Email'
           keyboardType='email-address'
           autoCapitalize="none"
@@ -87,16 +90,17 @@ const Login = () => {
 
       {/* Password Input Field */}
       <View 
-        className={`flex-row items-center h-14 bg-gray-200 rounded-2xl px-4 gap-3 mt-4 border ${
-          isPasswordFocus ? 'border-orange-500' : 'border-transparent'
+        className={`flex-row items-center h-14 bg-gray-200 rounded-2xl px-4 gap-3 mt-4 border-2 ${
+          isPasswordFocus ? 'border-orange-500 bg-white' : 'border-transparent'
         }`}
       >
-        <Ionicons name='lock-closed-outline' size={24} color={isPasswordFocus ? 'orange' : 'gray'} />
+        <Ionicons name='lock-closed-outline' size={22} color={isPasswordFocus ? '#f97316' : 'gray'} />
         <TextInput
           onFocus={() => setIsPasswordFocus(true)}
           onBlur={() => setIsPasswordFocus(false)}
           placeholderTextColor={'gray'}
-          className="flex-1 text-black text-base"
+          style={webInputReset}
+          className="flex-1 h-full pl-2 pr-1 text-black text-base"
           placeholder='Enter Your Password'
           autoCapitalize="none"
           onChangeText={(value) => passwordRef.current = value}
@@ -113,7 +117,7 @@ const Login = () => {
 
       {/* Forgot Password Link */}
       <TouchableOpacity
-        onPress={()=>router.push("/forgot-password")} 
+        onPress={() => router.push("/forgot-password")} 
         className="align-end items-end mt-2 self-end"
       >
         <Text className="text-blue-500 text-sm font-medium">Forgot Your Password?</Text>
