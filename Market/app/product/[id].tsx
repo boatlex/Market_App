@@ -359,7 +359,7 @@ const ProductDetailsScreen = () => {
       }
       const targetSellerId = typeof product?.seller === 'object' ? product?.seller?._id : product?.seller;
       if (!targetSellerId) return Alert.alert("Error", "Cannot initialize chat with this provider.");
-  
+    
       router.push({
         pathname: '/chat',
         params: {
@@ -700,6 +700,18 @@ const ProductDetailsScreen = () => {
                 )}
               </View>
             )}
+
+               {/* Chat Seller */}
+            {product.priceType !== 'contact' && (
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={handleChatProvider}
+                  className="flex-1 bg-blue-600 py-3.5 rounded-xl flex-row items-center justify-center gap-1.5"
+                >
+                  <Ionicons name="chatbubble-ellipses" size={18} color="#FFFFFF" />
+                  <Text className="text-white font-bold text-sm">Chat</Text>
+                </TouchableOpacity>
+              )}
 
             {/* Product Reviews Section */}
             <View className="mb-6">
@@ -1219,21 +1231,21 @@ export default ProductDetailsScreen;
 //     }, 400);
 //   };
 
-//    const handleChatProvider = () => {
-//       if (!user) {
-//         router.push("/(auth)");
-//         return;
-//       }
-//       const targetSellerId = typeof product?.seller === 'object' ? product?.seller?._id : product?.seller;
-//       if (!targetSellerId) return Alert.alert("Error", "Cannot initialize chat with this provider.");
+  //  const handleChatProvider = () => {
+  //     if (!user) {
+  //       router.push("/(auth)");
+  //       return;
+  //     }
+  //     const targetSellerId = typeof product?.seller === 'object' ? product?.seller?._id : product?.seller;
+  //     if (!targetSellerId) return Alert.alert("Error", "Cannot initialize chat with this provider.");
   
-//       router.push({
-//         pathname: '/chat',
-//         params: {
-//           userId: targetSellerId,
-//         },
-//       });
-//     };
+  //     router.push({
+  //       pathname: '/chat',
+  //       params: {
+  //         userId: targetSellerId,
+  //       },
+  //     });
+  //   };
 
 //   if (isLoading) {
 //     return <LoadingUi />
@@ -1683,16 +1695,16 @@ export default ProductDetailsScreen;
 //                 <Text className="text-white font-bold text-sm">WhatsApp</Text>
 //               </TouchableOpacity>
 
-//               {product.priceType !== 'contact' && (
-//                 <TouchableOpacity
-//                   activeOpacity={0.85}
-//                   onPress={handleChatProvider}
-//                   className="flex-1 bg-blue-600 py-3.5 rounded-xl flex-row items-center justify-center gap-1.5"
-//                 >
-//                   <Ionicons name="chatbubble-ellipses" size={18} color="#FFFFFF" />
-//                   <Text className="text-white font-bold text-sm">Chat</Text>
-//                 </TouchableOpacity>
-//               )}
+              // {product.priceType !== 'contact' && (
+              //   <TouchableOpacity
+              //     activeOpacity={0.85}
+              //     onPress={handleChatProvider}
+              //     className="flex-1 bg-blue-600 py-3.5 rounded-xl flex-row items-center justify-center gap-1.5"
+              //   >
+              //     <Ionicons name="chatbubble-ellipses" size={18} color="#FFFFFF" />
+              //     <Text className="text-white font-bold text-sm">Chat</Text>
+              //   </TouchableOpacity>
+              // )}
 //             </>
 //           )}
 //         </View>

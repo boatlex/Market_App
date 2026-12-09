@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { Report, ReportTargetType, ReportReason, ReportStatus } from '../types';
@@ -24,6 +25,8 @@ export interface CreateReportPayload {
   targetId: string;
   reason: ReportReason;
   description?: string;
+  audioUri?: string;
+  audioDuration?: number;
 }
 
 const useReports = (params?: FetchMyReportsParams) => {
@@ -48,14 +51,69 @@ const useReports = (params?: FetchMyReportsParams) => {
   // 2. Submit New Report Mutation
   const createReportMutation = useMutation({
     mutationFn: async (payload: CreateReportPayload) => {
+      // If an audio file was recorded, send as multipart/form-data
+      if (payload.audioUri) {
+        const formData = new FormData();
+        formData.append('targetType', payload.targetType);
+        formData.append('targetId', payload.targetId);
+        formData.append('reason', payload.reason);
+
+        if (payload.description) {
+          formData.append('description', payload.description);
+        }
+
+        if (payload.audioDuration !== undefined) {
+          formData.append('audioDuration', String(payload.audioDuration));
+        }
+
+        if (Platform.OS === 'web' || payload.audioUri.startsWith('blob:')) {
+          // Fetch the browser Blob from the blob: URL and wrap it as a File
+          const response = await fetch(payload.audioUri);
+          const blob = await response.blob();
+          const mimeType = blob.type || 'audio/webm';
+          const ext = mimeType.includes('mp4') || mimeType.includes('m4a') ? 'm4a' : 'webm';
+          const audioFile = new File([blob], `report-voice-${Date.now()}.${ext}`, {
+            type: mimeType,
+          });
+          formData.append('audio', audioFile);
+        } else {
+          // Native iOS / Android file:// URI handling
+          const fileExtension = payload.audioUri.split('.').pop() || 'm4a';
+          formData.append('audio', {
+            uri: payload.audioUri,
+            name: `report-voice-${Date.now()}.${fileExtension}`,
+            type: `audio/${fileExtension === 'm4a' ? 'mp4' : fileExtension}`,
+          } as any);
+        }
+
+        const { data } = await api.post<{ success: boolean; message?: string; report: Report }>(
+          '/reports',
+          formData,
+          {
+            headers: {
+              'Content-Type': 'multipart/form-data',
+            },
+          }
+        );
+        return data;
+      }
+
+      // Standard JSON submission when no audio is attached
       const { data } = await api.post<{ success: boolean; message?: string; report: Report }>(
         '/reports',
-        payload
+        {
+          targetType: payload.targetType,
+          targetId: payload.targetId,
+          reason: payload.reason,
+          description: payload.description,
+        }
       );
       return data;
     },
-    onSuccess: () => {
+       onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['my-reports'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-reports'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-stats'] });
     },
   });
 

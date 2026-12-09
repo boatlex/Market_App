@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Report, ReportStatus } from '../../types';
+import { ChatAudioMessage } from '../chat/ChatAudioMessage'; // Adjust import path if needed
 
 interface AdminReportCardProps {
   report: Report;
@@ -109,6 +110,16 @@ export default function AdminReportCard({
         <Text className="text-xs text-gray-700 bg-gray-50 p-2 rounded-lg my-1.5">
           {report.description}
         </Text>
+      ) : null}
+
+      {report.audioUrl ? (
+        <View className="bg-gray-50 border border-gray-200 rounded-xl p-1.5 my-1.5 self-start">
+          <ChatAudioMessage
+            fileUrl={report.audioUrl}
+            duration={report.audioDuration || 0}
+            isPeer={true}
+          />
+        </View>
       ) : null}
 
       <Text className="text-xs text-gray-500 mt-0.5">

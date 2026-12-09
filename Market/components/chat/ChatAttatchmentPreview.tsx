@@ -13,6 +13,12 @@ export type PendingAttachment =
       fileType: string;
     }
   | {
+      type: 'document';
+      fileUri: string;
+      fileName: string;
+      fileType: string;
+    }
+  | {
       type: 'voice';
       fileUri: string;
       fileName: string;
@@ -51,6 +57,25 @@ export const ChatAttachmentPreview: React.FC<ChatAttachmentPreviewProps> = ({
               </Text>
               <Text className="text-[11px] text-gray-500 mt-0.5">
                 Add an optional caption below or tap send
+              </Text>
+            </View>
+          </View>
+        )}
+
+        {attachment.type === 'document' && (
+          <View className="flex-row items-center gap-3">
+            <View className="w-12 h-12 rounded-xl bg-blue-100 items-center justify-center">
+              <Ionicons name="document-text" size={24} color="#2563EB" />
+            </View>
+            <View className="flex-1">
+              <Text
+                className="text-xs font-bold text-gray-800"
+                numberOfLines={1}
+              >
+                {attachment.fileName}
+              </Text>
+              <Text className="text-[11px] text-gray-500 mt-0.5">
+                Document ready • Add a caption or tap send
               </Text>
             </View>
           </View>

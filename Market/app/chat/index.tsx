@@ -7,6 +7,7 @@ import {
   Keyboard,
   Animated,
   Platform,
+  Alert,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMessages, Message } from '../../hooks/useMessages';
@@ -41,6 +42,8 @@ import { SwipeableMessageWrapper } from '../../components/chat/SwipeableMessageW
 import ChatMenuDrawer from '../../components/chat/ChatMenueDrawer';
 import { useReportModalStore } from '../../stores/useReportModalStore';
 import { useBlockUser } from '../../hooks/useBlockedUsers';
+import * as DocumentPicker from 'expo-document-picker';
+
 
 
 
@@ -207,14 +210,22 @@ export default function ChatScreen() {
           fileType: pendingAttachment.fileType,
           content: text.trim() || undefined,
           replyTo: replyId,
-        });
-      } else if (pendingAttachment.type === 'voice') {
+        });      } else if (pendingAttachment.type === 'voice') {
         sendMessage({
           type: 'voice',
           fileUri: pendingAttachment.fileUri,
           fileName: pendingAttachment.fileName,
           fileType: pendingAttachment.fileType,
           duration: pendingAttachment.duration,
+          replyTo: replyId,
+        });
+      } else if (pendingAttachment.type === 'document') {
+        sendMessage({
+          type: 'document',
+          fileUri: pendingAttachment.fileUri,
+          fileName: pendingAttachment.fileName,
+          fileType: pendingAttachment.fileType,
+          content: text.trim() || pendingAttachment.fileName,
           replyTo: replyId,
         });
       } else if (pendingAttachment.type === 'meme') {
@@ -246,15 +257,15 @@ export default function ChatScreen() {
     setPendingAttachment({ type: 'meme', meme });
   };
 
-  const handlePickImage = async () => {
+   const launchGallery = async () => {
     if (!targetUserId) {
-      alert('Recipient user ID is missing.');
+      Alert.alert('Error', 'Recipient user ID is missing.');
       return;
     }
 
     const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permissionResult.granted) {
-      alert('Storage access denied.');
+      Alert.alert('Permission Required', 'Storage access denied.');
       return;
     }
 
@@ -269,11 +280,99 @@ export default function ChatScreen() {
       setPendingAttachment({
         type: 'image',
         fileUri: targetAsset.uri,
-        fileName: targetAsset.fileName || 'photo.jpg',
+        fileName: targetAsset.fileName || `photo-${Date.now()}.jpg`,
         fileType: targetAsset.mimeType || 'image/jpeg',
       });
     }
   };
+
+  const handleTakePhoto = async () => {
+    if (!targetUserId) {
+      Alert.alert('Error', 'Recipient user ID is missing.');
+      return;
+    }
+
+    try {
+      // Request camera permission on mobile devices
+      if (Platform.OS !== 'web') {
+        const { status } = await ImagePicker.requestCameraPermissionsAsync();
+        if (status !== 'granted') {
+          Alert.alert(
+            'Camera Permission Required',
+            'Please allow camera access in your device settings to take photos.'
+          );
+          return;
+        }
+      }
+
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        quality: 0.8,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const [targetAsset] = result.assets;
+        setPendingAttachment({
+          type: 'image',
+          fileUri: targetAsset.uri,
+          fileName: targetAsset.fileName || `camera-photo-${Date.now()}.jpg`,
+          fileType: targetAsset.mimeType || 'image/jpeg',
+        });
+      }
+    } catch (error) {
+      console.error('Camera error:', error);
+      Alert.alert('Camera Error', 'Unable to open the camera on this device.');
+    }
+  };
+
+  const handlePickImage = () => {
+    if (Platform.OS === 'web') {
+      launchGallery();
+      return;
+    }
+
+    Alert.alert('Send Photo', 'Choose an option', [
+      { text: 'Take Photo', onPress: handleTakePhoto },
+      { text: 'Choose from Gallery', onPress: launchGallery },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+   const handlePickDocument = async () => {
+    if (!targetUserId) {
+      Alert.alert('Error', 'Recipient user ID is missing.');
+      return;
+    }
+
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: [
+          'application/pdf',
+          'application/msword',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          'application/vnd.ms-excel',
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'text/plain',
+        ],
+        copyToCacheDirectory: true,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const doc = result.assets[0];
+        setPendingAttachment({
+          type: 'document',
+          fileUri: doc.uri,
+          fileName: doc.name || `document-${Date.now()}.pdf`,
+          fileType: doc.mimeType || 'application/pdf',
+        });
+      }
+    } catch (error) {
+      console.error('Document picker error:', error);
+      Alert.alert('Error', 'Unable to open document picker.');
+    }
+  };
+
 
   const startRecording = async () => {
     if (!targetUserId) return;
@@ -408,7 +507,7 @@ export default function ChatScreen() {
           transform: [{ translateY }],
           paddingTop: keyboardHeight,
         }}
-        className="w-full max-w-2xl self-center bg-white md:border-x md:border-gray-200 overflow-hidden"
+        className="w-full max-w-[900px] self-center bg-white md:border-x md:border-gray-200 overflow-hidden"
       >
         <FlatList
           ref={flatListRef}
@@ -416,7 +515,13 @@ export default function ChatScreen() {
           keyExtractor={(item, index) => item._id || String(index)}
           showsVerticalScrollIndicator={true}
           style={{ flex: 1 }}
-          contentContainerStyle={{ paddingVertical: 12, flexGrow: 1 }}
+            contentContainerStyle={{
+            paddingVertical: 12,
+            flexGrow: 1,
+            width: '100%',
+            maxWidth: Platform.OS === 'web' ? 900 : undefined,
+            alignSelf: 'center',
+          }}
           onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
           onLayout={() => flatListRef.current?.scrollToEnd({ animated: false })}
           onScrollToIndexFailed={(info) => {
@@ -513,11 +618,13 @@ export default function ChatScreen() {
             </Text>
           </View>
         ) : (
-          <ChatInputBar
+                    <ChatInputBar
             text={text}
             onChangeText={handleTextChange}
             onSend={handleSend}
             onPickImage={handlePickImage}
+            onTakePhoto={handleTakePhoto}
+            onPickDocument={handlePickDocument}
             onOpenMemePicker={() => setShowMemePicker(true)}
             isRecording={isRecording}
             recordingDuration={recordingDuration}

@@ -17,6 +17,8 @@ import { useAuth } from '../../contexts/authContext';
 import useNotifications from '../../hooks/useNotifications';
 import ProfileMenuDrawer from '../../components/profile/ProfileMenuDrawer';
 import { Report, ReportStatus } from '../../types';
+import { ChatAudioMessage } from '../../components/chat/ChatAudioMessage'; 
+
 
 const STATUS_FILTERS: { label: string; value?: ReportStatus }[] = [
   { label: 'All', value: undefined },
@@ -111,9 +113,27 @@ export default function MyReportsScreen() {
             </Text>
           ) : null}
 
+
+          {item.description ? (
+            <Text className="text-xs text-gray-600 bg-gray-50 p-2.5 rounded-lg my-1.5">
+              {item.description}
+            </Text>
+          ) : null}
+
+          {item.audioUrl ? (
+            <View className="bg-gray-50 border border-gray-200 rounded-xl p-1.5 my-1.5 self-start">
+              <ChatAudioMessage
+                fileUrl={item.audioUrl}
+                duration={item.audioDuration || 0}
+                isPeer={true}
+              />
+            </View>
+          ) : null}
+
           <Text className="text-[11px] text-gray-400 mt-1">
             Submitted on {new Date(item.createdAt).toLocaleDateString()}
           </Text>
+
         </View>
       </View>
     );

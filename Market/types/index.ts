@@ -178,7 +178,8 @@ export interface ReplyMessage {
     _id: string;
     content?: string;
     attachment?: string;
-    messageType: 'text' | 'image' | 'voice';
+    fileName?: string;
+    messageType: 'text' | 'image' | 'voice' | 'document';
     senderId: {
         _id: string;
         firstName?: string;
@@ -186,19 +187,22 @@ export interface ReplyMessage {
     } | string;
 }
 
+
 export interface Message {
     _id: string;
     conversationId: string;
     senderId: string;
     content?: string;
     attachment?: string;
-    messageType: 'text' | 'image' | 'voice';
+    fileName?: string;
+    messageType: 'text' | 'image' | 'voice' | 'document';
     voiceDuration?: number;
     read?: boolean;
     replyTo?: ReplyMessage | null;
     createdAt: string;
     updatedAt: string;
 }
+
 
 export interface Notification {
     _id: string;
@@ -563,10 +567,13 @@ export interface Report {
     targetId: string | PopulatedReportTarget;
     reason: ReportReason;
     description?: string;
+    audioUrl?: string | null;
+    audioDuration?: number;
     status: ReportStatus;
     createdAt: string;
     updatedAt: string;
 }
+
 
 export interface ServiceProviderReview {
     _id: string;

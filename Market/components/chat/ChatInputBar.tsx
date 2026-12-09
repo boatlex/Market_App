@@ -6,7 +6,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { PendingAttachment } from './ChatAttatchmentPreview';
 
 interface ChatInputBarProps {
@@ -14,6 +14,8 @@ interface ChatInputBarProps {
   onChangeText: (value: string) => void;
   onSend: () => void;
   onPickImage: () => void;
+  onTakePhoto?: () => void;
+  onPickDocument?: () => void;
   onOpenMemePicker: () => void;
   isRecording: boolean;
   recordingDuration: number;
@@ -30,6 +32,8 @@ export const ChatInputBar: React.FC<ChatInputBarProps> = ({
   onChangeText,
   onSend,
   onPickImage,
+  onTakePhoto,
+  onPickDocument,
   onOpenMemePicker,
   isRecording,
   recordingDuration,
@@ -53,7 +57,7 @@ export const ChatInputBar: React.FC<ChatInputBarProps> = ({
   return (
     <View
       style={{ paddingBottom: Math.max(bottomInset, 8) }}
-      className="px-3 pt-2 border-t border-gray-200 bg-white flex-row items-center"
+      className="px-3 pt-2 border-t border-gray-200 bg-white flex-row items-end"
     >
       {isRecording ? (
         <View className="flex-1 flex-row items-center justify-between bg-red-50 px-4 py-2.5 rounded-full">
@@ -74,52 +78,103 @@ export const ChatInputBar: React.FC<ChatInputBarProps> = ({
         </View>
       ) : (
         <>
-          <TouchableOpacity onPress={onPickImage} className="p-2">
-            <Ionicons name="image-outline" size={24} color="#4b5563" />
-          </TouchableOpacity>
-
-          <TouchableOpacity onPress={onOpenMemePicker} className="p-2 mr-1">
-            <Ionicons name="happy-outline" size={24} color="#4b5563" />
-          </TouchableOpacity>
-
-          <TextInput
-            value={text}
-            onChangeText={onChangeText}
-            editable={!isTextInputLocked}
-            placeholder={
-              pendingAttachment?.type === 'image'
-                ? 'Add a caption...'
-                : isTextInputLocked
-                ? 'Tap send to share attachment...'
-                : 'Type a message...'
-            }
-            placeholderTextColor="#9ca3af"
-            multiline
-            className={`flex-1 rounded-2xl px-4 py-2 text-base max-h-28 ${
-              isTextInputLocked
-                ? 'bg-gray-100/60 text-gray-400'
-                : 'bg-gray-100 text-gray-900'
+          {/* WhatsApp-style unified rounded input pill */}
+          <View
+            className={`flex-1 flex-row items-end rounded-3xl px-2 py-1 border border-gray-200 ${
+              isTextInputLocked ? 'bg-gray-100/60' : 'bg-gray-100'
             }`}
-          />
+          >
+            {/* Left: Sticker / Meme Picker */}
+            <TouchableOpacity
+              onPress={onOpenMemePicker}
+              className="p-1.5 mb-0.5"
+              hitSlop={6}
+              accessibilityLabel="Open memes"
+            >
+              <MaterialCommunityIcons name="sticker-outline" size={23} color="#6b7280" />
+            </TouchableOpacity>
+            
+              {/* image picker from Gallary/photo */}
+             <TouchableOpacity
+                onPress={onPickImage}
+                className="p-1.5"
+                hitSlop={6}
+                accessibilityLabel="Choose photo from gallery"
+              >
+                <Ionicons name="image-outline" size={22} color="#6b7280" />
+              </TouchableOpacity>
 
+            {/* Center: Expandable Text Input */}
+            <TextInput
+              value={text}
+              onChangeText={onChangeText}
+              editable={!isTextInputLocked}
+              placeholder={
+                pendingAttachment?.type === 'image' || pendingAttachment?.type === 'document'
+                  ? 'Add a caption...'
+                  : isTextInputLocked
+                  ? 'Tap send to share attachment...'
+                  : 'Message'
+              }
+              placeholderTextColor="#9ca3af"
+              multiline
+              className={`flex-1 px-1.5 py-1.5 text-base max-h-28 ${
+                isTextInputLocked ? 'text-gray-400' : 'text-gray-900'
+              }`}
+            />
+
+            {/* Right inside pill: Document, Gallery & WhatsApp-style Camera Icons */}
+            <View className="flex-row items-center mb-0.5">
+              {onPickDocument && (
+                <TouchableOpacity
+                  onPress={onPickDocument}
+                  className="p-1.5"
+                  hitSlop={6}
+                  accessibilityLabel="Attach document"
+                >
+                  <Ionicons
+                    name="attach-outline"
+                    size={23}
+                    color="#6b7280"
+                    style={{ transform: [{ rotate: '-45deg' }] }}
+                  />
+                </TouchableOpacity>
+              )}
+
+             
+
+              {onTakePhoto && text.trim().length === 0 && (
+                <TouchableOpacity
+                  onPress={onTakePhoto}
+                  className="p-1.5"
+                  hitSlop={6}
+                  accessibilityLabel="Take photo"
+                >
+                  <MaterialCommunityIcons name="camera-outline" size={23} color="#6b7280" />
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+
+          {/* Far Right: Circular Send or Mic Button */}
           {canSend ? (
             <TouchableOpacity
               onPress={onSend}
               disabled={isSending}
-              className="ml-2 w-10 h-10 rounded-full bg-blue-600 items-center justify-center"
+              className="ml-2 w-11 h-11 rounded-full bg-blue-600 items-center justify-center shadow-xs"
             >
               {isSending ? (
                 <ActivityIndicator size="small" color="#ffffff" />
               ) : (
-                <Ionicons name="send" size={18} color="#ffffff" />
+                <Ionicons name="send" size={18} color="#ffffff" style={{ marginLeft: 2 }} />
               )}
             </TouchableOpacity>
           ) : (
             <TouchableOpacity
               onPress={onStartRecording}
-              className="ml-2 w-10 h-10 rounded-full bg-gray-100 items-center justify-center"
+              className="ml-2 w-11 h-11 rounded-full bg-blue-600 items-center justify-center shadow-xs"
             >
-              <Ionicons name="mic-outline" size={22} color="#374151" />
+              <Ionicons name="mic" size={22} color="#ffffff" />
             </TouchableOpacity>
           )}
         </>

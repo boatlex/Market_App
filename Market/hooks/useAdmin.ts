@@ -372,7 +372,8 @@ export const useAdminReports = (params: AdminReportsParams = {}) => {
       );
       return data.report;
     },
-    onSuccess: () => {
+       onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['my-reports'] });
       queryClient.invalidateQueries({ queryKey: ['admin-reports'] });
       queryClient.invalidateQueries({ queryKey: ['admin-stats'] });
     },

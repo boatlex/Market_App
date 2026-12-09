@@ -16,7 +16,7 @@ interface SendMessageResponse {
 }
 
 export interface SendMessagePayload {
-  type: 'text' | 'image' | 'voice';
+  type: 'text' | 'image' | 'voice' | 'document';
   content?: string;
   fileUri?: string;
   fileName?: string;
@@ -49,12 +49,20 @@ export const useMessages = (userToChatId: string) => {
         throw new Error('Recipient user ID is missing.');
       }
 
-      if (payload.type === 'image' || payload.type === 'voice') {
+      if (
+        payload.type === 'image' ||
+        payload.type === 'voice' ||
+        payload.type === 'document'
+      ) {
         const formData = new FormData();
         formData.append('messageType', payload.type);
 
         if (payload.content) {
           formData.append('content', payload.content);
+        }
+
+        if (payload.fileName) {
+          formData.append('fileName', payload.fileName);
         }
 
         if (payload.duration) {
@@ -67,9 +75,19 @@ export const useMessages = (userToChatId: string) => {
 
         if (payload.fileUri) {
           const fallbackName =
-            payload.fileName || (payload.type === 'image' ? 'photo.jpg' : 'audio.m4a');
+            payload.fileName ||
+            (payload.type === 'image'
+              ? 'photo.jpg'
+              : payload.type === 'voice'
+              ? 'audio.m4a'
+              : 'document.pdf');
           const fallbackType =
-            payload.fileType || (payload.type === 'image' ? 'image/jpeg' : 'audio/m4a');
+            payload.fileType ||
+            (payload.type === 'image'
+              ? 'image/jpeg'
+              : payload.type === 'voice'
+              ? 'audio/m4a'
+              : 'application/pdf');
 
           if (Platform.OS === 'web') {
             const fileResponse = await fetch(payload.fileUri);

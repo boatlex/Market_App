@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, Platform, Linking, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ChatAudioMessage } from './ChatAudioMessage';
 import { ChatImageMessage } from './ChatImageMessage';
@@ -24,6 +24,23 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
   const [isHovered, setIsHovered] = useState(false);
   const timeLabel = formatMessageTime(item.createdAt);
   const handleOpenActions = () => onLongPress?.(item);
+
+  const handleOpenDocument = async (url: string) => {
+    try {
+      if (Platform.OS === 'web') {
+        window.open(url, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      const supported = await Linking.canOpenURL(url);
+      if (supported) {
+        await Linking.openURL(url);
+      } else {
+        Alert.alert('Cannot Open File', 'No app available to open this document link.');
+      }
+    } catch (error) {
+      Alert.alert('Error', 'Failed to open document.');
+    }
+  };
 
   const webMouseProps =
     Platform.OS === 'web'
@@ -82,6 +99,8 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
     let previewText = reply.content || '';
     if (reply.messageType === 'image') {
       previewText = reply.content ? `📷 ${reply.content}` : '📷 Photo';
+    } else if (reply.messageType === 'document') {
+      previewText = reply.fileName || reply.content ? `📄 ${reply.fileName || reply.content}` : '📄 Document';
     } else if (reply.messageType === 'voice') {
       previewText = '🎤 Voice message';
     } else if (reply.content?.startsWith('[MEME]|')) {
@@ -221,7 +240,96 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
     );
   }
 
-  // 3. Meme Message
+    // 3. Document Message (with tap-to-open & optional caption)
+  if (item.messageType === 'document' && item.attachment) {
+    const displayFileName =
+      item.fileName ||
+      decodeURIComponent(item.attachment.split('/').pop()?.split('?')[0] || 'Document');
+    const showCaption = Boolean(item.content && item.content !== displayFileName);
+
+    return wrapWithWebRow(
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => handleOpenDocument(item.attachment)}
+        delayLongPress={250}
+        onLongPress={handleOpenActions}
+        className={`p-2.5 rounded-2xl min-w-[220px] max-w-[270px] ${
+          isMe ? 'bg-blue-600 rounded-br-sm' : 'bg-gray-100 border border-gray-200 rounded-bl-sm'
+        }`}
+      >
+        {renderReplyQuote()}
+        <View
+          className={`flex-row items-center p-2.5 rounded-xl ${
+            isMe ? 'bg-blue-700/70' : 'bg-white border border-gray-200'
+          }`}
+        >
+          <View
+            className={`w-10 h-10 rounded-lg items-center justify-center mr-2.5 shrink-0 ${
+              isMe ? 'bg-white/20' : 'bg-blue-50'
+            }`}
+          >
+            <Ionicons
+              name="document-text"
+              size={22}
+              color={isMe ? '#FFFFFF' : '#2563EB'}
+            />
+          </View>
+          <View className="flex-1 min-w-0 mr-2">
+            <Text
+              numberOfLines={1}
+              ellipsizeMode="middle"
+              className={`text-xs font-bold ${
+                isMe ? 'text-white' : 'text-gray-900'
+              }`}
+            >
+              {displayFileName}
+            </Text>
+            <Text
+              numberOfLines={1}
+              className={`text-[10px] mt-0.5 ${
+                isMe ? 'text-blue-200' : 'text-gray-500'
+              }`}
+            >
+              Tap to view or download
+            </Text>
+          </View>
+          <Ionicons
+            name="download-outline"
+            size={18}
+            color={isMe ? '#DBEAFE' : '#6B7280'}
+            style={{ flexShrink: 0 }}
+          />
+        </View>
+
+        {showCaption ? (
+          <Text
+            className={`text-sm mt-1.5 px-1 ${
+              isMe ? 'text-white' : 'text-gray-900'
+            }`}
+          >
+            {item.content}
+          </Text>
+        ) : null}
+
+        {(timeLabel || isMe) && (
+          <View className="flex-row items-center justify-end mt-1 px-0.5">
+            {timeLabel ? (
+              <Text
+                className={`text-[10px] ${
+                  isMe ? 'text-blue-100' : 'text-gray-500'
+                }`}
+              >
+                {timeLabel}
+              </Text>
+            ) : null}
+            {renderReceiptTick(item.read)}
+          </View>
+        )}
+      </TouchableOpacity>
+    );
+  }
+
+  // 4. Meme Message
   if (item.content?.startsWith('[MEME]|')) {
     const [, emoji, topText, bottomText, bgColor, textColor] =
       item.content.split('|');
@@ -268,26 +376,30 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
     );
   }
 
-  // 4. Standard Text Bubble
+  // 5. Standard Text Bubble
   return wrapWithWebRow(
     <TouchableOpacity
       activeOpacity={0.85}
       delayLongPress={250}
       onLongPress={handleOpenActions}
       className={`px-4 py-2.5 rounded-2xl max-w-[78%] ${
-        isMe ? 'bg-blue-600 rounded-br-sm' : 'bg-gray-200 rounded-bl-sm'
+        isMe ? 'bg-blue-600 rounded-br-sm' : 'bg-gray-100 rounded-bl-sm'
       }`}
     >
       {renderReplyQuote()}
-      <Text className={isMe ? 'text-white text-base' : 'text-gray-900 text-base'}>
-        {item.content || ''}
+      <Text
+        className={`text-base leading-5 ${
+          isMe ? 'text-white' : 'text-gray-900'
+        }`}
+      >
+        {item.content}
       </Text>
       {(timeLabel || isMe) && (
         <View className="flex-row items-center justify-end mt-1">
           {timeLabel ? (
             <Text
               className={`text-[10px] ${
-                isMe ? 'text-blue-200' : 'text-gray-500'
+                isMe ? 'text-blue-200' : 'text-gray-400'
               }`}
             >
               {timeLabel}
