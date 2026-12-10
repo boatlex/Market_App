@@ -301,6 +301,7 @@ export const createProduct = async (req, res, next) => {
             whatsappNumber,
             category,
             productType,
+            subSubCategory,
             region,
             district,
             location,
@@ -451,7 +452,7 @@ export const createProduct = async (req, res, next) => {
         if (delivery) {
             parsedDelivery = typeof delivery === "string" ? JSON.parse(delivery) : delivery;
         }
-          
+
         const parsedBulkOptions = parseBulkOptions(bulkOptions);
         const hasBulk =
             (allowsBulk === true || allowsBulk === "true") && parsedBulkOptions.length > 0;
@@ -494,6 +495,7 @@ export const createProduct = async (req, res, next) => {
             phoneNumber: cleanPhone,
             whatsappNumber: cleanWhatsapp || undefined,
             productType,
+            subSubCategory: subSubCategory ? String(subSubCategory).trim() : "",
             region,
             district,
             location: location.trim(),
@@ -986,6 +988,7 @@ export const updateProduct = async (req, res, next) => {
             whatsappNumber,
             category,
             productType,
+            subSubCategory,
             region,
             district,
             location,
@@ -1029,7 +1032,7 @@ export const updateProduct = async (req, res, next) => {
         }
 
         // Validate Paystack Promo Payment before uploading/deleting Cloudinary assets
-               // Validate Paystack Promo Payment before uploading/deleting Cloudinary assets
+        // Validate Paystack Promo Payment before uploading/deleting Cloudinary assets
         let verifiedPromoPayment = null;
 
         if (promoTier !== undefined) {
@@ -1182,6 +1185,9 @@ export const updateProduct = async (req, res, next) => {
 
         if (category) product.category = category;
         if (productType) product.productType = productType;
+        if (subSubCategory !== undefined) {
+            product.subSubCategory = subSubCategory ? String(subSubCategory).trim() : "";
+        }
         if (region) product.region = region;
         if (district) product.district = district;
         if (location) product.location = location;
@@ -1206,7 +1212,7 @@ export const updateProduct = async (req, res, next) => {
             product.delivery = typeof delivery === "string" ? JSON.parse(delivery) : delivery;
         }
 
-                if (category) product.category = category;
+        if (category) product.category = category;
         if (productType) product.productType = productType;
 
         if (
@@ -1337,7 +1343,18 @@ export const updateProduct = async (req, res, next) => {
 
 export const getFilteredProducts = async (req, res, next) => {
     try {
-        const { search, region, category, condition, priceMin, priceMax } = req.query;
+        const {
+            search,
+            region,
+            district,
+            category,
+            productType,
+            subSubCategory,
+            unitOfMeasurement,
+            condition,
+            priceMin,
+            priceMax,
+        } = req.query;
 
         // 1. Automatically downgrade expired promos back to standard tier
         const now = new Date();
@@ -1359,22 +1376,52 @@ export const getFilteredProducts = async (req, res, next) => {
         let query = { moderationStatus: "approved" };
 
         if (search) {
-            query.name = { $regex: search, $options: "i" };
+            const escapedSearch = String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            query.$and = query.$and || [];
+            query.$and.push({
+                $or: [
+                    { name: { $regex: escapedSearch, $options: "i" } },
+                    { subSubCategory: { $regex: escapedSearch, $options: "i" } },
+                    { productType: { $regex: escapedSearch, $options: "i" } },
+                ],
+            });
         }
 
         if (region) {
-            query.region = region;
+            query.region = String(region).trim();
+        }
+
+        if (district) {
+            query.district = String(district).trim();
         }
 
         if (category) {
-            query.category = category;
+            query.category = String(category).trim().toLowerCase();
+        }
+
+        if (productType) {
+            query.productType = String(productType).trim().toLowerCase();
+        }
+
+        if (subSubCategory) {
+            query.subSubCategory = String(subSubCategory).trim().toLowerCase();
+        }
+
+        if (unitOfMeasurement) {
+            query["agroFoodDetails.unitOfMeasurement"] = {
+                $regex: String(unitOfMeasurement).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+                $options: "i",
+            };
         }
 
         if (condition) {
-            query.$or = [
-                { condition },
-                { conditions: condition },
-            ];
+            query.$and = query.$and || [];
+            query.$and.push({
+                $or: [
+                    { condition },
+                    { conditions: condition },
+                ],
+            });
         }
 
         if (priceMin || priceMax) {
@@ -1399,6 +1446,7 @@ export const getFilteredProducts = async (req, res, next) => {
         next(error);
     }
 };
+
 
 // ==========================================
 // GET SINGLE PRODUCT BY ID

@@ -68,12 +68,22 @@ const ALL_DETAIL_KEYS = [
     "serviceDetails"
 ];
 const VALID_PRODUCT_CONDITIONS = [
+    // Standard Product Conditions
     "New",
     "Refurbished",
     "Home-used",
     "Used - Like New",
     "Used - Good",
     "Used - Fair",
+
+    // Food Source / Condition Options
+    "Fresh from Farm",
+    "Local",
+    "Imported",
+    "Frozen / Chilled",
+    "Dried / Smoked",
+    "Processed / Packaged",
+    "Organic / Chemical-Free",
 ];
 
 const productSchema = new mongoose.Schema({
@@ -140,6 +150,12 @@ const productSchema = new mongoose.Schema({
         required: true,
         trim: true,
         lowercase: true
+    },
+    subSubCategory: {
+        type: String,
+        trim: true,
+        lowercase: true,
+        default: ""
     },
     region: {
         type: String,
@@ -400,23 +416,51 @@ productSchema.pre("validate", function () {
     }
 });
 
-// 1. Existing text index remains for keyword inputs
-productSchema.index({ name: "text", description: "text" }, { weights: { name: 10, description: 5 } });
+// 1. Update text index to include subSubCategory for keyword searches
+productSchema.index(
+    { name: "text", subSubCategory: "text", description: "text" },
+    { weights: { name: 10, subSubCategory: 8, description: 5 } }
+);
 
 // 2. PRIMARY COMBINED AD FEED FILTER
 productSchema.index({ isAvailable: 1, region: 1, district: 1, category: 1, createdAt: -1 });
 
-// 3. SPECIALIZED SPARE COMBINED INDEX
-productSchema.index({ isAvailable: 1, category: 1, productType: 1, createdAt: -1 });
+// 3. SPECIALIZED CATEGORY -> SUBCATEGORY -> SUB-SUBCATEGORY INDEX
+productSchema.index({
+    isAvailable: 1,
+    category: 1,
+    productType: 1,
+    subSubCategory: 1,
+    createdAt: -1,
+});
 
-// 4. PRICE RANGE SPECIFIC QUERY SCANNING
+// 4. FOODS MEASUREMENT & ORGANIC FILTERING INDEX
+productSchema.index({
+    isAvailable: 1,
+    category: 1,
+    productType: 1,
+    "agroFoodDetails.unitOfMeasurement": 1,
+    createdAt: -1,
+});
+
+// 5. PRICE RANGE SPECIFIC QUERY SCANNING
 productSchema.index({ isAvailable: 1, price: 1, createdAt: -1 });
 
-// 5. CAR FILTERING INDEX
-productSchema.index({ isAvailable: 1, category: 1, "carDetails.fuelType": 1, "carDetails.yearOfManufacture": -1 });
+// 6. CAR FILTERING INDEX
+productSchema.index({
+    isAvailable: 1,
+    category: 1,
+    "carDetails.fuelType": 1,
+    "carDetails.yearOfManufacture": -1,
+});
 
-// 6. PROPERTY FILTERING INDEX
-productSchema.index({ isAvailable: 1, category: 1, "propertyDetails.listingType": 1, "propertyDetails.bedrooms": 1 });
+// 7. PROPERTY FILTERING INDEX
+productSchema.index({
+    isAvailable: 1,
+    category: 1,
+    "propertyDetails.listingType": 1,
+    "propertyDetails.bedrooms": 1,
+});
 
 productSchema.index({ region: 1, district: 1 });
 
