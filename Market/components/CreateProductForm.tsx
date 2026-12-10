@@ -19,6 +19,9 @@ import {
     SUB_CATEGORIES_BY_CATEGORY,
     getActiveDetailKey,
     ProductDetailKey,
+    SUB_SUB_CATEGORIES_BY_SUBCATEGORY,
+    GHANA_FOOD_MEASUREMENTS,
+    FOOD_CONDITIONS,
 } from '../constants/products';
 import { PaystackCheckoutModal } from './promo/PaystackCheckoutModal';
 
@@ -55,6 +58,8 @@ const CreateProductForm = ({
     const { payForPromo, isProcessing, checkoutUrl, verifyAndComplete, closeCheckout } =
         usePaystackPromo();
 
+    const [showSubSubCategoryModal, setShowSubSubCategoryModal] = useState(false);
+    const [showFoodUnitModal, setShowFoodUnitModal] = useState(false);
     const [showRegionModal, setShowRegionModal] = useState(false);
     const [showCategoryModal, setShowCategoryModal] = useState(false);
     const [showConditionModal, setShowConditionModal] = useState(false);
@@ -77,6 +82,7 @@ const CreateProductForm = ({
         whatsappNumber: string;
         category: string;
         productType: string;
+        subSubCategory: string;
         condition: string;
         conditions: string[];
         region: string;
@@ -100,6 +106,7 @@ const CreateProductForm = ({
         whatsappNumber: '',
         category: '',
         productType: '',
+        subSubCategory: '',
         condition: '',
         conditions: [],
         region: '',
@@ -197,6 +204,7 @@ const CreateProductForm = ({
                 whatsappNumber: editingProduct.whatsappNumber || '',
                 category: editingProduct.category || '',
                 productType: editingProduct.productType || '',
+                subSubCategory: editingProduct.subsubCategory || '',
                 condition: editingProduct.condition || existingConditions[0] || '',
                 conditions: existingConditions,
                 region: editingProduct.region || '',
@@ -243,6 +251,7 @@ const CreateProductForm = ({
             whatsappNumber: '',
             category: '',
             productType: '',
+            subSubCategory: '',
             condition: '',
             conditions: [],
             region: '',
@@ -445,14 +454,14 @@ const CreateProductForm = ({
                 showNotice(
                     'Submitted',
                     res?.message ||
-                        'Product updated and submitted for admin review before publishing.'
+                    'Product updated and submitted for admin review before publishing.'
                 );
             } else {
                 const res = await createProductAsync(payload as any);
                 showNotice(
                     'Submitted',
                     res?.message ||
-                        'Product submitted and is pending admin review before publishing.'
+                    'Product submitted and is pending admin review before publishing.'
                 );
             }
 
@@ -499,6 +508,8 @@ const CreateProductForm = ({
                     setShowConditionModal={setShowConditionModal}
                     setShowRegionModal={setShowRegionModal}
                     setShowDistrictModal={setShowDistrictModal}
+                    setShowSubSubCategoryModal={setShowSubSubCategoryModal}
+                    setShowFoodUnitModal={setShowFoodUnitModal}
                     handleSubmit={handleSubmit}
                     isSubmitting={isSubmitting}
                     isEditing={isEditing}
@@ -579,15 +590,63 @@ const CreateProductForm = ({
 
             <FlatListPickerModal
                 visible={showConditionModal}
-                title="Select Condition"
-                data={PRODUCT_CONDITIONS}
+                title={formData.category === 'Foods' ? 'Select Food Source / State' : 'Select Condition'}
+                data={
+                    formData.category === 'Foods'
+                        ? [...FOOD_CONDITIONS]
+                        : [...PRODUCT_CONDITIONS]
+                }
                 selectedValue={formData.condition}
-                onSelect={(val) => {
-                    handleInputChange('condition', val);
+                onSelect={(val: string) => {
+                    setFormData((prev) => ({
+                        ...prev,
+                        condition: val,
+                        conditions: [val],
+                    }));
                     setShowConditionModal(false);
                 }}
                 onClose={() => setShowConditionModal(false)}
             />
+
+            {/* Sub-Sub-Category Picker Modal */}
+            <FlatListPickerModal
+                visible={showSubSubCategoryModal}
+                title={`Select ${formData.productType || 'Item'} Type`}
+                data={SUB_SUB_CATEGORIES_BY_SUBCATEGORY[formData.productType] || []}
+                selectedValue={formData.subSubCategory}
+                onSelect={(val: string) => {
+                    setFormData((prev) => ({ ...prev, subSubCategory: val }));
+                    setShowSubSubCategoryModal(false);
+                }}
+                onClose={() => setShowSubSubCategoryModal(false)}
+            />
+
+            {/* Ghana Food Local Measurement Picker Modal */}
+            <FlatListPickerModal
+                visible={showFoodUnitModal}
+                title="Select Ghana Local Measurement"
+                data={[...GHANA_FOOD_MEASUREMENTS]}
+                selectedValue={formData.subschemaDetails?.unitOfMeasurement || ''}
+                onSelect={(selectedUnit: string) => {
+                    setFormData((prev) => ({
+                        ...prev,
+                        subschemaDetails: {
+                            ...prev.subschemaDetails,
+                            unitOfMeasurement: selectedUnit,
+                        },
+                    }));
+                    setFieldErrors((prev) => {
+                        const next = { ...prev };
+                        delete next.unitOfMeasurement;
+                        delete next['subschemaDetails.unitOfMeasurement'];
+                        return next;
+                    });
+                    setShowFoodUnitModal(false);
+                }}
+                onClose={() => setShowFoodUnitModal(false)}
+            />
+
+
 
             {/* Paystack In-App Checkout Modal */}
             <PaystackCheckoutModal

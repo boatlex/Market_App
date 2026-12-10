@@ -11,13 +11,28 @@ export type FuelType = 'Petrol' | 'Diesel' | 'Electric (EV)' | 'Hybrid';
 export type TransmissionType = 'Automatic' | 'Manual';
 export type UserRole = 'user' | 'admin';
 export type PromoTier = 'none' | 'regular' | 'premium';
+export type FoodConditions =
+    | 'Fresh from Farm'
+    | 'Local'
+    | 'Imported'
+    | 'Frozen / Chilled'
+    | 'Dried / Smoked'
+    | 'Processed / Packaged'
+    | 'Organic / Chemical-Free';
+
+
+
 export type ProductCondition =
     | 'New'
     | 'Refurbished'
     | 'Home-used'
     | 'Used - Like New'
     | 'Used - Good'
-    | 'Used - Fair';
+    | 'Used - Fair'
+    |FoodConditions;
+
+
+
 export type PopulatedReportTarget =
     | Product
     | User
@@ -148,7 +163,7 @@ export interface ExpectedSalary {
     currency: string;
 }
 
-export interface JobSeekerProfile extends ModerationFields,PromoFields {
+export interface JobSeekerProfile extends ModerationFields, PromoFields {
     _id: string;
     user: string | User;
     profilePicture?: string;
@@ -507,6 +522,7 @@ export interface Product extends ModerationFields, PromoFields {
     whatsappNumber?: string;
     category: string;
     productType: string;
+    subSubCategory?: string;
     region: string;
     district: string;
     location: string;
@@ -696,23 +712,23 @@ export interface RegionStat {
     districts: DistrictStat[];
 }
 export interface RegionalSummary {
-  totalRegions: number;
-  totalDistricts: number;
-  products: number;
-  availableProducts: number;
-  services: number;
-  availableServices: number;
-  jobs: number;
-  openJobs: number;
-  jobSeekers: number;
-  activeJobSeekers: number;
-  total?: number;
+    totalRegions: number;
+    totalDistricts: number;
+    products: number;
+    availableProducts: number;
+    services: number;
+    availableServices: number;
+    jobs: number;
+    openJobs: number;
+    jobSeekers: number;
+    activeJobSeekers: number;
+    total?: number;
 }
 
 export interface RegionalStatsResponse {
-  success: boolean;
-  summary: RegionalSummary;
-  regions: RegionStat[];
+    success: boolean;
+    summary: RegionalSummary;
+    regions: RegionStat[];
 }
 
 

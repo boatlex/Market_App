@@ -19,6 +19,8 @@ export interface ProductFilters {
   search?: string;
   category?: string;
   productType?: string;
+  subSubCategory?: string;    
+  unitOfMeasurement?: string;
   region?: string;
   district?: string;
   condition?: string;

@@ -3,6 +3,11 @@ import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { FormInput } from '../FormInput';
 import { FuelType, TransmissionType } from '../../types';
+import {
+    GHANA_FOOD_MEASUREMENTS,
+    SUB_SUB_CATEGORIES_BY_SUBCATEGORY,
+} from '../../constants/products';
+
 
 interface CategoryFilterSectionProps {
     tempFilters: any;
@@ -75,6 +80,8 @@ export const CategoryFilterSection: React.FC<CategoryFilterSectionProps> = ({
     const clearCategoryFilters = () => {
         setTempFilters((prev: any) => ({
             ...prev,
+            subSubCategory: '',
+            unitOfMeasurement: '',
             fuelType: '',
             transmission: '',
             maxMileage: '',
@@ -276,6 +283,62 @@ export const CategoryFilterSection: React.FC<CategoryFilterSectionProps> = ({
             </View>
         );
     }
+
+        // FOODS (Sub-Subcategory & Ghanaian Local Measurements)
+    if (normalizedCat === 'foods') {
+        const subSubOptions = tempFilters.productType
+            ? SUB_SUB_CATEGORIES_BY_SUBCATEGORY[tempFilters.productType] || []
+            : [];
+
+        const measurementOptions = GHANA_FOOD_MEASUREMENTS.map((unit) => {
+            const shortLabel = unit.split('(')[0].trim();
+            return { label: shortLabel, value: shortLabel };
+        });
+
+        const hasActive = Boolean(
+            tempFilters.subSubCategory || tempFilters.unitOfMeasurement
+        );
+
+        return (
+            <View className="bg-gray-50 border border-gray-200 rounded-2xl p-4 my-2 space-y-3">
+                <View className="flex-row items-center justify-between">
+                    <View className="flex-row items-center">
+                        <Ionicons name="nutrition-outline" size={18} color="#16a34a" />
+                        <Text className="text-sm font-bold text-gray-900 ml-1.5">
+                            Food & Measurement Filters
+                        </Text>
+                    </View>
+                    {hasActive && (
+                        <TouchableOpacity onPress={clearCategoryFilters}>
+                            <Text className="text-xs font-semibold text-red-500">
+                                Clear Filters
+                            </Text>
+                        </TouchableOpacity>
+                    )}
+                </View>
+
+                {subSubOptions.length > 0 && (
+                    <ChipSelector
+                        label={`Specific ${tempFilters.productType} Type`}
+                        options={subSubOptions.map((item) => ({
+                            label: item,
+                            value: item,
+                        }))}
+                        value={tempFilters.subSubCategory}
+                        onToggle={(v) => toggleChipValue('subSubCategory', v)}
+                    />
+                )}
+
+                <ChipSelector
+                    label="Ghana Local & Standard Units"
+                    options={measurementOptions}
+                    value={tempFilters.unitOfMeasurement}
+                    onToggle={(v) => toggleChipValue('unitOfMeasurement', v)}
+                />
+            </View>
+        );
+    }
+
 
     // 3. ELECTRONICS, PHONES & TABLETS
     if (normalizedCat.includes('electronic') || normalizedCat.includes('phone')) {

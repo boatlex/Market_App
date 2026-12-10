@@ -23,6 +23,7 @@ import { useTrackContactClick } from '../../hooks/useTrackContactClick'
 import { ProductSpecificationsCard } from '../../components/product/ProductSpecificationsCard';
 import { formatProductPrice } from '../../components/ProductCard'
 import { BulkOrderModal, BulkOptionItem } from '../../components/product/BulkOrderModal';
+import { formatDate } from '../../lib/utils'
 
 
 // const { width } = Dimensions.get("window")
@@ -566,6 +567,56 @@ const ProductDetailsScreen = () => {
                 {formatProductPrice(product)}
               </Text>
             </View>
+
+                           {/* Price (Supports Fixed Price, Price Range, and Contact for Price) */}
+            <View className="mb-5">
+              <Text
+                className={`text-3xl font-black ${
+                  product.priceType === 'contact' ? 'text-teal-700' : 'text-green-600'
+                }`}
+              >
+                {formatProductPrice(product)}
+              </Text>
+
+              {/* Full Local Measurement & Food Details Callout */}
+              {product.agroFoodDetails &&
+                (product.agroFoodDetails.unitOfMeasurement ||
+                  product.agroFoodDetails.minimumOrderQuantity ||
+                  product.agroFoodDetails.harvestOrExpiryDate) && (
+                  <View className="mt-3 bg-amber-50/80 border border-amber-200/80 rounded-xl p-3.5 gap-1.5">
+                    {Boolean(product.agroFoodDetails.unitOfMeasurement) && (
+                      <View className="flex-row items-center gap-2">
+                        <Ionicons name="scale-outline" size={16} color="#B45309" />
+                        <Text className="text-amber-900 text-xs font-semibold flex-1">
+                          Unit: {product.agroFoodDetails.unitOfMeasurement}
+                        </Text>
+                      </View>
+                    )}
+
+                    {Boolean(product.agroFoodDetails.minimumOrderQuantity) && (
+                      <View className="flex-row items-center gap-2">
+                        <Ionicons name="basket-outline" size={16} color="#B45309" />
+                        <Text className="text-amber-900 text-xs font-medium flex-1">
+                          Minimum Order: {product.agroFoodDetails.minimumOrderQuantity}{' '}
+                          {product.agroFoodDetails.unitOfMeasurement
+                            ? product.agroFoodDetails.unitOfMeasurement.split('(')[0].trim()
+                            : 'unit(s)'}
+                        </Text>
+                      </View>
+                    )}
+
+                  {Boolean(product.agroFoodDetails.harvestOrExpiryDate) && (
+                    <View className="flex-row items-center gap-2">
+                      <Ionicons name="time-outline" size={16} color="#B45309" />
+                      <Text className="text-amber-900 text-xs font-medium flex-1">
+                        Harvest / Best Before: {formatDate(product.agroFoodDetails.harvestOrExpiryDate)}
+                      </Text>
+                    </View>
+                  )}
+                  </View>
+                )}
+            </View>
+
 
             {/* Seller Info & Follow Button (Renders for non-owners) */}
             {!owner && Boolean(targetSellerId) && (

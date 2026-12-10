@@ -58,11 +58,18 @@ export const capitalizeFirstLetter = (text: string) => {
    return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 }
 
+export const formatDate = (dateString?: string) => {
+  if (!dateString) return '';
+  const date = new Date(dateString);
+  if (Number.isNaN(date.getTime())) return '';
 
-export const formatDate =(dateString:string)=>{
-    const date = new Date(dateString)
-    return date.toLocaleDateString("en-US",{month:"short", day:"numeric", year:"numeric"})
-}
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+};
+
 export const formatMessageTime = (dateString?: string) => {
   if (!dateString) return '';
   const date = new Date(dateString);

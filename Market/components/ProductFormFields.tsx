@@ -18,8 +18,10 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { FormInput } from './FormInput';
 import { FormDropdown } from './FormDropdown';
-import { ProductDetailKey, PRODUCT_CONDITIONS,  isBulkEligible,
-    DEFAULT_BULK_QUANTITIES, } from '../constants/products';
+import {
+    ProductDetailKey, PRODUCT_CONDITIONS, isBulkEligible,
+    DEFAULT_BULK_QUANTITIES,
+} from '../constants/products';
 import { CategorySubschemaFields } from './product/CategorySubSchemaFields';
 
 interface ProductFormFieldsProps {
@@ -37,6 +39,8 @@ interface ProductFormFieldsProps {
     setShowConditionModal: (show: boolean) => void;
     setShowRegionModal: (show: boolean) => void;
     setShowDistrictModal: (show: boolean) => void;
+    setShowSubSubCategoryModal: (show: boolean) => void;
+    setShowFoodUnitModal: (show: boolean) => void;
     handleSubmit: () => Promise<void>;
     isSubmitting: boolean;
     isEditing: boolean;
@@ -75,6 +79,8 @@ export const ProductFormFields = ({
     setShowConditionModal,
     setShowRegionModal,
     setShowDistrictModal,
+    setShowSubSubCategoryModal,
+    setShowFoodUnitModal,
     handleSubmit,
     isSubmitting,
     isEditing,
@@ -89,14 +95,15 @@ export const ProductFormFields = ({
     validationErrors = [],
     clearValidationErrors,
 
-     promoSection,
+    promoSection,
     isPromoBlocked = false,
     promoBlockedAmount = 0,
 }: ProductFormFieldsProps) => {
     const [keyboardHeight, setKeyboardHeight] = useState(0);
-   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+    const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
     const fieldPositions = useRef<Record<string, number>>({});
 
+    const isFoodCategory = formData.category === 'Foods';
     const isEnterprise = formData.category === 'Enterprise';
     const currentPriceType: 'fixed' | 'range' | 'contact' = formData.priceType || 'fixed';
 
@@ -345,6 +352,26 @@ export const ProductFormFields = ({
                     </ValidatedField>
                 ) : null}
 
+                {/* Ghanaian Local Food Measurement Dropdown (Only for Foods) */}
+                {isFoodCategory ? (
+                    <ValidatedField
+                        fieldKey="unitOfMeasurement"
+                        error={
+                            fieldErrors.unitOfMeasurement ||
+                            fieldErrors['subschemaDetails.unitOfMeasurement']
+                        }
+                        onRegisterY={handleRegisterY}
+                    >
+                        <FormDropdown
+                            label="Unit of Measurement *"
+                            placeholder="Select Unit (e.g., Olonka, Tuber, 50kg Bag, Kufuor Gallon)"
+                            value={formData.subschemaDetails?.unitOfMeasurement || ''}
+                            onPress={() => setShowFoodUnitModal(true)}
+                        />
+                    </ValidatedField>
+                ) : null}
+
+
                 {/* Dynamic Category & Sub-Category Specifications */}
                 <ValidatedField
                     fieldKey="listingType"
@@ -355,6 +382,7 @@ export const ProductFormFields = ({
                         activeDetailKey={activeDetailKey}
                         details={formData.subschemaDetails || {}}
                         onChange={handleDetailChange}
+                        category={formData.category}
                     />
                 </ValidatedField>
 
@@ -380,16 +408,14 @@ export const ProductFormFields = ({
                                             key={cond}
                                             onPress={() => toggleEnterpriseCondition(cond)}
                                             activeOpacity={0.75}
-                                            className={`px-3 py-1.5 rounded-full border ${
-                                                isSelected
+                                            className={`px-3 py-1.5 rounded-full border ${isSelected
                                                     ? 'bg-gray-900 border-gray-900'
                                                     : 'bg-gray-50 border-gray-300'
-                                            }`}
+                                                }`}
                                         >
                                             <Text
-                                                className={`text-xs font-semibold ${
-                                                    isSelected ? 'text-white' : 'text-gray-700'
-                                                }`}
+                                                className={`text-xs font-semibold ${isSelected ? 'text-white' : 'text-gray-700'
+                                                    }`}
                                             >
                                                 {cond}
                                             </Text>
@@ -400,15 +426,20 @@ export const ProductFormFields = ({
                         </View>
                     ) : (
                         <FormDropdown
-                            label="Condition *"
-                            placeholder="Select Condition"
+                            label={isFoodCategory ? 'Food Source / Condition *' : 'Condition *'}
+                            placeholder={
+                                isFoodCategory
+                                    ? 'e.g., Fresh from Farm, Local, Imported'
+                                    : 'Select Condition'
+                            }
                             value={formData.condition}
                             onPress={() => setShowConditionModal(true)}
                         />
                     )}
                 </ValidatedField>
 
-                            {/* Description */}
+
+                {/* Description */}
                 <ValidatedField
                     fieldKey="description"
                     error={fieldErrors.description}
@@ -444,16 +475,14 @@ export const ProductFormFields = ({
                                             key={opt.value}
                                             onPress={() => handleInputChange('priceType', opt.value)}
                                             activeOpacity={0.75}
-                                            className={`flex-1 py-2.5 px-2 rounded-xl border items-center ${
-                                                active
-                                                    ? 'bg-gray-900 border-gray-900'
-                                                    : 'bg-gray-50 border-gray-200'
-                                            }`}
+                                            className={`flex-1 py-2.5 px-2 rounded-xl border items-center ${active
+                                                ? 'bg-gray-900 border-gray-900'
+                                                : 'bg-gray-50 border-gray-200'
+                                                }`}
                                         >
                                             <Text
-                                                className={`text-xs font-semibold ${
-                                                    active ? 'text-white' : 'text-gray-700'
-                                                }`}
+                                                className={`text-xs font-semibold ${active ? 'text-white' : 'text-gray-700'
+                                                    }`}
                                             >
                                                 {opt.label}
                                             </Text>
@@ -497,7 +526,7 @@ export const ProductFormFields = ({
                     </View>
                 </ValidatedField>
 
-                
+
 
                 {/* Bulk / Wholesale Options */}
                 {canSellInBulk && (
@@ -537,18 +566,16 @@ export const ProductFormFields = ({
                                                 <TouchableOpacity
                                                     key={qty}
                                                     onPress={() => togglePresetQuantity(qty)}
-                                                    className={`px-3 py-1.5 rounded-full border ${
-                                                        active
-                                                            ? 'bg-amber-600 border-amber-600'
-                                                            : 'bg-white border-gray-300'
-                                                    }`}
+                                                    className={`px-3 py-1.5 rounded-full border ${active
+                                                        ? 'bg-amber-600 border-amber-600'
+                                                        : 'bg-white border-gray-300'
+                                                        }`}
                                                 >
                                                     <Text
-                                                        className={`text-xs font-bold ${
-                                                            active
-                                                                ? 'text-white'
-                                                                : 'text-gray-700'
-                                                        }`}
+                                                        className={`text-xs font-bold ${active
+                                                            ? 'text-white'
+                                                            : 'text-gray-700'
+                                                            }`}
                                                     >
                                                         {qty} pcs
                                                     </Text>
@@ -582,7 +609,7 @@ export const ProductFormFields = ({
                                                     label="Qty (Pieces)"
                                                     placeholder="e.g., 12"
                                                     keyboardType="numeric"
-                                                                                                       value={row.quantity ? String(row.quantity) : ''}
+                                                    value={row.quantity ? String(row.quantity) : ''}
                                                     onChangeText={(val) =>
                                                         updateBulkRow(idx, 'quantity', val)
                                                     }
@@ -779,7 +806,7 @@ export const ProductFormFields = ({
                                     label="From (Days)"
                                     placeholder="e.g., 1"
                                     keyboardType="numeric"
-                                                                       value={formData.deliveryFrom}
+                                    value={formData.deliveryFrom}
                                     onChangeText={(text) =>
                                         handleInputChange('deliveryFrom', text)
                                     }
@@ -806,13 +833,12 @@ export const ProductFormFields = ({
                     onPress={handleSubmit}
                     disabled={isSubmitting}
                     activeOpacity={0.85}
-                    className={`mt-4 py-4 rounded-2xl items-center justify-center flex-row ${
-                        isPromoBlocked
-                            ? 'bg-amber-600'
-                            : isSubmitting
-                              ? 'bg-gray-400'
-                              : 'bg-gray-900'
-                    }`}
+                    className={`mt-4 py-4 rounded-2xl items-center justify-center flex-row ${isPromoBlocked
+                        ? 'bg-amber-600'
+                        : isSubmitting
+                            ? 'bg-gray-400'
+                            : 'bg-gray-900'
+                        }`}
                 >
                     {isSubmitting ? (
                         <ActivityIndicator color="#FFFFFF" />
@@ -821,8 +847,8 @@ export const ProductFormFields = ({
                             {isPromoBlocked
                                 ? `Pay GHS ${promoBlockedAmount} to Post`
                                 : isEditing
-                                  ? 'Save Changes'
-                                  : 'Post Listing'}
+                                    ? 'Save Changes'
+                                    : 'Post Listing'}
                         </Text>
                     )}
                 </TouchableOpacity>

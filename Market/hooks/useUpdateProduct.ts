@@ -25,6 +25,7 @@ export interface UpdateProductVariables extends ProductSubschemaFields {
     whatsappNumber?: string;
     category?: string;
     productType?: string;
+    subSubCategory?: string;
     condition?: string;
     conditions?: string[];
     region?: string;
@@ -69,6 +70,9 @@ export const useUpdateProduct = () => {
             }
             if (data.category) formData.append("category", data.category);
             if (data.productType) formData.append("productType", data.productType);
+             if (data.subSubCategory !== undefined) {
+                formData.append("subSubCategory", data.subSubCategory);
+            }
             if (data.condition) formData.append("condition", data.condition);
             if (data.conditions && data.conditions.length > 0) {
                 formData.append("conditions", JSON.stringify(data.conditions));
@@ -109,7 +113,7 @@ export const useUpdateProduct = () => {
                 formData.append("delivery", JSON.stringify(data.delivery));
             }
 
-                // Bulk / Wholesale Options
+            // Bulk / Wholesale Options
             if (data.allowsBulk && data.bulkOptions && data.bulkOptions.length > 0) {
                 formData.append("allowsBulk", "true");
                 formData.append("bulkOptions", JSON.stringify(data.bulkOptions));

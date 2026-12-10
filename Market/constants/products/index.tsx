@@ -122,6 +122,16 @@ export const GHANA_DISTRICTS_BY_REGION: Record<string, string[]> = {
 };
 
 export const PRODUCT_CONDITIONS = ['New', 'Refurbished', 'Home-used', 'Used - Like New', 'Used - Good', 'Used - Fair'] as const;
+export const FOOD_CONDITIONS = [
+    'Fresh from Farm',
+    'Local',
+    'Imported',
+    'Frozen / Chilled',
+    'Dried / Smoked',
+    'Processed / Packaged',
+    'Organic / Chemical-Free'
+] as const;
+
 
 export const PRODUCT_CATEGORIES = [
     "Electronics",
@@ -133,7 +143,8 @@ export const PRODUCT_CATEGORIES = [
     "Fashion & Beauty",
     "Health & Wellness",
     "Pets & Animals",
-    "Agriculture & Food",
+    "Agriculture",
+    "Foods",
     "Babies & Kids Items",
     "Sports, Arts & Outdoors",
     "Enterprise",
@@ -157,7 +168,7 @@ export const LISTING_PRODUCT_CATEGORIES = PRODUCT_CATEGORIES.filter(
 export type Category = typeof PRODUCT_CATEGORIES[number];
 
 export const SUB_CATEGORIES_BY_CATEGORY: Partial<
-  Record<(typeof PRODUCT_CATEGORIES)[number], string[]>
+    Record<(typeof PRODUCT_CATEGORIES)[number], string[]>
 > = {
     "Electronics": [
         "Laptops & Computers", "TVs & Smart Displays", "Audio & Sound Systems",
@@ -200,9 +211,14 @@ export const SUB_CATEGORIES_BY_CATEGORY: Partial<
         "Dogs & Puppies", "Cats & Kittens", "Birds & Poultry",
         "Pet Food & Nutrition", "Pet Accessories & Cages", "Veterinary Supplies"
     ],
-    "Agriculture & Food": [
+    "Agriculture": [
         "Farm Machinery & Tractors", "Livestock & Poultry", "Seeds & Fertilizers",
-        "Fresh Food & Groceries", "Wholesale Agro Commodities"
+        "Wholesale Agro Commodities"
+    ],
+    "Foods": [
+        "Vegetables", "Fruits", "Legumes,Pulses & Nuts",
+        "Cereals & Grains", "Starchy Roots, Tubers, & Plantain",
+         "Animal Source Foods", "Oils & Spices",
     ],
     "Babies & Kids Items": [
         "Children's Clothing", "Children's Shoes", "Toys & Games",
@@ -231,6 +247,107 @@ export const SUB_CATEGORIES_BY_CATEGORY: Partial<
     ]
 };
 
+export const SUB_SUB_CATEGORIES_BY_SUBCATEGORY: Record<string, string[]> = {
+    // Foods Sub-subcategories
+    "Vegetables": [
+        "Tomatoes",
+        "Onions & Shallots",
+        "Peppers (Chili, Bell, Scotch Bonnet)",
+        "Leafy Greens (Kontomire, Ayoyo, Cabbage)",
+        "Okra & Garden Eggs",
+        "Carrots, Cucumber & Lettuce",
+        "Other Vegetables"
+    ],
+    "Fruits": [
+        "Oranges, Lemons & Citrus",
+        "Bananas & Pineapple",
+        "Mangoes & Pawpaw",
+        "Watermelon",
+        "Avocado (Pear)",
+        "Apples, Grapes & Berries",
+        "Coconut",
+        "Other Fruits"
+    ],
+    "Legumes,Pulses & Nuts": [
+        "Groundnuts (Peanuts)",
+        "Cowpeas (Black-Eyed Peas / Beans)",
+        "Bambara Beans",
+        "Soybeans",
+        "Cashew Nuts",
+        "Tiger Nuts (Atadwe)",
+        "Agushie (Melon Seeds)",
+        "Other Legumes & Nuts"
+    ],
+    "Cereals & Grains": [
+        "Maize (White & Yellow)",
+        "Rice (Local & Perfumed)",
+        "Millet",
+        "Sorghum (Guinea Corn)",
+        "Oats & Wheat",
+        "Other Grains"
+    ],
+    "Starchy Roots, Tubers, & Plantain": [
+        "Yam (Pona, Laribako, Water Yam)",
+        "Cassava",
+        "Plantain (Apentu, Apem)",
+        "Cocoyam & Taro",
+        "Sweet Potatoes & Irish Potatoes",
+        "Other Roots & Tubers"
+    ],
+
+    "Animal Source Foods": [
+        "Fresh & Frozen Meat (Beef, Goat, Mutton, Pork)",
+        "Poultry Meat (Chicken, Guinea Fowl, Turkey)",
+        "Fresh & Smoked Fish (Tilapia, Catfish, Mackerel, Herring)",
+        "Seafood & Shellfish (Crabs, Prawns, Snails)",
+        "Eggs (Chicken & Guinea Fowl Eggs)",
+        "Dairy Products (Fresh Milk, Wagashi / Cheese, Yogurt)",
+        "Honey & Bee Products",
+        "Other Animal Source Foods"
+    ],
+        "Oils & Spices": [
+        "Palm Oil (Red Oil / Zomi)",
+        "Coconut Oil & Palm Kernel Oil",
+        "Groundnut Oil & Vegetable Cooking Oils",
+        "Edible Shea Butter",
+        "Ginger, Garlic & Turmeric",
+        "Dry Pepper, Shito & Chili Powders",
+        "Local Spices & Herbs (Dawadawa, Prekese, Anise, Cloves)",
+        "Salt, Seasoning Cubes & Natural Condiments",
+        "Other Oils & Spices"
+    ],
+
+    // Optional: Agriculture Sub-subcategories
+    "Farm Machinery & Tractors": [
+        "Tractors & Tillers",
+        "Harvesters & Threshers",
+        "Irrigation Pumps & Pipes",
+        "Sprayers & Ploughs"
+    ],
+    "Livestock & Poultry": [
+        "Day-Old Chicks & Broilers",
+        "Layers & Guinea Fowl",
+        "Cattle, Goats & Sheep",
+        "Pigs & Rabbits",
+        "Fish Fingerlings (Catfish, Tilapia)"
+    ],
+    "Seeds & Fertilizers": [
+        "Vegetable & Crop Seeds",
+        "Cocoa, Cashew & Oil Palm Seedlings",
+        "NPK & Chemical Fertilizers",
+        "Organic Compost & Manure",
+        "Weedicides & Pesticides"
+    ],
+    "Wholesale Agro Commodities": [
+        "Raw Cocoa Beans",
+        "Raw Cashew Nuts",
+        "Shea Nuts & Raw Shea Butter",
+        "Palm Kernel & Crude Palm Oil",
+        "Bulk Grains & Tubers"
+    ]
+};
+
+
 
 
 export const CATEGORY_CONFIG: Record<
@@ -245,7 +362,8 @@ export const CATEGORY_CONFIG: Record<
     "Home, Furniture & Appliances": { icon: "bed-outline", color: "#0891b2", bgColor: "bg-cyan-50" },
     "Fashion & Beauty": { icon: "shirt-outline", color: "#db2777", bgColor: "bg-pink-50" },
     "Pets & Animals": { icon: "paw-outline", color: "#b45309", bgColor: "bg-amber-50" },
-    "Agriculture & Food": { icon: "leaf-outline", color: "#15803d", bgColor: "bg-green-50" },
+    "Agriculture": { icon: "leaf-outline", color: "#15803d", bgColor: "bg-green-50" },
+    "Foods": { icon: "nutrition-outline", color: "#ea580c", bgColor: "bg-orange-50" },
     "Babies & Kids Items": { icon: "balloon-outline", color: "#06b6d4", bgColor: "bg-cyan-50" },
     "Sports, Arts & Outdoors": { icon: "football-outline", color: "#ea580c", bgColor: "bg-orange-50" },
 
@@ -333,12 +451,20 @@ export const SUBCATEGORY_TO_DETAIL_KEY: Record<string, ProductDetailKey> = {
     'pet accessories & cages': 'petSupplyDetails',
     'veterinary supplies': 'petSupplyDetails',
 
-    // Agriculture & Food
+    // Agriculture
     'farm machinery & tractors': 'heavyEquipmentDetails',
     'livestock & poultry': 'agroFoodDetails',
     'seeds & fertilizers': 'agroFoodDetails',
-    'fresh food & groceries': 'agroFoodDetails',
     'wholesale agro commodities': 'agroFoodDetails',
+
+    // Foods
+    'vegetables': 'agroFoodDetails',
+    'fruits': 'agroFoodDetails',
+    'legumes,pulses & nuts': 'agroFoodDetails',
+    'cereals & grains': 'agroFoodDetails',
+    'starchy roots, tubers, & plantain': 'agroFoodDetails',
+    'animal source foods': 'agroFoodDetails',
+    'oils & spices': 'agroFoodDetails',
 
     // Babies & Kids Items
     "children's clothing": 'clothingDetails',
@@ -355,6 +481,7 @@ export const SUBCATEGORY_TO_DETAIL_KEY: Record<string, ProductDetailKey> = {
     'books & stationery': 'mediaArtDetails',
     'art & collectibles': 'mediaArtDetails',
 };
+
 
 export function getActiveDetailKey(
     category?: string,
@@ -407,3 +534,44 @@ export const isBulkEligible = (category?: string, productType?: string): boolean
     const combined = `${category || ""} ${productType || ""}`.toLowerCase();
     return BULK_ELIGIBLE_KEYWORDS.some((keyword) => combined.includes(keyword));
 };
+
+export const GHANA_FOOD_MEASUREMENTS = [
+    // Local Tins & Containers
+    "Olonka (approx. 2.5 kg / 3 L)",
+    "Margarine Tin / Blue Band Tin (approx. 500 g)",
+    "American Tin (approx. 12–15 kg)",
+    "Tomato Tin / Small Tin (approx. 400 g)",
+    "5-Litre Paint Bucket (Kufuor Gallon / Small Bucket)",
+    "15-Litre / 20-Litre Bucket",
+    "34-Litre Big Bucket / Basin",
+
+    // Sacks & Bags
+    "Mini Sack / Half Bag (25 kg)",
+    "Standard Bag / Sack (50 kg)",
+    "Maxi Bag / Cocoa Sack (100 kg)",
+    "Fertilizer Sack (50 kg)",
+
+    // Liquid Gallons & Bottles (Palm Oil, Coconut Oil, Honey)
+    "Beer Bottle / 625 ml Bottle",
+    "750 ml Bottle",
+    "1.5 Litre Bottle (Voltic Bottle)",
+    "4.5 Litre / 5 Litre Gallon (Small Kufuor Gallon)",
+    "25 Litre Yellow Gallon (Kufuor Gallon)",
+
+    // Produce & Tuber Units
+    "Single Piece / Tuber",
+    "Bunch (Plantain / Banana)",
+    "Finger (Plantain / Banana)",
+    "Heap / Pile (Market Heap)",
+    "Crate (Tomatoes / Eggs — 30 pcs)",
+    "Basket (Tomatoes / Garden Eggs / Pepper)",
+
+    // Standard Metric & Weight Units
+    "Kilogram (kg)",
+    "Gram (g)",
+    "Litre (L)",
+    "Millilitre (ml)",
+    "Pound (lb)",
+    "Pack / Sachet",
+    "Carton / Box"
+] as const;

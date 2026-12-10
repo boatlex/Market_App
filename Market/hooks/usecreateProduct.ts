@@ -30,7 +30,7 @@ import {
     KidsBabyDetails,
     SportsOutdoorDetails,
     MediaArtDetails,
-     BulkOption,
+    BulkOption,
 } from "../types";
 
 interface PickerImage {
@@ -80,6 +80,7 @@ export interface CreateProductVariables extends ProductSubschemaFields {
     whatsappNumber?: string;
     category: string;
     productType: string;
+    subSubCategory?: string;
     region: string;
     district: string;
     location: string;
@@ -154,6 +155,9 @@ export const useCreateProduct = () => {
             }
             formData.append("category", data.category);
             formData.append("productType", data.productType);
+            if (data.subSubCategory) {
+                formData.append("subSubCategory", data.subSubCategory);
+            }
             formData.append("region", data.region);
             formData.append("district", data.district);
             formData.append("location", data.location);
@@ -192,7 +196,7 @@ export const useCreateProduct = () => {
                 formData.append("delivery", JSON.stringify(data.delivery));
             }
 
-                // Bulk / Wholesale Options
+            // Bulk / Wholesale Options
             if (data.allowsBulk && data.bulkOptions && data.bulkOptions.length > 0) {
                 formData.append("allowsBulk", "true");
                 formData.append("bulkOptions", JSON.stringify(data.bulkOptions));

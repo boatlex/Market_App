@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { FormInput } from './FormInput';
 import { FormDropdown } from './FormDropdown';
 import { CategoryFilterSection } from './product/CategoryFilterSection';
+import { SUB_CATEGORIES_BY_CATEGORY } from '../constants/products';
 
 interface FilterModalProps {
     visible: boolean;
@@ -15,6 +16,7 @@ interface FilterModalProps {
     setShowRegionModal: (show: boolean) => void;
     setShowDistrictModal: (show: boolean) => void;
     setShowCategoryModal: (show: boolean) => void;
+    setShowSubCategoryModal: (show: boolean) => void; 
     setShowConditionModal: (show: boolean) => void;
 }
 
@@ -28,9 +30,9 @@ export const FilterModal = ({
     setShowRegionModal,
     setShowDistrictModal,
     setShowCategoryModal,
-    setShowConditionModal
+    setShowSubCategoryModal, 
+    setShowConditionModal,
 }: FilterModalProps) => {
-
     const updateFilterField = (field: string, value: string) => {
         setTempFilters((prev: any) => {
             const updated = { ...prev, [field]: value };
@@ -39,11 +41,16 @@ export const FilterModal = ({
         });
     };
 
+    const subCategories = tempFilters.category
+        ? SUB_CATEGORIES_BY_CATEGORY[
+              tempFilters.category as keyof typeof SUB_CATEGORIES_BY_CATEGORY
+          ] || []
+        : [];
+
     return (
         <Modal visible={visible} animationType="slide" transparent>
             <View className="flex-1 bg-black/50 justify-end">
                 <View className="bg-white rounded-t-3xl h-[85%] p-5">
-
                     {/* Header Controls */}
                     <View className="flex-row justify-between items-center mb-6">
                         <Text className="text-xl font-bold text-black">Filter Marketplace</Text>
@@ -53,7 +60,6 @@ export const FilterModal = ({
                     </View>
 
                     <ScrollView showsVerticalScrollIndicator={false} className="flex-1 space-y-4">
-
                         {/* Budget Filtering Input Wrappers */}
                         <Text className="text-black text-sm font-semibold mb-1">Price Range (GHS)</Text>
                         <View className="flex-row space-x-3 mb-2">
@@ -106,10 +112,28 @@ export const FilterModal = ({
                             onPress={() => setShowCategoryModal(true)}
                         />
 
-                        {/* Item Condition Selector */}
+                        {/* Sub-Category Selector (Appears when Category has Sub-Categories) */}
+                        {subCategories.length > 0 && (
+                            <FormDropdown
+                                label="Sub-Category"
+                                placeholder={`All ${tempFilters.category} Sub-Categories`}
+                                value={tempFilters.productType}
+                                onPress={() => setShowSubCategoryModal(true)}
+                            />
+                        )}
+
+                        {/* Item Condition / Food Source Selector */}
                         <FormDropdown
-                            label="Item Condition"
-                            placeholder="All Conditions"
+                            label={
+                                tempFilters.category === 'Foods'
+                                    ? 'Food Source / State'
+                                    : 'Item Condition'
+                            }
+                            placeholder={
+                                tempFilters.category === 'Foods'
+                                    ? 'All Sources (Fresh from Farm, Local, Imported...)'
+                                    : 'All Conditions'
+                            }
                             value={tempFilters.condition}
                             onPress={() => setShowConditionModal(true)}
                         />
@@ -119,10 +143,9 @@ export const FilterModal = ({
                             tempFilters={tempFilters}
                             setTempFilters={setTempFilters}
                         />
-
                     </ScrollView>
 
-                    {/* Keep your existing Apply / Reset Footer Buttons below here */}
+                    {/* Apply / Reset Footer Buttons */}
                     <View className="flex-row space-x-3 pt-4 border-t border-gray-100">
                         <TouchableOpacity
                             onPress={onResetFilters}
@@ -137,7 +160,6 @@ export const FilterModal = ({
                             <Text className="font-bold text-white">Apply Filters</Text>
                         </TouchableOpacity>
                     </View>
-
                 </View>
             </View>
         </Modal>

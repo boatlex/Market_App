@@ -12,7 +12,9 @@ interface CategorySubschemaFieldsProps {
     activeDetailKey: ProductDetailKey | null;
     details: Record<string, any>;
     onChange: (field: string, value: any) => void;
+    category?: string; 
 }
+
 
 const ChipGroup = ({
     label,
@@ -36,16 +38,14 @@ const ChipGroup = ({
                     <TouchableOpacity
                         key={opt}
                         onPress={() => onSelect(selected ? '' : opt)}
-                        className={`px-3 py-1.5 rounded-full border ${
-                            selected
+                        className={`px-3 py-1.5 rounded-full border ${selected
                                 ? 'bg-gray-900 border-gray-900'
                                 : 'bg-white border-gray-300'
-                        }`}
+                            }`}
                     >
                         <Text
-                            className={`text-[13px] font-medium ${
-                                selected ? 'text-white' : 'text-gray-700'
-                            }`}
+                            className={`text-[13px] font-medium ${selected ? 'text-white' : 'text-gray-700'
+                                }`}
                         >
                             {opt}
                         </Text>
@@ -148,6 +148,7 @@ export const CategorySubschemaFields: React.FC<CategorySubschemaFieldsProps> = (
     activeDetailKey,
     details,
     onChange,
+    category,
 }) => {
     if (!activeDetailKey) return null;
 
@@ -261,7 +262,7 @@ export const CategorySubschemaFields: React.FC<CategorySubschemaFieldsProps> = (
                     </>
                 );
 
-                       case 'computingDetails':
+            case 'computingDetails':
                 return (
                     <>
                         {renderInput('Device Type', 'deviceType', 'e.g., Laptop, Desktop, All-in-One')}
@@ -601,9 +602,34 @@ export const CategorySubschemaFields: React.FC<CategorySubschemaFieldsProps> = (
             case 'agroFoodDetails':
                 return (
                     <>
-                        {renderInput('Commodity Type', 'commodityType', 'e.g., Maize, Yam, Cocoa, Broilers, Fertilizer')}
-                        {renderInput('Unit of Measurement', 'unitOfMeasurement', 'e.g., 50kg Bag, Crate, Per Kg, Per Bird')}
-                        {renderInput('Minimum Order Quantity', 'minimumOrderQuantity', 'e.g., 5', 'numeric')}
+                        {category !== 'Foods' &&
+                            renderInput(
+                                'Commodity Type',
+                                'commodityType',
+                                'e.g., Maize, Yam, Cocoa, Broilers, Fertilizer'
+                            )}
+
+                        {category !== 'Foods' &&
+                            renderInput(
+                                'Unit of Measurement',
+                                'unitOfMeasurement',
+                                'e.g., 50kg Bag, Crate, Per Kg, Per Bird'
+                            )}
+
+                        {renderInput(
+                            'Minimum Order Quantity',
+                            'minimumOrderQuantity',
+                            'e.g., 5',
+                            'numeric'
+                        )}
+
+                        {category === 'Foods' &&
+                            renderInput(
+                                'Harvest / Best Before Date (Optional)',
+                                'harvestOrExpiryDate',
+                                'e.g., Freshly harvested, Dec 2026'
+                            )}
+
                         <ToggleRow
                             label="Organic Produce"
                             value={details.isOrganic}
@@ -611,6 +637,7 @@ export const CategorySubschemaFields: React.FC<CategorySubschemaFieldsProps> = (
                         />
                     </>
                 );
+
 
             case 'kidsBabyDetails':
                 return (

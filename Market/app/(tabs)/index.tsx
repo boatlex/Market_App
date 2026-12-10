@@ -28,8 +28,10 @@ import {
   GHANA_DISTRICTS_BY_REGION,
   PRODUCT_CATEGORIES,
   PRODUCT_CONDITIONS,
+  FOOD_CONDITIONS,
   CATEGORY_CONFIG,
   SUB_CATEGORIES_BY_CATEGORY,
+  SUB_SUB_CATEGORIES_BY_SUBCATEGORY,
 } from '../../constants/products';
 
 const INITIAL_FILTERS: ProductFilters = {
@@ -37,6 +39,8 @@ const INITIAL_FILTERS: ProductFilters = {
   search: '',
   category: '',
   productType: '',
+  subSubCategory: '',
+  unitOfMeasurement: '',
   region: '',
   district: '',
   condition: '',
@@ -74,6 +78,8 @@ const INITIAL_FILTERS: ProductFilters = {
 
 const clearCategorySpecFilters = (base: ProductFilters): ProductFilters => ({
   ...base,
+  subSubCategory: '',
+  unitOfMeasurement: '',
   fuelType: '',
   transmission: '',
   maxMileage: '',
@@ -105,6 +111,7 @@ const HomeScreen = () => {
   const [showSpecialSubModal, setShowSpecialSubModal] = useState(false);
   const [showProductSubModal, setShowProductSubModal] = useState(false);
   const [selectedMainCategory, setSelectedMainCategory] = useState<string>('');
+  const [showFilterSubCategoryModal, setShowFilterSubCategoryModal] = useState(false);
 
   // Query filter states
   const [activeFilters, setActiveFilters] = useState<ProductFilters>(INITIAL_FILTERS);
@@ -120,6 +127,7 @@ const HomeScreen = () => {
 
   const activeSpecFilterCount = useMemo(() => {
     const specKeys: (keyof ProductFilters)[] = [
+      'unitOfMeasurement',
       'fuelType',
       'transmission',
       'maxMileage',
@@ -142,17 +150,25 @@ const HomeScreen = () => {
     return specKeys.reduce((count, key) => (activeFilters[key] ? count + 1 : count), 0);
   }, [activeFilters]);
 
+
+
   const handleInputChange = (field: keyof ProductFilters, value: string) => {
     setTempFilters((prev) => {
       let updated = { ...prev, [field]: value };
       if (field === 'region') updated.district = '';
       if (field === 'category' && prev.category !== value) {
         updated.productType = '';
+        updated.subSubCategory = '';
+        updated.condition = ''; // Reset condition when switching between Foods & other categories
         updated = clearCategorySpecFilters(updated);
+      }
+      if (field === 'productType' && prev.productType !== value) {
+        updated.subSubCategory = '';
       }
       return updated;
     });
   };
+
 
   const handleApplyFilters = () => {
     const cleaned = tempFilters.category
@@ -238,8 +254,8 @@ const HomeScreen = () => {
               >
                 <View
                   className={`w-12 h-12 rounded-2xl items-center justify-center mb-1.5 border ${isSelected
-                      ? 'bg-green-600 border-green-600'
-                      : `${config.bgColor} border-gray-100`
+                    ? 'bg-green-600 border-green-600'
+                    : `${config.bgColor} border-gray-100`
                     }`}
                 >
 
@@ -262,33 +278,85 @@ const HomeScreen = () => {
         />
       </View>
 
-      {/* ACTIVE CATEGORY & SUBCATEGORY PILL */}
+      {/* ACTIVE CATEGORY, SUBCATEGORY & SUB-SUBCATEGORY PILL */}
       {Boolean(activeFilters.category) && (
-        <View className="bg-white border-b border-gray-100 px-4 py-2.5 flex-row items-center justify-between">
-          <View className="flex-row items-center flex-1 mr-2">
-            <Text className="text-xs font-bold text-gray-900" numberOfLines={1}>
-              {activeFilters.category}
-              {activeFilters.productType ? ` • ${activeFilters.productType}` : ''}
-            </Text>
+        <View className="bg-white border-b border-gray-100 px-4 py-2.5">
+          {/* Top Row: Breadcrumb & Clear Button */}
+          <View className="flex-row items-center justify-between">
+            <View className="flex-row items-center flex-1 mr-2">
+              <Text className="text-xs font-bold text-gray-900" numberOfLines={1}>
+                {[
+                  activeFilters.category,
+                  activeFilters.productType,
+                  activeFilters.subSubCategory,
+                ]
+                  .filter(Boolean)
+                  .join(' • ')}
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => {
+                const cleared = clearCategorySpecFilters({
+                  ...activeFilters,
+                  category: '',
+                  productType: '',
+                  subSubCategory: '',
+                });
+                setActiveFilters(cleared);
+                setTempFilters(cleared);
+              }}
+              className="bg-gray-100 px-2.5 py-1 rounded-full"
+            >
+              <Text className="text-[11px] font-semibold text-gray-600">
+                All Categories ✕
+              </Text>
+            </TouchableOpacity>
           </View>
-          <TouchableOpacity
-            onPress={() => {
-              const cleared = clearCategorySpecFilters({
-                ...activeFilters,
-                category: '',
-                productType: '',
-              });
-              setActiveFilters(cleared);
-              setTempFilters(cleared);
-            }}
-            className="bg-gray-100 px-2.5 py-1 rounded-full"
-          >
-            <Text className="text-[11px] font-semibold text-gray-600">
-              All Categories ✕
-            </Text>
-          </TouchableOpacity>
+
+          {/* Second Row: Horizontal Sub-Subcategory Quick Filter Chips */}
+          {activeFilters.productType &&
+            (SUB_SUB_CATEGORIES_BY_SUBCATEGORY[activeFilters.productType]?.length ?? 0) > 0 && (
+              <FlatList
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                data={SUB_SUB_CATEGORIES_BY_SUBCATEGORY[activeFilters.productType]}
+                keyExtractor={(item) => item}
+                contentContainerStyle={{ gap: 8, paddingTop: 10 }}
+                renderItem={({ item: subSub }) => {
+                  const isSubSubSelected = activeFilters.subSubCategory === subSub;
+                  return (
+                    <TouchableOpacity
+                      activeOpacity={0.75}
+                      onPress={() => {
+                        const nextVal = isSubSubSelected ? '' : subSub;
+                        setActiveFilters((prev) => ({
+                          ...prev,
+                          subSubCategory: nextVal,
+                        }));
+                        setTempFilters((prev) => ({
+                          ...prev,
+                          subSubCategory: nextVal,
+                        }));
+                      }}
+                      className={`px-3 py-1.5 rounded-full border ${isSubSubSelected
+                        ? 'bg-green-600 border-green-600'
+                        : 'bg-gray-50 border-gray-200'
+                        }`}
+                    >
+                      <Text
+                        className={`text-xs font-semibold ${isSubSubSelected ? 'text-white' : 'text-gray-700'
+                          }`}
+                      >
+                        {subSub}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                }}
+              />
+            )}
         </View>
       )}
+
 
       {/* TRENDING CAROUSEL */}
       {!activeFilters.category &&
@@ -422,7 +490,7 @@ const HomeScreen = () => {
             keyExtractor={(item) => item._id}
             ListHeaderComponent={renderHeader}
             contentContainerStyle={{ paddingBottom: 100 }}
-           columnWrapperStyle={{ justifyContent: 'flex-start', gap: 12 }}
+            columnWrapperStyle={{ justifyContent: 'flex-start', gap: 12 }}
             renderItem={({ item }) => (
               <ProductCard
                 item={item}
@@ -482,6 +550,7 @@ const HomeScreen = () => {
           setShowRegionModal={setShowRegionModal}
           setShowDistrictModal={setShowDistrictModal}
           setShowCategoryModal={setShowCategoryModal}
+          setShowSubCategoryModal={setShowFilterSubCategoryModal}
           setShowConditionModal={setShowConditionModal}
         />
 
@@ -548,6 +617,24 @@ const HomeScreen = () => {
           visible={showSpecialSubModal}
           mainCategory={selectedMainCategory}
           onClose={() => setShowSpecialSubModal(false)}
+        />
+
+        <SelectionModal
+          visible={showFilterSubCategoryModal}
+          title={`Select ${tempFilters.category || 'Sub-Category'}`}
+          items={
+            tempFilters.category
+              ? SUB_CATEGORIES_BY_CATEGORY[
+              tempFilters.category as keyof typeof SUB_CATEGORIES_BY_CATEGORY
+              ] || []
+              : []
+          }
+          selectedValue={tempFilters.productType || ''}
+          onSelect={(val) => {
+            handleInputChange('productType', val);
+            setShowFilterSubCategoryModal(false);
+          }}
+          onClose={() => setShowFilterSubCategoryModal(false)}
         />
 
         {/* REGULAR PRODUCT SUBCATEGORY MODAL */}
