@@ -21,6 +21,7 @@ import { RegionStat, DistrictStat } from '../../types';
 import RefreshButton from '../../components/admin/RefreshButton';
 import RegionalSummaryCard from '../../components/admin/RegionalSummaryCard';
 import RegionStatCard from '../../components/admin/RegionalStatsCard';
+import RegionalAnalyticsChart from '../../components/admin/RegionalAnalyticsChart';
 
 type SortMetric = 'total' | 'products' | 'services' | 'jobs' | 'jobSeekers';
 
@@ -32,29 +33,28 @@ const SORT_OPTIONS: { key: SortMetric; label: string }[] = [
   { key: 'jobSeekers', label: 'Job Seekers' },
 ];
 
-// Helper to resolve either active count or all-time count for sorting/filtering
 const getMetricValue = (
   item: RegionStat | DistrictStat,
   metric: SortMetric,
   activeOnly: boolean
 ): number => {
-  if (!activeOnly) return item[metric];
+  if (!activeOnly) return Number(item[metric] ?? 0);
   switch (metric) {
     case 'products':
-      return item.availableProducts;
+      return Number(item.availableProducts ?? 0);
     case 'services':
-      return item.availableServices;
+      return Number(item.availableServices ?? 0);
     case 'jobs':
-      return item.openJobs;
+      return Number(item.openJobs ?? 0);
     case 'jobSeekers':
-      return item.activeJobSeekers;
+      return Number(item.activeJobSeekers ?? 0);
     case 'total':
     default:
       return (
-        item.availableProducts +
-        item.availableServices +
-        item.openJobs +
-        item.activeJobSeekers
+        Number(item.availableProducts ?? 0) +
+        Number(item.availableServices ?? 0) +
+        Number(item.openJobs ?? 0) +
+        Number(item.activeJobSeekers ?? 0)
       );
   }
 };
@@ -69,22 +69,132 @@ export default function RegionalStatsScreen() {
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<SortMetric>('total');
   const [activeOnly, setActiveOnly] = useState(false);
+  const [showChart, setShowChart] = useState(true);
   const [expandedRegions, setExpandedRegions] = useState<Record<string, boolean>>({});
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const { data, isLoading, isError, refetch } = useAdminRegionalStats();
 
+  const { rawRegions, summaryData } = useMemo(() => {
+    const payload = (data as any)?.data ?? data;
+    if (!payload) {
+      return { rawRegions: [] as RegionStat[], summaryData: null };
+    }
+
+    if (Array.isArray(payload.regions)) {
+      return {
+        rawRegions: payload.regions as RegionStat[],
+        summaryData: payload.summary ?? null,
+      };
+    }
+
+    const regionMap = new Map<string, RegionStat>();
+
+    const getOrCreateRegion = (rawName: any): RegionStat => {
+      const name =
+        typeof rawName === 'string' && rawName.trim().length > 0
+          ? rawName.trim()
+          : 'Unspecified';
+
+      if (!regionMap.has(name)) {
+        regionMap.set(name, {
+          region: name,
+          total: 0,
+          products: 0,
+          availableProducts: 0,
+          services: 0,
+          availableServices: 0,
+          jobs: 0,
+          openJobs: 0,
+          jobSeekers: 0,
+          activeJobSeekers: 0,
+          districts: [],
+        } as RegionStat);
+      }
+      return regionMap.get(name)!;
+    };
+
+    const productsArr = Array.isArray(payload.productsByRegion) ? payload.productsByRegion : [];
+    const providersArr = Array.isArray(payload.providersByRegion) ? payload.providersByRegion : [];
+    const jobsArr = Array.isArray(payload.jobsByRegion) ? payload.jobsByRegion : [];
+    const usersArr = Array.isArray(payload.usersByRegion) ? payload.usersByRegion : [];
+
+    productsArr.forEach((entry: any) => {
+      const reg = getOrCreateRegion(entry._id);
+      const count = Number(entry.count ?? 0);
+      reg.products += count;
+      reg.availableProducts += Number(entry.availableCount ?? count);
+    });
+
+    providersArr.forEach((entry: any) => {
+      const reg = getOrCreateRegion(entry._id);
+      const count = Number(entry.count ?? 0);
+      reg.services += count;
+      reg.availableServices += Number(entry.availableCount ?? count);
+    });
+
+    jobsArr.forEach((entry: any) => {
+      const reg = getOrCreateRegion(entry._id);
+      const count = Number(entry.count ?? 0);
+      reg.jobs += count;
+      reg.openJobs += Number(entry.openCount ?? count);
+    });
+
+    usersArr.forEach((entry: any) => {
+      const reg = getOrCreateRegion(entry._id);
+      const count = Number(entry.count ?? 0);
+      reg.jobSeekers += count;
+      reg.activeJobSeekers += Number(entry.activeCount ?? count);
+    });
+
+    const merged = Array.from(regionMap.values()).map((reg) => ({
+      ...reg,
+      total: reg.products + reg.services + reg.jobs + reg.jobSeekers,
+    }));
+
+    const summary = merged.reduce(
+      (acc, r) => {
+        acc.totalRegions += 1;
+        acc.totalProducts += r.products;
+        acc.availableProducts += r.availableProducts;
+        acc.totalServices += r.services;
+        acc.availableServices += r.availableServices;
+        acc.totalJobs += r.jobs;
+        acc.openJobs += r.openJobs;
+        acc.totalJobSeekers += r.jobSeekers;
+        acc.activeJobSeekers += r.activeJobSeekers;
+        acc.totalActivity += r.total;
+        return acc;
+      },
+      {
+        totalRegions: 0,
+        totalDistricts: 0,
+        totalProducts: 0,
+        availableProducts: 0,
+        totalServices: 0,
+        availableServices: 0,
+        totalJobs: 0,
+        openJobs: 0,
+        totalJobSeekers: 0,
+        activeJobSeekers: 0,
+        totalActivity: 0,
+      }
+    );
+
+    return { rawRegions: merged, summaryData: summary };
+  }, [data]);
+
   const filteredRegions = useMemo(() => {
-    const regionsList = (data as any)?.regions ?? (Array.isArray(data) ? data : []);
-    if (!regionsList.length) return [];
+    if (!rawRegions.length) return [];
     const q = search.trim().toLowerCase();
 
-    return regionsList
+    return rawRegions
       .map((region: RegionStat) => {
+        const districtsList = Array.isArray(region.districts) ? region.districts : [];
         const baseDistricts = activeOnly
-          ? region.districts.filter((d) => getMetricValue(d, 'total', true) > 0)
-          : region.districts;
+          ? districtsList.filter((d) => getMetricValue(d, 'total', true) > 0)
+          : districtsList;
 
         const sortedDistricts = [...baseDistricts].sort(
           (a, b) =>
@@ -102,9 +212,9 @@ export default function RegionalStatsScreen() {
           };
         }
 
-        const regionMatches = region.region.toLowerCase().includes(q);
+        const regionMatches = (region.region ?? '').toLowerCase().includes(q);
         const matchingDistricts = sortedDistricts.filter((d) =>
-          d.district.toLowerCase().includes(q)
+          (d.district ?? '').toLowerCase().includes(q)
         );
 
         if (regionMatches) {
@@ -132,7 +242,7 @@ export default function RegionalStatsScreen() {
           getMetricValue(b, sortBy, activeOnly) -
           getMetricValue(a, sortBy, activeOnly)
       );
-  }, [data, search, sortBy, activeOnly]);
+  }, [rawRegions, search, sortBy, activeOnly]);
 
   if (isAuthLoading) {
     return (
@@ -173,7 +283,13 @@ export default function RegionalStatsScreen() {
     }
   };
 
-  const summaryData = (data as any)?.summary;
+
+  {/* National Summary Banner */ }
+  {
+    summaryData && (
+      <RegionalSummaryCard summary={summaryData} activeOnly={activeOnly} />
+    )
+  }
 
   const headerElement = (
     <View className="w-full max-w-2xl self-center px-4 mb-3">
@@ -187,9 +303,45 @@ export default function RegionalStatsScreen() {
         </Text>
       </View>
 
-       {/* National Summary Banner */}
+      {/* National Summary Banner */}
       {data?.summary && (
         <RegionalSummaryCard summary={data.summary} activeOnly={activeOnly} />
+      )}
+
+      {/* Collapsible Regional Chart */}
+      {filteredRegions.length > 0 && (
+        <View className="mb-1">
+          <View className="flex-row justify-end mb-2">
+            <TouchableOpacity
+              onPress={() => setShowChart((prev) => !prev)}
+              activeOpacity={0.75}
+              className="flex-row items-center gap-1.5 bg-white border border-gray-200 px-3 py-1.5 rounded-full"
+            >
+              <Ionicons
+                name={showChart ? 'stats-chart' : 'stats-chart-outline'}
+                size={13}
+                color="#2563EB"
+              />
+              <Text className="text-xs font-bold text-gray-700">
+                {showChart ? 'Hide Graph' : 'Show Graph'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {showChart && (
+            <RegionalAnalyticsChart
+              regions={filteredRegions}
+              sortBy={sortBy}
+              activeOnly={activeOnly}
+              onSelectRegion={(regionName) =>
+                setExpandedRegions((prev) => ({
+                  ...prev,
+                  [regionName]: true,
+                }))
+              }
+            />
+          )}
+        </View>
       )}
 
       {/* Search Bar */}
@@ -340,7 +492,6 @@ export default function RegionalStatsScreen() {
                 />
               </View>
             )}
-
             ListEmptyComponent={
               <View className="w-full max-w-2xl self-center px-4">
                 <View className="py-16 items-center justify-center bg-white rounded-3xl border border-gray-100 shadow-xs">
@@ -364,3 +515,4 @@ export default function RegionalStatsScreen() {
     </SafeScreen>
   );
 }
+

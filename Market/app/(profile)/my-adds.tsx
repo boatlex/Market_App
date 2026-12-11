@@ -19,6 +19,7 @@ import useNotifications from '../../hooks/useNotifications';
 import ProfileMenuDrawer from '../../components/profile/ProfileMenuDrawer';
 import { CreateListingOptionsModal } from '../../components/CreateListingOptionsModal';
 import ModerationStatusBadge from '../../components/common/ModerationStatusBadge';
+import AdsAnalyticsChart from '../../components/profile/AdsAnalyticsChart';
 
 const MyAddsScreen = () => {
   const { user } = useAuth();
@@ -29,6 +30,7 @@ const MyAddsScreen = () => {
 
   const [showCreateOptions, setShowCreateOptions] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [showChart, setShowChart] = useState(true);
 
   const {
     ads: mixedListings,
@@ -86,11 +88,11 @@ const MyAddsScreen = () => {
       typeof item.seller === 'object'
         ? item.seller?._id
         : item.seller ||
-          (typeof item.employer === 'object' ? item.employer?._id : item.employer) ||
-          (typeof item.user === 'object' ? item.user?._id : item.user) ||
-          item.seekerId ||
-          user?._id ||
-          user?.id;
+        (typeof item.employer === 'object' ? item.employer?._id : item.employer) ||
+        (typeof item.user === 'object' ? item.user?._id : item.user) ||
+        item.seekerId ||
+        user?._id ||
+        user?.id;
 
     if (isJobPosting) {
       router.push({
@@ -170,7 +172,7 @@ const MyAddsScreen = () => {
 
     let rawImage: string | null = null;
 
-    
+
     if (isJobPosting) {
       rawImage = item.jobImage || null;
     } else if (isSeekingJob) {
@@ -185,8 +187,8 @@ const MyAddsScreen = () => {
         Array.isArray(item.images) && item.images.length > 0
           ? item.images[0]
           : typeof item.images === 'string'
-          ? item.images
-          : null;
+            ? item.images
+            : null;
     }
 
     const safeImageUri =
@@ -195,18 +197,18 @@ const MyAddsScreen = () => {
     const titleText = isJobPosting
       ? item.title
       : isSeekingJob
-      ? item.professionalHeadline || item.title
-      : isService
-      ? item.businessName || item.name
-      : item.name;
+        ? item.professionalHeadline || item.title
+        : isService
+          ? item.businessName || item.name
+          : item.name;
 
     const subtitleText = isJobPosting
       ? item.companyName
       : isSeekingJob
-      ? `${item.applicantName || 'Job Seeker'}`
-      : isService
-      ? item.serviceType || 'Service Provider'
-      : 'Marketplace Item';
+        ? `${item.applicantName || 'Job Seeker'}`
+        : isService
+          ? item.serviceType || 'Service Provider'
+          : 'Marketplace Item';
 
     let financialMetric = 'Negotiable';
     if (isJobPosting) {
@@ -231,18 +233,18 @@ const MyAddsScreen = () => {
     const isListingActive = isJobPosting
       ? item.isOpen
       : isSeekingJob
-      ? item.isSearchingForJob
-      : isService
-      ? item.availabilityStatus === 'Available'
-      : item.isAvailable;
+        ? item.isSearchingForJob
+        : isService
+          ? item.availabilityStatus === 'Available'
+          : item.isAvailable;
 
     const statusTextLabel = isListingActive
       ? isJobPosting || isSeekingJob
         ? 'Active Pipeline'
         : 'Active Ad'
       : isJobPosting
-      ? 'Closed / Filled'
-      : 'Sold / Invisible';
+        ? 'Closed / Filled'
+        : 'Sold / Invisible';
 
     const isThisItemDeleting = deletingAdId === item._id;
 
@@ -301,34 +303,32 @@ const MyAddsScreen = () => {
                 </Text>
 
                 <View
-                  className={`ml-2 px-1.5 py-0.5 rounded border ${
-                    isJobPosting
+                  className={`ml-2 px-1.5 py-0.5 rounded border ${isJobPosting
                       ? 'bg-purple-50 border-purple-100'
                       : isSeekingJob
-                      ? 'bg-teal-50 border-teal-100'
-                      : isService
-                      ? 'bg-amber-50 border-amber-100'
-                      : 'bg-blue-50 border-blue-100'
-                  }`}
+                        ? 'bg-teal-50 border-teal-100'
+                        : isService
+                          ? 'bg-amber-50 border-amber-100'
+                          : 'bg-blue-50 border-blue-100'
+                    }`}
                 >
                   <Text
-                    className={`text-[9px] font-black tracking-wide ${
-                      isJobPosting
+                    className={`text-[9px] font-black tracking-wide ${isJobPosting
                         ? 'text-purple-600'
                         : isSeekingJob
-                        ? 'text-teal-600'
-                        : isService
-                        ? 'text-amber-600'
-                        : 'text-blue-600'
-                    }`}
+                          ? 'text-teal-600'
+                          : isService
+                            ? 'text-amber-600'
+                            : 'text-blue-600'
+                      }`}
                   >
                     {isJobPosting
                       ? 'HIRING'
                       : isSeekingJob
-                      ? 'SEEKING JOB'
-                      : isService
-                      ? 'SERVICE'
-                      : 'PRODUCT'}
+                        ? 'SEEKING JOB'
+                        : isService
+                          ? 'SERVICE'
+                          : 'PRODUCT'}
                   </Text>
                 </View>
               </View>
@@ -459,6 +459,31 @@ const MyAddsScreen = () => {
           data={mixedListings || []}
           keyExtractor={(item) => String(item._id)}
           renderItem={renderListingCard}
+
+          ListHeaderComponent={
+            mixedListings && mixedListings.length > 0 ? (
+              <View className="w-full max-w-2xl self-center">
+                <View className="flex-row justify-end mb-2">
+                  <TouchableOpacity
+                    onPress={() => setShowChart((prev) => !prev)}
+                    activeOpacity={0.75}
+                    className="flex-row items-center gap-1.5 bg-white border border-gray-200 px-3 py-1.5 rounded-full"
+                  >
+                    <Ionicons
+                      name={showChart ? 'stats-chart' : 'stats-chart-outline'}
+                      size={13}
+                      color="#2563EB"
+                    />
+                    <Text className="text-xs font-bold text-gray-700">
+                      {showChart ? 'Hide Stats' : 'Show Stats'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                {showChart && <AdsAnalyticsChart listings={mixedListings} />}
+              </View>
+            ) : undefined
+          }
           contentContainerStyle={{
             paddingHorizontal: 16,
             paddingTop: 14,
@@ -480,7 +505,7 @@ const MyAddsScreen = () => {
                 <Ionicons name="megaphone-outline" size={30} color="#2563EB" />
               </View>
               <Text className="text-gray-950 font-bold text-base text-center">
-                You haven&apos;t posted any listings yet
+                You have not posted any listings yet
               </Text>
               <Text className="text-gray-500 text-xs text-center mt-1 mb-5">
                 Post a product, service, or job opportunity to reach buyers across Ghana.

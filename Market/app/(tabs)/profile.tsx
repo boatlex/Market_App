@@ -43,8 +43,8 @@ export default function ProfileScreen() {
         {/* Full-Width Top Navigation Bar with justify-between */}
         <View className="w-full border-b border-surface bg-gray-400">
           <View
-            style={{ justifyContent: 'space-between' }}
-            className="w-full max-w-3xl self-center px-6 pb-5 pt-12 md:pt-5 flex-row items-center justify-between"
+           style={{ justifyContent: 'space-between' }}
+            className="w-full  px-6 pb-5 pt-12 md:pt-5 flex-row items-center justify-between"
           >
             {/* Left Group: Back Button & Title */}
             <View className="flex-row items-center flex-1 pr-3">

@@ -14,6 +14,7 @@ import SafeScreen from '../../components/SafeScreen';
 import useNotifications from '../../hooks/useNotifications';
 import ProfileMenuDrawer from '../../components/profile/ProfileMenuDrawer';
 import AdminTabsHeader, { AdminTab } from '../../components/admin/AdminTabsHeader';
+import AdminOverviewChart from '../../components/admin/AdminOverviewChart';
 import {
     useAdminStats,
     useAdminUsers,
@@ -79,7 +80,7 @@ export default function AdminScreen() {
     const [userPage, setUserPage] = useState(1);
     const [userSearch, setUserSearch] = useState('');
     const [isRefreshing, setIsRefreshing] = useState(false);
-
+    const [showChart, setShowChart] = useState(true);
     // 2. Query hooks (must run before any early return)
     const { data: stats, isLoading: isLoadingStats, refetch: refetchStats } = useAdminStats();
 
@@ -515,6 +516,34 @@ export default function AdminScreen() {
                     keyExtractor={(item, index) => item?._id || `${activeTab}-${index}`}
                     renderItem={renderItem}
                     ListHeaderComponent={
+                          <View className="w-full">
+                            {!isLoadingStats && stats && (
+                                <View className="w-full max-w-2xl self-center px-4 mb-1">
+                                    <View className="flex-row justify-end mb-2">
+                                        <TouchableOpacity
+                                            onPress={() => setShowChart((prev) => !prev)}
+                                            activeOpacity={0.75}
+                                            className="flex-row items-center gap-1.5 bg-white border border-gray-200 px-3 py-1.5 rounded-full"
+                                        >
+                                            <Ionicons
+                                                name={showChart ? 'stats-chart' : 'stats-chart-outline'}
+                                                size={13}
+                                                color="#2563EB"
+                                            />
+                                            <Text className="text-xs font-bold text-gray-700">
+                                                {showChart ? 'Hide Graph' : 'Show Graph'}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    </View>
+
+                                    {showChart && (
+                                        <AdminOverviewChart
+                                            stats={stats}
+                                            onSelectTab={(tab) => setActiveTab(tab)}
+                                        />
+                                    )}
+                                </View>
+                            )}
                         <AdminTabsHeader
                             activeTab={activeTab}
                             onSelectTab={setActiveTab}
@@ -571,6 +600,7 @@ export default function AdminScreen() {
                                 setUserPage(1);
                             }}
                         />
+                 </View>
                     }
                     ListFooterComponent={renderListFooter}
                     contentContainerStyle={{ paddingTop: 16, paddingBottom: 140 }}

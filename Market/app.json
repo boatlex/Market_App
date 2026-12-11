@@ -31,8 +31,8 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "image": "./assets/images/Didwa_Logo.png",
+          "imageWidth": 140
         }
       ],
       "@clerk/expo",
