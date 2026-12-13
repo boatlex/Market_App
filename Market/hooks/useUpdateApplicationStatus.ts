@@ -1,11 +1,19 @@
 import { api } from "../lib/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-interface UpdateStatusVariables {
+export interface UpdateStatusVariables {
     applicationId: string;
-    status: 'Pending' | 'Reviewed' | 'Interviewing' | 'Hired' | 'Rejected';
+    status:
+        | 'Pending'
+        | 'Reviewed'
+        | 'Interviewing'
+        | 'Hired'
+        | 'Rejected'
+        | 'Shortlisted'
+        | 'Accepted';
     notesByEmployer?: string;
 }
+
 
 export const useUpdateApplicationStatus = (jobId: string) => {
     const queryClient = useQueryClient();
