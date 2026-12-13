@@ -22,7 +22,7 @@
       "package": "com.alexis_expo.Market"
     },
     "web": {
-      "output": "static",
+      "output": "single",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [

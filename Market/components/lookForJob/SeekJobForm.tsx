@@ -36,6 +36,7 @@ interface FileAttachmentMeta {
     type: string;
     name: string;
     isRemote: boolean;
+    file?: File | Blob
 }
 
 interface SeekJobFormProps {
@@ -71,9 +72,12 @@ const SeekJobForm = ({
     const { user } = useAuth();
     const { mutateAsync, isPending } = useUpsertJobSeekerProfile();
 
-    const promo = usePromoSelection('seekJob');
+       const promo = usePromoSelection('seekJob');
     const { payForPromo, isProcessing, checkoutUrl, verifyAndComplete, closeCheckout } =
-        usePaystackPromo();
+        usePaystackPromo((reference) => {
+            promo.markPromoPaid(reference);
+        });
+
 
     const [educationList, setEducationList] = useState<EducationItem[]>([]);
     const [showAddEducationModal, setShowAddEducationModal] = useState(false);
@@ -257,7 +261,7 @@ const SeekJobForm = ({
         );
     };
 
-    const handleSubmit = async () => {
+        const handleSubmit = async () => {
         if (!formData.professionalHeadline.trim()) {
             showNotice('Missing Information', 'Professional headline is required.');
             return;
@@ -296,6 +300,9 @@ const SeekJobForm = ({
                 .filter((s) => s !== '')
             : [];
 
+        const cleanExpectedSalary =
+            Number(String(formData.expectedSalaryMin ?? '').replace(/,/g, '').trim()) || 0;
+
         const localImageFile = images.find((img) => !img.isRemote);
         const localResumeFile = resumeFile && !resumeFile.isRemote ? resumeFile : undefined;
 
@@ -323,7 +330,7 @@ const SeekJobForm = ({
                 experience: editingJob?.experience || [],
                 education: formattedEducation,
                 preferredJobTypes: formData.preferredJobTypes,
-                expectedSalaryMin: Number(formData.expectedSalaryMin) || 0,
+                expectedSalaryMin: cleanExpectedSalary,
                 expectedSalaryCurrency: formData.expectedSalaryCurrency,
                 isSearchingForJob: formData.isSearchingForJob,
                 region: formData.region,

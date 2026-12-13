@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { api } from "../lib/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { PromoTierKey } from "../constants/promo/promoConfig";
@@ -11,8 +12,8 @@ interface PickerImage {
     uri: string;
     type?: string;
     name?: string;
+    file?: File | Blob;
 }
-
 
 export interface UpdateProductVariables extends ProductSubschemaFields {
     productId: string;
@@ -48,6 +49,22 @@ export interface UpdateProductVariables extends ProductSubschemaFields {
     promoPaymentReference?: string | null;
 }
 
+const uriToWebFile = async (uri: string, fileName: string, mimeType: string): Promise<File> => {
+    if (uri.startsWith("data:")) {
+        const [header, base64Data] = uri.split(",");
+        const detectedMime = header.match(/:(.*?);/)?.[1] || mimeType;
+        const byteString = atob(base64Data);
+        const bytes = new Uint8Array(byteString.length);
+        for (let i = 0; i < byteString.length; i++) {
+            bytes[i] = byteString.charCodeAt(i);
+        }
+        return new File([bytes], fileName, { type: detectedMime });
+    }
+    const res = await fetch(uri);
+    const blob = await res.blob();
+    return new File([blob], fileName, { type: blob.type || mimeType });
+};
+
 export const useUpdateProduct = () => {
     const queryClient = useQueryClient();
 
@@ -70,7 +87,7 @@ export const useUpdateProduct = () => {
             }
             if (data.category) formData.append("category", data.category);
             if (data.productType) formData.append("productType", data.productType);
-             if (data.subSubCategory !== undefined) {
+            if (data.subSubCategory !== undefined) {
                 formData.append("subSubCategory", data.subSubCategory);
             }
             if (data.condition) formData.append("condition", data.condition);
@@ -121,28 +138,38 @@ export const useUpdateProduct = () => {
                 formData.append("allowsBulk", "false");
             }
 
-
             if (data.existingImages) {
                 formData.append("existingImages", JSON.stringify(data.existingImages));
             }
 
             if (data.images && data.images.length > 0) {
-                data.images.forEach((img, index) => {
+                for (let index = 0; index < data.images.length; index++) {
+                    const img = data.images[index];
                     const fileType = img.type || "image/jpeg";
                     const fileName = img.name || `update_${index}_${Date.now()}.jpg`;
 
-                    formData.append("images", {
-                        uri: img.uri,
-                        type: fileType,
-                        name: fileName,
-                    } as any);
-                });
+                    if (Platform.OS === "web") {
+                        const webFile =
+                            img.file instanceof File
+                                ? img.file
+                                : await uriToWebFile(img.uri, fileName, fileType);
+                        formData.append("images", webFile, fileName);
+                    } else {
+                        formData.append("images", {
+                            uri: img.uri,
+                            type: fileType,
+                            name: fileName,
+                        } as any);
+                    }
+                }
             }
 
             const response = await api.put(`/products/${productId}`, formData, {
-                headers: {
-                    "Content-Type": "multipart/form-data",
-                },
+                headers:
+                    Platform.OS === "web"
+                        ? { "Content-Type": undefined }
+                        : { "Content-Type": "multipart/form-data" },
+                transformRequest: Platform.OS === "web" ? (d) => d : undefined,
             });
 
             return response.data;

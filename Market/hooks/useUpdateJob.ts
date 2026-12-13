@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { api } from "../lib/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { PromoTierKey } from "../constants/promo/promoConfig";
@@ -7,6 +8,7 @@ export interface PickerImage {
     isRemote?: boolean;
     type?: string;
     name?: string;
+    file?: File | Blob;
 }
 
 export interface UpdateJobVariables {
@@ -36,6 +38,22 @@ export interface UpdateJobVariables {
     promoAmount?: number;
     promoPaymentReference?: string | null;
 }
+
+const uriToWebFile = async (uri: string, fileName: string, mimeType: string): Promise<File> => {
+    if (uri.startsWith("data:")) {
+        const [header, base64Data] = uri.split(",");
+        const detectedMime = header.match(/:(.*?);/)?.[1] || mimeType;
+        const byteString = atob(base64Data);
+        const bytes = new Uint8Array(byteString.length);
+        for (let i = 0; i < byteString.length; i++) {
+            bytes[i] = byteString.charCodeAt(i);
+        }
+        return new File([bytes], fileName, { type: detectedMime });
+    }
+    const res = await fetch(uri);
+    const blob = await res.blob();
+    return new File([blob], fileName, { type: blob.type || mimeType });
+};
 
 export const useUpdateJob = () => {
     const queryClient = useQueryClient();
@@ -110,18 +128,28 @@ export const useUpdateJob = () => {
                     const fileType = jobImage.type || "image/jpeg";
                     const fileName = jobImage.name || `job_update_${Date.now()}.jpg`;
 
-                    formData.append("image", {
-                        uri: jobImage.uri,
-                        type: fileType,
-                        name: fileName,
-                    } as any);
+                    if (Platform.OS === "web") {
+                        const webFile =
+                            jobImage.file instanceof File
+                                ? jobImage.file
+                                : await uriToWebFile(jobImage.uri, fileName, fileType);
+                        formData.append("image", webFile, fileName);
+                    } else {
+                        formData.append("image", {
+                            uri: jobImage.uri,
+                            type: fileType,
+                            name: fileName,
+                        } as any);
+                    }
                 }
             }
 
             const response = await api.put(`/jobs/${_id}`, formData, {
-                headers: {
-                    "Content-Type": "multipart/form-data",
-                },
+                headers:
+                    Platform.OS === "web"
+                        ? { "Content-Type": undefined }
+                        : { "Content-Type": "multipart/form-data" },
+                transformRequest: Platform.OS === "web" ? (d) => d : undefined,
             });
 
             return response.data;

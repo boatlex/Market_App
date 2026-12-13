@@ -4,9 +4,10 @@ import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import SafeScreen from '../../components/SafeScreen';
-import CreateJobForm from '../../components/createJob/CreateJobForm';
+import {CreateJobForm} from '../../components/createJob/CreateJobForm';
 import Header from '../../components/Header';
 import ProfileMenuDrawer from '../../components/profile/ProfileMenuDrawer';
+import { WebCameraModal } from '../../components/common/WebCameraModal';
 import { useAuth } from '../../contexts/authContext';
 import useNotifications from '../../hooks/useNotifications';
 
@@ -18,8 +19,17 @@ const PostJobScreen = () => {
 
     const [showModal, setShowModal] = useState(true);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const [isWebCameraOpen, setIsWebCameraOpen] = useState(false);
     const [editingJob, setEditingJob] = useState<any | null>(null);
     const [images, setImages] = useState<any[]>([]);
+
+    const showAlert = (title: string, message: string) => {
+        if (Platform.OS === 'web') {
+            window.alert(`${title}\n\n${message}`);
+        } else {
+            Alert.alert(title, message);
+        }
+    };
 
     useEffect(() => {
         if (params?.jobData) {
@@ -51,13 +61,18 @@ const PostJobScreen = () => {
 
     const takePhoto = async () => {
         if (images.length >= 1) {
-            Alert.alert("Limit Reached", "You can only upload 1 banner image for a job posting.");
+            showAlert("Limit Reached", "You can only upload 1 banner image for a job posting.");
+            return;
+        }
+
+        if (Platform.OS === 'web') {
+            setIsWebCameraOpen(true);
             return;
         }
 
         const { status } = await ImagePicker.requestCameraPermissionsAsync();
         if (status !== 'granted') {
-            Alert.alert("Permission Denied", "We need camera permissions to capture your corporate banner.");
+            showAlert("Permission Denied", "We need camera permissions to capture your corporate banner.");
             return;
         }
 
@@ -72,7 +87,8 @@ const PostJobScreen = () => {
                 uri: asset.uri,
                 type: asset.mimeType || 'image/jpeg',
                 name: asset.fileName || `job_cam_${Date.now()}.jpg`,
-                isRemote: false
+                file: (asset as any).file,
+                isRemote: false,
             };
             setImages([capturedImage]);
         }
@@ -80,13 +96,13 @@ const PostJobScreen = () => {
 
     const pickImages = async () => {
         if (images.length >= 1) {
-            Alert.alert("Limit Reached", "You can only upload 1 banner image for a job posting.");
+            showAlert("Limit Reached", "You can only upload 1 banner image for a job posting.");
             return;
         }
 
         const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (status !== 'granted') {
-            Alert.alert("Permission Denied", "We need gallery permissions to upload your company image.");
+            showAlert("Permission Denied", "We need gallery permissions to upload your company image.");
             return;
         }
 
@@ -102,7 +118,8 @@ const PostJobScreen = () => {
                 uri: asset.uri,
                 type: asset.mimeType || 'image/jpeg',
                 name: asset.fileName || `job_img_${Date.now()}.jpg`,
-                isRemote: false
+                file: (asset as any).file,
+                isRemote: false,
             };
 
             setImages([selectedImage]);
@@ -154,13 +171,20 @@ const PostJobScreen = () => {
                     isAdmin={isAdmin}
                     unreadCount={unreadCount}
                 />
+
+                <WebCameraModal
+                    visible={isWebCameraOpen}
+                    onClose={() => setIsWebCameraOpen(false)}
+                    onCapture={(capturedImage) =>
+                        setImages([{ ...capturedImage, isRemote: false }])
+                    }
+                />
             </View>
         </SafeScreen>
     );
 };
 
 export default PostJobScreen;
-
 
 
 // import React, { useState, useEffect } from 'react';

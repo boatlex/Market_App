@@ -7,6 +7,7 @@ import SafeScreen from '../../components/SafeScreen';
 import Header from '../../components/Header';
 import CreateServiceForm from '../../components/createService/CreateServiceForm';
 import ProfileMenuDrawer from '../../components/profile/ProfileMenuDrawer';
+import { WebCameraModal } from '../../components/common/WebCameraModal';
 import { useAuth } from '../../contexts/authContext';
 import useNotifications from '../../hooks/useNotifications';
 
@@ -15,6 +16,7 @@ export interface SelectedFileMeta {
     type: string;
     name: string;
     isRemote: boolean;
+    file?: File | Blob;
 }
 
 const PostServiceScreen = () => {
@@ -25,8 +27,17 @@ const PostServiceScreen = () => {
 
     const [showModal, setShowModal] = useState(true);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const [isWebCameraOpen, setIsWebCameraOpen] = useState(false);
     const [editingService, setEditingService] = useState<any | null>(null);
     const [portfolioImages, setPortfolioImages] = useState<SelectedFileMeta[]>([]);
+
+    const showAlert = (title: string, message: string) => {
+        if (Platform.OS === 'web') {
+            window.alert(`${title}\n\n${message}`);
+        } else {
+            Alert.alert(title, message);
+        }
+    };
 
     useEffect(() => {
         if (params?.serviceProviderData) {
@@ -37,18 +48,20 @@ const PostServiceScreen = () => {
 
                 // If profile already contains remote images on Cloudinary, seed them into the array
                 if (parsedService.portfolioImages && parsedService.portfolioImages.length > 0) {
-                    const mappedRemoteImages = parsedService.portfolioImages.map((url: string, index: number) => ({
-                        uri: url,
-                        type: 'image/jpeg',
-                        name: `portfolio_remote_${index}.jpg`,
-                        isRemote: true
-                    }));
+                    const mappedRemoteImages = parsedService.portfolioImages.map(
+                        (url: string, index: number) => ({
+                            uri: url,
+                            type: 'image/jpeg',
+                            name: `portfolio_remote_${index}.jpg`,
+                            isRemote: true,
+                        })
+                    );
                     setPortfolioImages(mappedRemoteImages);
                 } else {
                     setPortfolioImages([]);
                 }
             } catch (error) {
-                console.error("Failed to parse service entity parameters:", error);
+                console.error('Failed to parse service entity parameters:', error);
             }
         } else {
             setEditingService(null);
@@ -59,13 +72,21 @@ const PostServiceScreen = () => {
 
     const takePhoto = async () => {
         if (portfolioImages.length >= 5) {
-            Alert.alert("Limit Reached", "You can upload a maximum of 5 portfolio pictures for your business.");
+            showAlert(
+                'Limit Reached',
+                'You can upload a maximum of 5 portfolio pictures for your business.'
+            );
+            return;
+        }
+
+        if (Platform.OS === 'web') {
+            setIsWebCameraOpen(true);
             return;
         }
 
         const { status } = await ImagePicker.requestCameraPermissionsAsync();
         if (status !== 'granted') {
-            Alert.alert("Permission Denied", "We need camera permissions to capture work samples.");
+            showAlert('Permission Denied', 'We need camera permissions to capture work samples.');
             return;
         }
 
@@ -76,25 +97,29 @@ const PostServiceScreen = () => {
 
         if (!result.canceled && result.assets && result.assets.length > 0) {
             const asset = result.assets[0];
-            const capturedImage = {
+            const capturedImage: SelectedFileMeta = {
                 uri: asset.uri,
                 type: asset.mimeType || 'image/jpeg',
                 name: asset.fileName || `portfolio_cam_${Date.now()}.jpg`,
-                isRemote: false
+                file: (asset as any).file,
+                isRemote: false,
             };
-            setPortfolioImages(prev => [...prev, capturedImage]);
+            setPortfolioImages((prev) => [...prev, capturedImage].slice(0, 5));
         }
     };
 
     const pickImages = async () => {
         if (portfolioImages.length >= 5) {
-            Alert.alert("Limit Reached", "You can upload a maximum of 5 portfolio pictures for your business.");
+            showAlert(
+                'Limit Reached',
+                'You can upload a maximum of 5 portfolio pictures for your business.'
+            );
             return;
         }
 
         const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (status !== 'granted') {
-            Alert.alert("Permission Denied", "We need gallery permissions to upload work samples.");
+            showAlert('Permission Denied', 'We need gallery permissions to upload work samples.');
             return;
         }
 
@@ -108,19 +133,20 @@ const PostServiceScreen = () => {
         });
 
         if (!result.canceled && result.assets && result.assets.length > 0) {
-            const mappedAssets: SelectedFileMeta[] = result.assets.map((asset) => ({
+            const mappedAssets: SelectedFileMeta[] = result.assets.map((asset, idx) => ({
                 uri: asset.uri,
                 type: asset.mimeType || 'image/jpeg',
-                name: asset.fileName || `portfolio_img_${Date.now()}.jpg`,
-                isRemote: false
+                name: asset.fileName || `portfolio_img_${Date.now()}_${idx}.jpg`,
+                file: (asset as any).file,
+                isRemote: false,
             }));
 
-            setPortfolioImages(prev => [...prev, ...mappedAssets].slice(0, 5));
+            setPortfolioImages((prev) => [...prev, ...mappedAssets].slice(0, 5));
         }
     };
 
     const removePortfolioImage = (indexToRemove: number) => {
-        setPortfolioImages(prev => prev.filter((_, index) => index !== indexToRemove));
+        setPortfolioImages((prev) => prev.filter((_, index) => index !== indexToRemove));
     };
 
     return (
@@ -164,13 +190,22 @@ const PostServiceScreen = () => {
                     isAdmin={isAdmin}
                     unreadCount={unreadCount}
                 />
+
+                <WebCameraModal
+                    visible={isWebCameraOpen}
+                    onClose={() => setIsWebCameraOpen(false)}
+                    onCapture={(capturedImage) =>
+                        setPortfolioImages((prev) =>
+                            [...prev, { ...capturedImage, isRemote: false }].slice(0, 5)
+                        )
+                    }
+                />
             </View>
         </SafeScreen>
     );
 };
 
 export default PostServiceScreen;
-
 
 
 

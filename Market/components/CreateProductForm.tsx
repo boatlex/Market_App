@@ -55,8 +55,14 @@ const CreateProductForm = ({
     const { createProductAsync, isCreatingProduct } = useCreateProduct();
     const { updateProductAsync, isUpdatingProduct } = useUpdateProduct();
 
+    // const { payForPromo, isProcessing, checkoutUrl, verifyAndComplete, closeCheckout } =
+    //     usePaystackPromo();
+
     const { payForPromo, isProcessing, checkoutUrl, verifyAndComplete, closeCheckout } =
-        usePaystackPromo();
+    usePaystackPromo((reference) => {
+        promo.markPromoPaid(reference);
+    });
+
 
     const [showSubSubCategoryModal, setShowSubSubCategoryModal] = useState(false);
     const [showFoodUnitModal, setShowFoodUnitModal] = useState(false);
@@ -351,6 +357,11 @@ const CreateProductForm = ({
         );
     };
 
+       const parseNumericInput = (val: string | number | undefined) => {
+        const cleaned = String(val ?? '').replace(/,/g, '').trim();
+        return cleaned ? Number(cleaned) : 0;
+    };
+
     const validateForm = () => {
         const errors: Record<string, string> = {};
 
@@ -370,12 +381,17 @@ const CreateProductForm = ({
             errors.productType = 'Please select a subcategory.';
         }
         if (formData.priceType !== 'contact') {
-            if (!formData.price || Number(formData.price) <= 0) {
+            const numericPrice = parseNumericInput(formData.price);
+            const numericMaxPrice = parseNumericInput(formData.maxPrice);
+
+            if (!formData.price || Number.isNaN(numericPrice) || numericPrice <= 0) {
                 errors.price = 'Please enter a valid price.';
             }
             if (
                 formData.priceType === 'range' &&
-                (!formData.maxPrice || Number(formData.maxPrice) <= Number(formData.price))
+                (!formData.maxPrice ||
+                    Number.isNaN(numericMaxPrice) ||
+                    numericMaxPrice <= numericPrice)
             ) {
                 errors.maxPrice = 'Max price must be greater than min price.';
             }
@@ -427,16 +443,18 @@ const CreateProductForm = ({
         const payload: Record<string, any> = {
             ...cleanFormData,
             ...promoPayload,
-            price: formData.priceType === 'contact' ? 0 : Number(formData.price),
+            price: formData.priceType === 'contact' ? 0 : parseNumericInput(formData.price),
             maxPrice:
-                formData.priceType === 'range' ? Number(formData.maxPrice) : undefined,
+                formData.priceType === 'range'
+                    ? parseNumericInput(formData.maxPrice)
+                    : undefined,
             allowsBulk: Boolean(formData.allowsBulk && validBulkOptions.length > 0),
             bulkOptions: validBulkOptions,
             delivery:
                 showDeliveryConfig && (deliveryFrom || deliveryTo)
                     ? {
-                        from: Number(deliveryFrom || 0),
-                        to: Number(deliveryTo || 0),
+                        from: parseNumericInput(deliveryFrom),
+                        to: parseNumericInput(deliveryTo),
                     }
                     : undefined,
             images,
@@ -445,6 +463,7 @@ const CreateProductForm = ({
         if (activeDetailKey && Object.keys(subschemaDetails).length > 0) {
             payload[activeDetailKey] = subschemaDetails;
         }
+
         try {
             if (isEditing && editingProduct?._id) {
                 const res = await updateProductAsync({

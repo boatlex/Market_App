@@ -1,5 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, Modal, ScrollView, useWindowDimensions, Platform } from 'react-native';
+import {
+  View,
+  Text,
+  FlatList,
+  TouchableOpacity,
+  ActivityIndicator,
+  Modal,
+  ScrollView,
+  useWindowDimensions,
+  Platform,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import SafeScreen from '../../components/SafeScreen';
@@ -19,12 +29,12 @@ import {
 } from '../../constants/seekJob';
 import { JobSeekerProfile } from '../../types';
 
-
 const JobSeekerScreen = () => {
   const router = useRouter();
   const params = useLocalSearchParams<{ category?: string; subCategory?: string }>();
-  const { width: screenWidth } = useWindowDimensions();
-  const initialQuery = params.subCategory || params.category || "";
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const isDesktop = Platform.OS === 'web' && screenWidth >= 768;
+  const initialQuery = params.subCategory || params.category || '';
 
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<'all' | 'my-ads'>('all');
@@ -40,39 +50,35 @@ const JobSeekerScreen = () => {
   const [activeFilters, setActiveFilters] = useState<SearchCandidatesFilters>({
     page: 1,
     limit: 10,
-    keyword: "",
-    category: params.category || "",
-    seekJobType: params.subCategory || "",
-    region: "",
-    district: "",
-    workMode: "",
+    keyword: '',
+    category: params.category || '',
+    seekJobType: params.subCategory || '',
+    region: '',
+    district: '',
+    workMode: '',
   });
 
   const [tempFilters, setTempFilters] = useState<SearchCandidatesFilters>({ ...activeFilters });
 
-
-
-
-  // Inside JobSeekerScreen:
-  const numColumns = screenWidth >= 1280 ? 5 : screenWidth >= 1024 ? 4 : screenWidth >= 768 ? 3 : 2;
+  const numColumns =
+    screenWidth >= 1280 ? 5 : screenWidth >= 1024 ? 4 : screenWidth >= 768 ? 3 : 2;
   const horizontalPadding = 32; // 16px left + 16px right
   const cardGap = 12;
   const cardWidth = (screenWidth - horizontalPadding - (numColumns - 1) * cardGap) / numColumns;
 
-
   // Sync incoming route params from HomeScreen SubCategoryModal
   useEffect(() => {
     setActiveTab('all');
-    setSearchInput("");
+    setSearchInput('');
     const updatedFromParams: SearchCandidatesFilters = {
       page: 1,
       limit: 10,
-      keyword: "",
-      category: params.category || "",
-      seekJobType: params.subCategory || "",
-      region: "",
-      district: "",
-      workMode: "",
+      keyword: '',
+      category: params.category || '',
+      seekJobType: params.subCategory || '',
+      region: '',
+      district: '',
+      workMode: '',
     };
     setActiveFilters(updatedFromParams);
     setTempFilters(updatedFromParams);
@@ -102,7 +108,6 @@ const JobSeekerScreen = () => {
   const adsCount =
     activeTab === 'all' ? searchData?.profiles?.length || 0 : myAdsList.length;
 
-
   const isLoading = activeTab === 'all' ? isSearchLoading : isMyAdsLoading;
   const currentRefetch = activeTab === 'all' ? refetchSearch : refetchMyAds;
 
@@ -113,16 +118,16 @@ const JobSeekerScreen = () => {
 
     return () => clearTimeout(delayDebounceFn);
   }, [searchInput]);
+
   const handleFilterInputChange = (field: keyof SearchCandidatesFilters, value: string) => {
     setTempFilters((prev) => {
       const updated = { ...prev, [field]: value };
-      if (field === "region") {
-        updated.district = "";
+      if (field === 'region') {
+        updated.district = '';
       }
       return updated;
     });
   };
-
 
   const handleApplyFilters = () => {
     setActiveFilters({ ...tempFilters, page: 1 });
@@ -133,14 +138,14 @@ const JobSeekerScreen = () => {
     const standardReset: SearchCandidatesFilters = {
       page: 1,
       limit: 10,
-      keyword: "",
-      category: "",
-      seekJobType: "",
-      region: "",
-      district: "",
-      workMode: "",
+      keyword: '',
+      category: '',
+      seekJobType: '',
+      region: '',
+      district: '',
+      workMode: '',
     };
-    setSearchInput("");
+    setSearchInput('');
     setTempFilters(standardReset);
     setActiveFilters(standardReset);
     setShowFilterSheet(false);
@@ -150,10 +155,16 @@ const JobSeekerScreen = () => {
     ? GHANA_DISTRICTS_BY_REGION[tempFilters.region as keyof typeof GHANA_DISTRICTS_BY_REGION] || []
     : [];
 
-
   return (
     <SafeScreen>
-      <View className="flex-1 bg-gray-50">
+      <View
+        className="flex-1 bg-gray-50 overflow-hidden"
+        style={
+          Platform.OS === 'web'
+            ? { height: screenHeight - 140, maxHeight: screenHeight - 140 }
+            : { flex: 1 }
+        }
+      >
         {/* TOP HEADER */}
         <View className="w-full border-b border-gray-100 bg-white px-4 py-4 flex-row justify-between items-center shadow-sm">
           <TouchableOpacity
@@ -166,7 +177,7 @@ const JobSeekerScreen = () => {
               if (canGoBack) {
                 router.back();
               } else {
-                router.replace('/(tabs)' as any); 
+                router.replace('/(tabs)' as any);
               }
             }}
             activeOpacity={0.7}
@@ -175,7 +186,6 @@ const JobSeekerScreen = () => {
             <Ionicons name="arrow-back" size={26} color="#1F2937" />
           </TouchableOpacity>
 
-
           <View className="flex-1 items-center justify-center px-2">
             <Text className="font-extrabold text-lg text-gray-900 text-center" numberOfLines={1}>
               {activeTab === 'all' ? `Available Talent (${adsCount})` : `My Job Ads (${adsCount})`}
@@ -183,7 +193,7 @@ const JobSeekerScreen = () => {
           </View>
 
           <TouchableOpacity
-            onPress={() => router.push("/apply-for-job" as any)}
+            onPress={() => router.push('/apply-for-job' as any)}
             className="bg-blue-600 px-3 py-2 rounded-xl flex-row items-center justify-center"
           >
             <Ionicons name="person-add-outline" size={14} color="#FFFFFF" className="mr-1" />
@@ -195,17 +205,29 @@ const JobSeekerScreen = () => {
         <View className="flex-row bg-white px-4 pt-2 border-b border-gray-100">
           <TouchableOpacity
             onPress={() => setActiveTab('all')}
-            className={`flex-1 pb-3 items-center border-b-2 ${activeTab === 'all' ? 'border-blue-600' : 'border-transparent'}`}
+            className={`flex-1 pb-3 items-center border-b-2 ${
+              activeTab === 'all' ? 'border-blue-600' : 'border-transparent'
+            }`}
           >
-            <Text className={`font-bold text-sm ${activeTab === 'all' ? 'text-blue-600' : 'text-gray-400'}`}>
+            <Text
+              className={`font-bold text-sm ${
+                activeTab === 'all' ? 'text-blue-600' : 'text-gray-400'
+              }`}
+            >
               All Talents
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => setActiveTab('my-ads')}
-            className={`flex-1 pb-3 items-center border-b-2 ${activeTab === 'my-ads' ? 'border-blue-600' : 'border-transparent'}`}
+            className={`flex-1 pb-3 items-center border-b-2 ${
+              activeTab === 'my-ads' ? 'border-blue-600' : 'border-transparent'
+            }`}
           >
-            <Text className={`font-bold text-sm ${activeTab === 'my-ads' ? 'text-blue-600' : 'text-gray-400'}`}>
+            <Text
+              className={`font-bold text-sm ${
+                activeTab === 'my-ads' ? 'text-blue-600' : 'text-gray-400'
+              }`}
+            >
               My Ads
             </Text>
           </TouchableOpacity>
@@ -236,110 +258,93 @@ const JobSeekerScreen = () => {
           </View>
         )}
 
-        {/* ACTIVE ROUTE FILTER BANNER */}
-        {activeTab === 'all' && (params.category || params.subCategory) && searchInput.length > 0 && (
-          <View className="flex-row items-center justify-between bg-blue-50 px-4 py-2 border-b border-blue-100">
-            <Text className="text-xs font-bold text-blue-800 flex-1 mr-2" numberOfLines={1}>
-              {params.category && params.subCategory
-                ? `${params.category} • ${params.subCategory}`
-                : params.subCategory || params.category}
-            </Text>
-            <TouchableOpacity
-              onPress={() => {
-                setSearchInput("");
-                setActiveFilters((prev) => ({ ...prev, keyword: "", page: 1 }));
-                setTempFilters((prev) => ({ ...prev, keyword: "", page: 1 }));
-              }}
-            >
-              <Text className="text-xs font-extrabold text-red-500">Clear</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* TALENT FEED LIST */}
+        {/* CANDIDATE FEED LIST */}
         {isLoading ? (
           <View className="flex-1 items-center justify-center">
             <ActivityIndicator color="#2563eb" size="large" />
-            <Text className="text-gray-400 text-xs font-semibold mt-2">Loading candidates...</Text>
+            <Text className="text-gray-400 text-xs font-semibold mt-2">
+              Fetching candidate profiles...
+            </Text>
           </View>
         ) : (
           <FlatList
-            key={`seeker-grid-${numColumns}`}
+            key={`candidates-grid-${numColumns}`}
+            style={
+              Platform.OS === 'web'
+                ? { height: screenHeight - 180, maxHeight: screenHeight - 180 }
+                : { flex: 1 }
+            }
             data={candidateProfiles}
             keyExtractor={(item: JobSeekerProfile) => item._id}
             numColumns={numColumns}
             columnWrapperStyle={{ justifyContent: 'flex-start', gap: cardGap }}
             contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 60 }}
             showsVerticalScrollIndicator={Platform.OS === 'web'}
+                    refreshing={isLoading}
             onRefresh={currentRefetch}
-            refreshing={isLoading}
             renderItem={({ item }) => (
               <SeekJobCard
                 item={item}
                 cardWidth={cardWidth}
-                onPress={() => {
-                  const secureSeekerId = item.user && typeof item.user === 'object'
-                    ? (item.user as any)._id || (item.user as any).id
-                    : item.user;
-                  router.push({
-                    pathname: '/seek-job/[id]',
-                    params: {
-                      id: item._id,
-                      jobSeekerId: secureSeekerId
-                    }
-                  } as any);
-                }}
+                onPress={() => router.push(`/job-seeker/${item._id}` as any)}
               />
             )}
-            ListEmptyComponent={
-              <View className="items-center justify-center pt-20">
-                <Ionicons name="people-outline" size={48} color="#9CA3AF" />
-                <Text className="text-gray-500 text-center mt-4 text-base font-semibold">
-                  {activeTab === 'all'
-                    ? "No talent profiles match your search."
-                    : "You haven't created a job seeker ad yet."}
-                </Text>
-              </View>
-            }
           />
         )}
 
-        {/* FILTER SHEET MODAL */}
-        <Modal visible={showFilterSheet} transparent animationType="slide" onRequestClose={() => setShowFilterSheet(false)}>
-          <View className="flex-1 bg-black/50 justify-end">
-            <View className="bg-white rounded-t-3xl p-5 max-h-[85%]">
+        {/* FILTER SHEET MODAL (CENTERED ON DESKTOP/LAPTOP) */}
+        <Modal
+          visible={showFilterSheet}
+          transparent
+          animationType={isDesktop ? 'fade' : 'slide'}
+          onRequestClose={() => setShowFilterSheet(false)}
+        >
+          <View
+            className={`flex-1 bg-black/50 ${
+              isDesktop ? 'justify-center items-center p-6' : 'justify-end'
+            }`}
+          >
+            <View
+              className={`bg-white p-5 max-h-[85%] ${
+                isDesktop ? 'w-full max-w-lg rounded-3xl shadow-2xl' : 'rounded-t-3xl w-full'
+              }`}
+            >
               <View className="flex-row justify-between items-center mb-4">
                 <Text className="text-lg font-extrabold text-gray-900">Filter Talents</Text>
-                <TouchableOpacity onPress={() => setShowFilterSheet(false)} className="p-1 bg-gray-100 rounded-full">
+                <TouchableOpacity
+                  onPress={() => setShowFilterSheet(false)}
+                  className="p-1 bg-gray-100 rounded-full"
+                >
                   <Ionicons name="close" size={20} color="#111827" />
                 </TouchableOpacity>
               </View>
 
-              <ScrollView showsVerticalScrollIndicator={false} className="mb-4">
+              <ScrollView showsVerticalScrollIndicator={Platform.OS === 'web'} className="mb-4">
                 <FormDropdown
                   label="Category"
-                  placeholder="Select Category"
-                  value={tempFilters.category || ""}
+                  placeholder="All Categories"
+                  value={tempFilters.category || ''}
                   onPress={() => setShowCategoryModal(true)}
                 />
 
                 <FormDropdown
                   label="Job Type"
-                  placeholder="Select Job Type"
-                  value={tempFilters.seekJobType || ""}
+                  placeholder="All Job Types"
+                  value={tempFilters.seekJobType || ''}
                   onPress={() => setShowJobTypeModal(true)}
                 />
+
                 <FormDropdown
                   label="Work Mode"
                   placeholder="All Work Modes"
-                  value={tempFilters.workMode || ""}
+                  value={tempFilters.workMode || ''}
                   onPress={() => setShowWorkModeModal(true)}
                 />
 
                 <FormDropdown
                   label="Region"
                   placeholder="All Ghana"
-                  value={tempFilters.region || ""}
+                  value={tempFilters.region || ''}
                   onPress={() => setShowRegionModal(true)}
                 />
 
@@ -347,7 +352,7 @@ const JobSeekerScreen = () => {
                   <FormDropdown
                     label="District"
                     placeholder="All Districts"
-                    value={tempFilters.district || ""}
+                    value={tempFilters.district || ''}
                     onPress={() => setShowDistrictModal(true)}
                   />
                 ) : null}
@@ -371,45 +376,65 @@ const JobSeekerScreen = () => {
           </View>
         </Modal>
 
-        {/* SELECTION PICKERS */}
+        {/* PICKER MODALS */}
         <FlatListPickerModal
           visible={showCategoryModal}
           title="Select Category"
-          data={JOB_CATEGORIES} // Import from your constants/seekJob or constants/jobs
-          onSelect={(val) => handleFilterInputChange("category", val)}
+          data={JOB_CATEGORIES}
+          selectedValue={tempFilters.category || ''}
+          onSelect={(val: string) => {
+            handleFilterInputChange('category', val);
+            setShowCategoryModal(false);
+          }}
           onClose={() => setShowCategoryModal(false)}
         />
 
         <FlatListPickerModal
           visible={showJobTypeModal}
           title="Select Job Type"
-          data={JOB_TYPES} // 👈 Use JOB_TYPES directly instead of availableJobTypes
-          onSelect={(val) => handleFilterInputChange("seekJobType", val)}
+          data={[...JOB_TYPES]}
+          selectedValue={tempFilters.seekJobType || ''}
+          onSelect={(val: string) => {
+            handleFilterInputChange('seekJobType', val);
+            setShowJobTypeModal(false);
+          }}
           onClose={() => setShowJobTypeModal(false)}
         />
 
         <FlatListPickerModal
+          visible={showWorkModeModal}
+          title="Select Work Mode"
+          data={[...WORK_MODE]}
+          selectedValue={tempFilters.workMode || ''}
+          onSelect={(val: string) => {
+            handleFilterInputChange('workMode', val);
+            setShowWorkModeModal(false);
+          }}
+          onClose={() => setShowWorkModeModal(false)}
+        />
+
+        <FlatListPickerModal
           visible={showRegionModal}
-          title="Choose Region"
+          title="Select Region"
           data={GHANA_REGIONS}
+          selectedValue={tempFilters.region || ''}
+          onSelect={(val: string) => {
+            handleFilterInputChange('region', val);
+            setShowRegionModal(false);
+          }}
           onClose={() => setShowRegionModal(false)}
-          onSelect={(item) => handleFilterInputChange("region", item)}
         />
 
         <FlatListPickerModal
           visible={showDistrictModal}
-          title="Choose District"
+          title="Select District"
           data={availableDistricts}
+          selectedValue={tempFilters.district || ''}
+          onSelect={(val: string) => {
+            handleFilterInputChange('district', val);
+            setShowDistrictModal(false);
+          }}
           onClose={() => setShowDistrictModal(false)}
-          onSelect={(item) => handleFilterInputChange("district", item)}
-        />
-
-        <FlatListPickerModal
-          visible={showWorkModeModal}
-          title="Choose Work Mode"
-          data={WORK_MODE}
-          onClose={() => setShowWorkModeModal(false)}
-          onSelect={(item) => handleFilterInputChange("workMode", item)}
         />
       </View>
     </SafeScreen>
@@ -417,3 +442,4 @@ const JobSeekerScreen = () => {
 };
 
 export default JobSeekerScreen;
+

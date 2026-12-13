@@ -32,6 +32,7 @@ export interface SelectedFileMeta {
     type: string;
     name: string;
     isRemote: boolean;
+    file?: File | Blob;
 }
 
 interface CreateServiceFormProps {
@@ -63,9 +64,12 @@ const CreateServiceForm = ({
 
     const { mutateAsync, isPending } = useUpsertServiceProvider();
 
-    const promo = usePromoSelection('service');
+     const promo = usePromoSelection('service');
     const { payForPromo, isProcessing, checkoutUrl, verifyAndComplete, closeCheckout } =
-        usePaystackPromo();
+        usePaystackPromo((reference) => {
+            promo.markPromoPaid(reference);
+        });
+
 
     // Modal open/close visibility states
     const [showRegionModal, setShowRegionModal] = useState(false);
@@ -232,8 +236,10 @@ const CreateServiceForm = ({
         );
     };
 
-    const handleSubmit = async () => {
+        const handleSubmit = async () => {
         const activeErrors: string[] = [];
+        const cleanRate =
+            Number(String(formData.pricing.rate ?? '').replace(/,/g, '').trim()) || 0;
 
         if (!formData.businessName.trim()) activeErrors.push('businessName');
         if (!formData.serviceType.trim()) activeErrors.push('serviceType');
@@ -243,7 +249,7 @@ const CreateServiceForm = ({
         if (!formData.location.trim()) activeErrors.push('location');
         if (!formData.phoneNumber.trim()) activeErrors.push('phoneNumber');
 
-        if (formData.pricing.basis !== 'contact for quote' && !formData.pricing.rate) {
+        if (formData.pricing.basis !== 'contact for quote' && cleanRate <= 0) {
             activeErrors.push('rate');
         }
 
@@ -271,7 +277,7 @@ const CreateServiceForm = ({
                 category: formData.category || 'Services',
                 serviceType: formData.serviceType,
                 description: formData.description,
-                rate: Number(formData.pricing.rate) || 0,
+                rate: formData.pricing.basis === 'contact for quote' ? 0 : cleanRate,
                 basis: formData.pricing.basis as any,
                 currency: formData.pricing.currency,
                 phoneNumber: formData.phoneNumber,
@@ -286,6 +292,7 @@ const CreateServiceForm = ({
                             uri: img.uri,
                             name: img.name || 'upload.jpg',
                             type: img.type || 'image/jpeg',
+                            file: img.file, // Preserves browser File for web FormData uploads
                         }))
                         : null,
                 promoTier: promo.promoTier,

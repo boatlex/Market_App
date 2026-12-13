@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { api } from "../lib/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { PromoTierKey } from "../constants/promo/promoConfig";
@@ -7,6 +8,7 @@ export interface PickerImage {
     isRemote?: boolean;
     type?: string;
     name?: string;
+    file?: File | Blob;
 }
 
 export interface CreateJobVariables {
@@ -38,6 +40,22 @@ export interface CreateJobVariables {
     promoPaymentReference?: string | null;
 }
 
+const uriToWebFile = async (uri: string, fileName: string, mimeType: string): Promise<File> => {
+    if (uri.startsWith("data:")) {
+        const [header, base64Data] = uri.split(",");
+        const detectedMime = header.match(/:(.*?);/)?.[1] || mimeType;
+        const byteString = atob(base64Data);
+        const bytes = new Uint8Array(byteString.length);
+        for (let i = 0; i < byteString.length; i++) {
+            bytes[i] = byteString.charCodeAt(i);
+        }
+        return new File([bytes], fileName, { type: detectedMime });
+    }
+    const res = await fetch(uri);
+    const blob = await res.blob();
+    return new File([blob], fileName, { type: blob.type || mimeType });
+};
+
 export const useCreateJob = () => {
     const queryClient = useQueryClient();
 
@@ -47,12 +65,22 @@ export const useCreateJob = () => {
 
             if (variables.jobImage && variables.jobImage.uri) {
                 const localFile = variables.jobImage;
+                const fileType = localFile.type || "image/jpeg";
+                const fileName = localFile.name || `new_job_banner_${Date.now()}.jpg`;
 
-                formData.append("image", {
-                    uri: localFile.uri,
-                    type: localFile.type || "image/jpeg",
-                    name: localFile.name || `new_job_banner_${Date.now()}.jpg`
-                } as any);
+                if (Platform.OS === "web") {
+                    const webFile =
+                        localFile.file instanceof File
+                            ? localFile.file
+                            : await uriToWebFile(localFile.uri, fileName, fileType);
+                    formData.append("image", webFile, fileName);
+                } else {
+                    formData.append("image", {
+                        uri: localFile.uri,
+                        type: fileType,
+                        name: fileName,
+                    } as any);
+                }
             }
 
             formData.append("companyName", variables.companyName);
@@ -68,7 +96,9 @@ export const useCreateJob = () => {
             formData.append("salaryPeriod", variables.salary.period || "monthly");
 
             if (variables.phoneNumber) formData.append("phoneNumber", variables.phoneNumber);
-            if (variables.emailForApplications) formData.append("emailForApplications", variables.emailForApplications);
+            if (variables.emailForApplications) {
+                formData.append("emailForApplications", variables.emailForApplications);
+            }
 
             formData.append("region", variables.region);
             formData.append("district", variables.district);
@@ -97,22 +127,24 @@ export const useCreateJob = () => {
             }
 
             const response = await api.post("/jobs", formData, {
-                headers: {
-                    "Content-Type": "multipart/form-data",
-                },
+                headers:
+                    Platform.OS === "web"
+                        ? { "Content-Type": undefined }
+                        : { "Content-Type": "multipart/form-data" },
+                transformRequest: Platform.OS === "web" ? (d) => d : undefined,
             });
             return response.data;
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["jobs"] });
             queryClient.invalidateQueries({ queryKey: ["my-all-ads"] });
-        }
+        },
     });
 
     return {
         createJobAsync: mutation.mutateAsync,
         isCreatingJob: mutation.isPending,
         isErrorCreatingJob: mutation.isError,
-        error: mutation.error
+        error: mutation.error,
     };
 };

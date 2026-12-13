@@ -8,6 +8,7 @@ import SafeScreen from '../../components/SafeScreen';
 import Header from '../../components/Header';
 import SeekJobForm from '../../components/lookForJob/SeekJobForm';
 import ProfileMenuDrawer from '../../components/profile/ProfileMenuDrawer';
+import { WebCameraModal } from '../../components/common/WebCameraModal';
 import { useAuth } from '../../contexts/authContext';
 import useNotifications from '../../hooks/useNotifications';
 
@@ -16,6 +17,7 @@ export interface SelectedFileMeta {
     type: string;
     name: string;
     isRemote: boolean;
+    file?: File | Blob;
 }
 
 const SeekJobAdScreen = () => {
@@ -26,9 +28,18 @@ const SeekJobAdScreen = () => {
 
     const [showModal, setShowModal] = useState(true);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const [isWebCameraOpen, setIsWebCameraOpen] = useState(false);
     const [editingSeekJob, setEditingSeekJob] = useState<any | null>(null);
     const [images, setImages] = useState<SelectedFileMeta[]>([]);
     const [resumeFile, setResumeFile] = useState<SelectedFileMeta | null>(null);
+
+    const showAlert = (title: string, message: string) => {
+        if (Platform.OS === 'web') {
+            window.alert(`${title}\n\n${message}`);
+        } else {
+            Alert.alert(title, message);
+        }
+    };
 
     useEffect(() => {
         if (params?.seekJobData) {
@@ -69,16 +80,20 @@ const SeekJobAdScreen = () => {
         }
     }, [params?.seekJobData]);
 
-
     const takePhoto = async () => {
         if (images.length >= 1) {
-            Alert.alert("Limit Reached", "You can only upload 1 profile avatar image.");
+            showAlert("Limit Reached", "You can only upload 1 profile avatar image.");
+            return;
+        }
+
+        if (Platform.OS === 'web') {
+            setIsWebCameraOpen(true);
             return;
         }
 
         const { status } = await ImagePicker.requestCameraPermissionsAsync();
         if (status !== 'granted') {
-            Alert.alert("Permission Denied", "We need camera permissions to capture your photo.");
+            showAlert("Permission Denied", "We need camera permissions to capture your photo.");
             return;
         }
 
@@ -89,11 +104,12 @@ const SeekJobAdScreen = () => {
 
         if (!result.canceled && result.assets && result.assets.length > 0) {
             const asset = result.assets[0];
-            const capturedImage = {
+            const capturedImage: SelectedFileMeta = {
                 uri: asset.uri,
                 type: asset.mimeType || 'image/jpeg',
                 name: asset.fileName || `profile_cam_${Date.now()}.jpg`,
-                isRemote: false
+                file: (asset as any).file,
+                isRemote: false,
             };
             setImages([capturedImage]);
         }
@@ -101,13 +117,13 @@ const SeekJobAdScreen = () => {
 
     const pickImages = async () => {
         if (images.length >= 1) {
-            Alert.alert("Limit Reached", "You can only upload 1 profile avatar image.");
+            showAlert("Limit Reached", "You can only upload 1 profile avatar image.");
             return;
         }
 
         const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (status !== 'granted') {
-            Alert.alert("Permission Denied", "We need gallery permissions to upload your profile picture.");
+            showAlert("Permission Denied", "We need gallery permissions to upload your profile picture.");
             return;
         }
 
@@ -119,11 +135,12 @@ const SeekJobAdScreen = () => {
 
         if (!result.canceled && result.assets && result.assets.length > 0) {
             const asset = result.assets[0];
-            const selectedImage = {
+            const selectedImage: SelectedFileMeta = {
                 uri: asset.uri,
                 type: asset.mimeType || 'image/jpeg',
                 name: asset.fileName || `profile_img_${Date.now()}.jpg`,
-                isRemote: false
+                file: (asset as any).file,
+                isRemote: false,
             };
             setImages([selectedImage]);
         }
@@ -133,7 +150,7 @@ const SeekJobAdScreen = () => {
         try {
             const result = await DocumentPicker.getDocumentAsync({
                 type: 'application/pdf',
-                copyToCacheDirectory: true
+                copyToCacheDirectory: true,
             });
 
             if (result.canceled) return;
@@ -141,7 +158,7 @@ const SeekJobAdScreen = () => {
             const asset = result.assets[0];
 
             if (asset.size && asset.size > 5 * 1024 * 1024) {
-                Alert.alert("File Overflow", "Please select a resume document smaller than 5MB.");
+                showAlert("File Overflow", "Please select a resume document smaller than 5MB.");
                 return;
             }
 
@@ -149,11 +166,12 @@ const SeekJobAdScreen = () => {
                 uri: asset.uri,
                 type: asset.mimeType || 'application/pdf',
                 name: asset.name || `resume_${Date.now()}.pdf`,
-                isRemote: false
+                file: (asset as any).file, // Preserves browser File object on web
+                isRemote: false,
             });
         } catch (error) {
             console.error("Failed to select resume:", error);
-            Alert.alert("Selection Error", "An error occurred while fetching your document.");
+            showAlert("Selection Error", "An error occurred while fetching your document.");
         }
     };
 
@@ -208,6 +226,14 @@ const SeekJobAdScreen = () => {
                     onClose={() => setIsMenuOpen(false)}
                     isAdmin={isAdmin}
                     unreadCount={unreadCount}
+                />
+
+                <WebCameraModal
+                    visible={isWebCameraOpen}
+                    onClose={() => setIsWebCameraOpen(false)}
+                    onCapture={(capturedImage) =>
+                        setImages([{ ...capturedImage, isRemote: false }])
+                    }
                 />
             </View>
         </SafeScreen>
