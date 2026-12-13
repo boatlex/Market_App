@@ -13,6 +13,7 @@ import RootApp from "../lib/utils";
 import { connectSocket, disconnectSocket } from "../sockets/sockets";
 import GlobalReportModal from "../components/reports/GlobalReportsModal";
 import { Image } from 'react-native';
+import * as Font from 'expo-font';
 import AnimatedSplashScreen from '../components/common/AnimatedSplashScreen';
 
 // Keep native splash screen visible while auth state initializes
@@ -39,6 +40,16 @@ function NavigationGuard() {
   const inAuthGroup = segments[0] === "(auth)";
   const isRedirecting =
     !isInitializing && ((!user && !inAuthGroup) || (Boolean(user) && inAuthGroup));
+
+
+    useEffect(() => {
+  Font.loadAsync(Ionicons.font).catch((err) => {
+    // Prevents uncaught ERR_DOWNLOAD timeout crash if Metro serves the font slowly on web
+    if (Platform.OS === 'web') {
+      console.warn('Ionicons font load delayed:', err?.message);
+    }
+  });
+}, []);
 
   useEffect(() => {
     if (isInitializing) return;

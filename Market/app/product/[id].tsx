@@ -35,18 +35,36 @@ const ProductDetailsScreen = () => {
   const socket = socketInstance?.socket || socketInstance;
 
 
-  const { data: product, isError, isLoading } = useProduct(id)
-  const { results: allProducts = [] } = useProducts({ limit: 30 });
+   const { data: product, isError, isLoading } = useProduct(id);
+
+  const resolvedCategory =
+    typeof product?.category === 'object'
+      ? (product.category as any)?.name || ''
+      : product?.category || '';
+
+  const { results: subcategoryProducts = [] } = useProducts({
+    limit: 20,
+    category: resolvedCategory,
+    productType: product?.productType || '',
+    isAvailable: 'true',
+  });
+
+  // Fallback pool from the same main category
+  const { results: categoryProducts = [] } = useProducts({
+    limit: 20,
+    category: resolvedCategory,
+    isAvailable: 'true',
+  });
 
   const { mutate: trackContactClick } = useTrackContactClick();
   const contactedRef = useRef(false);
 
-  const { user } = useAuth()
-  const toggleMutation = useToggleAvailability()
+  const { user } = useAuth();
+  const toggleMutation = useToggleAvailability();
   const openReportModal = useReportModalStore((state) => state.openReportModal);
 
-  const [selectedImageIndex, setSelectedImageIndex] = useState(0)
-  const [isFavorite, setIsFavorite] = useState(false)
+  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const [isFavorite, setIsFavorite] = useState(false);
   const [isZoomVisible, setIsZoomVisible] = useState(false);
 
   // 💡 Controlled State for our custom Dialogue component
@@ -63,13 +81,11 @@ const ProductDetailsScreen = () => {
       product.bulkOptions.length > 0
   );
 
-
   const galleryWidth = Math.max(windowWidth - 16, 200);
   const galleryHeight =
     Platform.OS === 'web' && windowWidth >= 768
       ? Math.min(Math.max(Math.round(windowWidth * 0.42), 420), Math.round(windowHeight * 0.65), 620)
       : 400;
-
 
   const currentUserId = user?._id || user?.id;
   const productSellerId =
@@ -79,8 +95,6 @@ const ProductDetailsScreen = () => {
     Boolean(currentUserId) &&
     (String(currentUserId) === String(parsedSellerId) ||
       String(currentUserId) === String(productSellerId));
-
-
 
   const targetSellerId = productSellerId || parsedSellerId;
   const sellerObj =
@@ -98,24 +112,37 @@ const ProductDetailsScreen = () => {
 
   const isFollowingSeller = isFollowingUser(targetSellerId);
   const isTogglingSeller = togglingUserId === targetSellerId;
-
-
   const relatedProducts = useMemo(() => {
-    if (!product || !Array.isArray(allProducts)) return [];
+    if (!product) return [];
+
+    // Combine subcategory results + category fallback results without duplicates
+    const seen = new Set<string>();
+    const pool: any[] = [];
+    for (const item of [...subcategoryProducts, ...categoryProducts]) {
+      if (item?._id && !seen.has(String(item._id))) {
+        seen.add(String(item._id));
+        pool.push(item);
+      }
+    }
 
     const currentCategory =
       typeof product.category === 'object'
         ? (product.category as any)?._id || (product.category as any)?.name
         : product.category;
-    const normalizedCategory = String(currentCategory || '').trim().toLowerCase();
-    const normalizedRegion = String(product.region || '').trim().toLowerCase();
 
-    return allProducts
+    const normalizedCategory = String(currentCategory || '').trim().toLowerCase();
+    const normalizedSubcategory = String(product.productType || '').trim().toLowerCase();
+    const normalizedSubSub = String((product as any).subSubCategory || '')
+      .trim()
+      .toLowerCase();
+    const normalizedRegion = String(product.region || '').trim().toLowerCase();
+    const normalizedDistrict = String(product.district || '').trim().toLowerCase();
+
+    return pool
       .filter((item) => {
         // 1. Exclude the currently opened product
         if (String(item._id) === String(product._id)) return false;
 
-        // 2. Match strictly on category or region
         const itemCategory =
           typeof item.category === 'object'
             ? (item.category as any)?._id || (item.category as any)?.name
@@ -125,37 +152,62 @@ const ProductDetailsScreen = () => {
           Boolean(normalizedCategory) &&
           String(itemCategory || '').trim().toLowerCase() === normalizedCategory;
 
+        const sameSubcategory =
+          Boolean(normalizedSubcategory) &&
+          String(item.productType || '').trim().toLowerCase() === normalizedSubcategory;
+
         const sameRegion =
           Boolean(normalizedRegion) &&
           String(item.region || '').trim().toLowerCase() === normalizedRegion;
 
-        return sameCategory || sameRegion;
+        return sameSubcategory || sameCategory || sameRegion;
       })
       .sort((a, b) => {
-        // Rank: Both match (3) > Category match (2) > Region match (1)
+        // Rank: Same Region (+10) > Same District (+5) > Sub-subcategory (+4) > Subcategory (+3) > Category (+2)
         const getScore = (item: any) => {
           const itemCategory =
             typeof item.category === 'object'
               ? item.category?._id || item.category?.name
               : item.category;
 
-          const catMatch =
-            Boolean(normalizedCategory) &&
-              String(itemCategory || '').trim().toLowerCase() === normalizedCategory
-              ? 2
-              : 0;
           const regMatch =
             Boolean(normalizedRegion) &&
-              String(item.region || '').trim().toLowerCase() === normalizedRegion
-              ? 1
+            String(item.region || '').trim().toLowerCase() === normalizedRegion
+              ? 10
               : 0;
-          return catMatch + regMatch;
+
+          const distMatch =
+            Boolean(normalizedDistrict) &&
+            String(item.district || '').trim().toLowerCase() === normalizedDistrict
+              ? 5
+              : 0;
+
+          const subSubMatch =
+            Boolean(normalizedSubSub) &&
+            String(item.subSubCategory || '').trim().toLowerCase() === normalizedSubSub
+              ? 4
+              : 0;
+
+          const subMatch =
+            Boolean(normalizedSubcategory) &&
+            String(item.productType || '').trim().toLowerCase() === normalizedSubcategory
+              ? 3
+              : 0;
+
+          const catMatch =
+            Boolean(normalizedCategory) &&
+            String(itemCategory || '').trim().toLowerCase() === normalizedCategory
+              ? 2
+              : 0;
+
+          return regMatch + distMatch + subSubMatch + subMatch + catMatch;
         };
 
         return getScore(b) - getScore(a);
       })
       .slice(0, 6);
-  }, [allProducts, product]);
+  }, [subcategoryProducts, categoryProducts, product]);
+
 
   const recordContactIntent = () => {
     if (!owner && product?._id && !contactedRef.current) {
@@ -806,7 +858,7 @@ const ProductDetailsScreen = () => {
                   </TouchableOpacity>
                 </View>
 
-                               <View
+                 <View
                   className={
                     relatedViewMode === 'grid'
                       ? 'flex-row flex-wrap justify-between'
