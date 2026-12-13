@@ -620,7 +620,7 @@ const ProductDetailsScreen = () => {
               </Text>
             </View>
 
-                           {/* Price (Supports Fixed Price, Price Range, and Contact for Price) */}
+             {/* Price (Supports Fixed Price, Price Range, and Contact for Price) */}
             <View className="mb-5">
               <Text
                 className={`text-3xl font-black ${
@@ -805,7 +805,7 @@ const ProductDetailsScreen = () => {
             )}
 
                {/* Chat Seller */}
-            {product.priceType !== 'contact' && (
+               {!owner && product.priceType !== 'contact' && (
                 <TouchableOpacity
                   activeOpacity={0.85}
                   onPress={handleChatProvider}
@@ -815,6 +815,8 @@ const ProductDetailsScreen = () => {
                   <Text className="text-white font-bold text-sm">Chat</Text>
                 </TouchableOpacity>
               )}
+                
+          
 
             {/* Product Reviews Section */}
             <View className="mb-6">
