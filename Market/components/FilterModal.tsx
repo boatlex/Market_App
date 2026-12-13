@@ -183,7 +183,7 @@ export const FilterModal = ({
                     </ScrollView>
 
                     {/* Apply / Reset Footer Buttons */}
-                    <View className="flex-row space-x-3 pt-4 border-t border-gray-100">
+                    <View className="flex-row space-x-3 pt-4 border-t mb-10 border-gray-100">
                         <TouchableOpacity
                             onPress={onResetFilters}
                             className="flex-1 py-3.5 rounded-xl border border-gray-300 items-center"

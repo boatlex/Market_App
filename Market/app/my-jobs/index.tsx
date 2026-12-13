@@ -289,7 +289,7 @@ const JobsScreen = () => {
                 ) : null}
               </ScrollView>
 
-              <View className="flex-row gap-3 pt-2 border-t border-gray-100">
+              <View className="flex-row gap-3 pt-2 border-t mb-10 border-gray-100">
                 <TouchableOpacity
                   onPress={handleResetFilters}
                   className="flex-1 py-3.5 rounded-xl bg-gray-100 items-center justify-center"
