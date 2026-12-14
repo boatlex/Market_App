@@ -51,6 +51,20 @@ const userSchema = new mongoose.Schema({
             return Boolean(this.clerkId);
         }
     },
+    isSuspended: {
+        type: Boolean,
+        default: false,
+        index: true
+    },
+    suspendedAt: {
+        type: Date,
+        required: false
+    },
+    suspensionReason: {
+        type: String,
+        required: false,
+        trim: true
+    },
     otp: { type: String },
     otp_expiry_time: { type: Date },
     profilePicture: { type: String, default: "" },
@@ -81,17 +95,14 @@ const userSchema = new mongoose.Schema({
         }
     ],
     blockedUsers: [
-    {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
-    },
-],
-
+        {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+        },
+    ],
 }, { timestamps: true });
 
-
 userSchema.pre('save', async function () {
-
     if (!this.isModified('password') || !this.password) {
         return;
     }
@@ -100,7 +111,6 @@ userSchema.pre('save', async function () {
         const salt = await bcrypt.genSalt(10);
         this.password = await bcrypt.hash(this.password, salt);
     }
-
 });
 
 userSchema.set("toJSON", {

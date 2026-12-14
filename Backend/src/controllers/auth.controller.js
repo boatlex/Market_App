@@ -129,6 +129,14 @@ export const loginUserClerk = async (req, res, next) => {
     // 1. Check if Clerk user already exists
     let user = await User.findOne({ clerkId: userId });
     if (user) {
+      if (user.isSuspended) {
+        return res.status(403).json({
+          success: false,
+          code: "ACCOUNT_SUSPENDED",
+          message: "Your account has been suspended. Please contact support.",
+        });
+      }
+
       return res.status(200).json({
         success: true,
         user: formatUser(user),
@@ -148,6 +156,14 @@ export const loginUserClerk = async (req, res, next) => {
     // 2. Link Clerk ID if a manual account with this email already exists
     user = await User.findOne({ email: cleanEmail });
     if (user) {
+      if (user.isSuspended) {
+        return res.status(403).json({
+          success: false,
+          code: "ACCOUNT_SUSPENDED",
+          message: "Your account has been suspended. Please contact support.",
+        });
+      }
+
       user.clerkId = userId;
       user.verified = true;
       user.otp = undefined;
@@ -190,6 +206,7 @@ export const loginUserClerk = async (req, res, next) => {
   }
 };
 
+
 export const loginUserManual = async (req, res, next) => {
   try {
     const { email, password } = req.body;
@@ -217,12 +234,14 @@ export const loginUserManual = async (req, res, next) => {
       return res.status(400).json({ success: false, message: "Invalid email or password." });
     }
 
-    // if (!user.verified) {
-    //   return res.status(403).json({
-    //     success: false,
-    //     message: "Please verify your email before logging in.",
-    //   });
-    // }
+    if (user.isSuspended) {
+      return res.status(403).json({
+        success: false,
+        code: "ACCOUNT_SUSPENDED",
+        message: "Your account has been suspended. Please contact support.",
+      });
+    }
+
     if (!user.verified) {
       await generateAndEmailOTP(user);
 
@@ -233,7 +252,6 @@ export const loginUserManual = async (req, res, next) => {
         message: "Email not verified. A new OTP has been sent to your email.",
       });
     }
-
 
     let currentRole = user.role;
 
@@ -261,6 +279,7 @@ export const loginUserManual = async (req, res, next) => {
     next(error);
   }
 };
+
 
 export const forgotPassword = async (req, res, next) => {
   try {
@@ -406,6 +425,14 @@ export const protectRoute = async (req, res, next) => {
           return res.status(401).json({ success: false, message: "Session invalid. User no longer exists." });
         }
 
+        if (user.isSuspended) {
+          return res.status(403).json({
+            success: false,
+            code: "ACCOUNT_SUSPENDED",
+            message: "Your account has been suspended. Please contact support.",
+          });
+        }
+
         if (!user.verified) {
           return res.status(403).json({ success: false, message: "Please verify your email to continue." });
         }
@@ -426,6 +453,14 @@ export const protectRoute = async (req, res, next) => {
       );
 
       if (clerkUser) {
+        if (clerkUser.isSuspended) {
+          return res.status(403).json({
+            success: false,
+            code: "ACCOUNT_SUSPENDED",
+            message: "Your account has been suspended. Please contact support.",
+          });
+        }
+
         req.user = clerkUser;
         return next();
       }

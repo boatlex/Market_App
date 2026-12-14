@@ -4,6 +4,7 @@ import { Job } from "../models/job.model.js"
 import { Application } from "../models/application.model.js"
 import { PromoPayment } from '../models/promoPayment.model.js';
 import { PROMO_DAY_OPTIONS } from '../config/promoPricing.js';
+import { getSuspendedUserIds } from "./admin.controller.js";
 
 
 
@@ -475,24 +476,33 @@ export const getAllJobs = async (req, res, next) => {
         const limit = parseInt(req.query.limit) || 10;
         const skip = (page - 1) * limit;
 
-        // 1. Automatically downgrade expired job promos back to standard tier
+        // 1. Automatically downgrade expired job promos & fetch suspended employers
         const now = new Date();
-        await Job.updateMany(
-            {
-                promoPriority: { $gt: 0 },
-                promoExpiresAt: { $lte: now },
-            },
-            {
-                $set: {
-                    promoTier: "none",
-                    promoPriority: 0,
-                    promoDays: 0,
-                    promoExpiresAt: null,
+        const [, suspendedUserIds] = await Promise.all([
+            Job.updateMany(
+                {
+                    promoPriority: { $gt: 0 },
+                    promoExpiresAt: { $lte: now },
                 },
-            }
-        );
+                {
+                    $set: {
+                        promoTier: "none",
+                        promoPriority: 0,
+                        promoDays: 0,
+                        promoExpiresAt: null,
+                    },
+                }
+            ),
+            getSuspendedUserIds(),
+        ]);
 
-        const filter = { isOpen: true, moderationStatus: "approved" };
+        const filter = {
+            isOpen: true,
+            moderationStatus: "approved",
+            ...(suspendedUserIds.length > 0 && {
+                employer: { $nin: suspendedUserIds },
+            }),
+        };
 
         if (req.query.search && String(req.query.search).trim()) {
             const cleanSearch = String(req.query.search).trim();
@@ -555,6 +565,7 @@ export const getAllJobs = async (req, res, next) => {
     }
 };
 
+
 // export const getJobById = async (req, res, next) => {
 //     try {
 //         const { id } = req.params;
@@ -586,7 +597,7 @@ export const getJobById = async (req, res, next) => {
     try {
         const { id } = req.params;
         const job = await Job.findById(id)
-            .populate("employer", "firstName lastName profilePicture phoneNumber email")
+            .populate("employer", "firstName lastName profilePicture phoneNumber email isSuspended")
             .lean();
 
         if (!job) {
@@ -596,6 +607,13 @@ export const getJobById = async (req, res, next) => {
         const employerId = job.employer?._id?.toString() || job.employer?.toString();
         const isOwner = req.user && employerId === req.user._id.toString();
         const isAdmin = req.user?.role === "admin";
+
+        if (job.employer?.isSuspended && !isAdmin) {
+            return res.status(404).json({
+                success: false,
+                message: "This job listing is currently unavailable.",
+            });
+        }
 
         if (job.moderationStatus && job.moderationStatus !== "approved" && !isOwner && !isAdmin) {
             return res.status(404).json({
@@ -633,6 +651,7 @@ export const getJobById = async (req, res, next) => {
         next(error);
     }
 };
+
 
 export const editJob = async (req, res, next) => {
     try {

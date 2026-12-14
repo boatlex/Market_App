@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { protectRoute } from "../controllers/auth.controller.js";
 import { adminOnly } from "../middleware/auth.middleware.js";
 import { getAllReports, updateReportStatus } from "../controllers/report.controller.js";
+import {upload} from "../middleware/multer.middleware.js";
 import {
     adminDeleteProduct,
     adminDeleteProviderReview,
@@ -23,7 +24,14 @@ import {
     updateFeedbackStatus,
     getListingsForReview,
     reviewListing,
+    toggleUserSuspension,
 } from "../controllers/admin.controller.js";
+import {
+  adminGetAllAds,
+  adminCreateAd,
+  adminToggleAdStatus,
+  adminDeleteAd,
+} from "../controllers/adBanner.controller.js";
 
 const router = express.Router();
 
@@ -38,11 +46,13 @@ const validateObjectId = (req, res, next) => {
 // Apply auth & admin protection to all routes in this file
 router.use(protectRoute, adminOnly);
 
+
 // 1. Dashboard & Users
 router.get("/stats", getDashboardStats);
 router.get("/regional-stats", getRegionalStats);
 router.get("/users", getAllUsers);
 router.patch("/users/:id/verify", validateObjectId, toggleUserVerification);
+router.patch("/users/:id/suspend", validateObjectId, toggleUserSuspension);
 router.delete("/users/:id", validateObjectId, adminDeleteUser);
 
 // 2. Pre-Publish Listing Review (Products, Providers, Jobs, Seek Job)
@@ -72,5 +82,12 @@ router.patch("/reports/:id", validateObjectId, updateReportStatus);
 // 7. Feedback
 router.get("/feedback", getAllFeedback);
 router.patch("/feedback/:id/status", validateObjectId, updateFeedbackStatus);
+
+// 8. Home Screen Advertisements
+router.get("/ads", adminGetAllAds);
+router.post("/ads", upload.single("image"), adminCreateAd); 
+router.patch("/ads/:id/toggle", validateObjectId, adminToggleAdStatus);
+router.delete("/ads/:id", validateObjectId, adminDeleteAd);
+
 
 export default router;

@@ -2,6 +2,7 @@ import { JobSeekerProfile } from "../models/jobseekersprofile.model.js";
 import cloudinary from "cloudinary";
 import { PROMO_DAY_OPTIONS } from '../config/promoPricing.js';
 import { PromoPayment } from '../models/promoPayment.model.js';
+import { getSuspendedUserIds } from "./admin.controller.js"
 
 export const consumePromoPayment = async ({
   userId,
@@ -489,26 +490,32 @@ export const searchCandidatePool = async (req, res, next) => {
             limit = 10
         } = req.query;
 
-        // 1. Automatically downgrade expired candidate promos back to standard tier
+        // 1. Automatically downgrade expired candidate promos & fetch suspended users
         const now = new Date();
-        await JobSeekerProfile.updateMany(
-            {
-                promoPriority: { $gt: 0 },
-                promoExpiresAt: { $lte: now },
-            },
-            {
-                $set: {
-                    promoTier: "none",
-                    promoPriority: 0,
-                    promoDays: 0,
-                    promoExpiresAt: null,
+        const [, suspendedUserIds] = await Promise.all([
+            JobSeekerProfile.updateMany(
+                {
+                    promoPriority: { $gt: 0 },
+                    promoExpiresAt: { $lte: now },
                 },
-            }
-        );
+                {
+                    $set: {
+                        promoTier: "none",
+                        promoPriority: 0,
+                        promoDays: 0,
+                        promoExpiresAt: null,
+                    },
+                }
+            ),
+            getSuspendedUserIds(),
+        ]);
 
         const query = {
             isSearchingForJob: true,
             moderationStatus: "approved",
+            ...(suspendedUserIds.length > 0 && {
+                user: { $nin: suspendedUserIds },
+            }),
         };
 
         if (keyword) {
@@ -543,14 +550,15 @@ export const searchCandidatePool = async (req, res, next) => {
             ? { promoPriority: -1, score: { $meta: "textScore" }, updatedAt: -1 }
             : { promoPriority: -1, updatedAt: -1 };
 
-        const profiles = await JobSeekerProfile.find(query)
-            .select(keyword ? { score: { $meta: "textScore" } } : {})
-            .sort(sortStage)
-            .skip(skip)
-            .limit(Number(limit))
-            .populate("user", "firstName lastName email profilePicture");
-
-        const totalProfiles = await JobSeekerProfile.countDocuments(query);
+        const [profiles, totalProfiles] = await Promise.all([
+            JobSeekerProfile.find(query)
+                .select(keyword ? { score: { $meta: "textScore" } } : {})
+                .sort(sortStage)
+                .skip(skip)
+                .limit(Number(limit))
+                .populate("user", "firstName lastName email profilePicture"),
+            JobSeekerProfile.countDocuments(query),
+        ]);
 
         return res.status(200).json({
             success: true,
@@ -564,6 +572,7 @@ export const searchCandidatePool = async (req, res, next) => {
         next(error);
     }
 };
+
 
 // export const getMyJobSeekingAds = async (req, res, next) => {
 //     try {
@@ -747,9 +756,14 @@ export const getMyJobSeekingAdById = async (req, res, next) => {
         const { profileId } = req.params;
 
         const jobSeeker = await JobSeekerProfile.findById(profileId)
-            .populate("user", "firstName lastName profilePicture");
+            .populate("user", "firstName lastName profilePicture isSuspended");
 
         if (!jobSeeker) {
+            return res.status(404).json({ error: "Ad Not Found" });
+        }
+
+        const isAdmin = req.user?.role === "admin";
+        if (jobSeeker.user?.isSuspended && !isAdmin) {
             return res.status(404).json({ error: "Ad Not Found" });
         }
 

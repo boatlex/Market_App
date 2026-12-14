@@ -22,6 +22,7 @@ import serviceproviderRoutes from "./routes/serviceprovider.routes.js";
 import reviewsRoutes from "./routes/serviceproviderReview.route.js";
 import feedbackRoutes from "./routes/feedback.routes.js";
 import paymentRoutes from './routes/payment.routes.js'
+import adRoutes from "./routes/ads.routes.js";
 
 const app = express();
 const PORT = ENV.PORT || 3000;
@@ -70,6 +71,7 @@ app.use("/api/serviceproviders", serviceproviderRoutes);
 app.use("/api/reviews" ,reviewsRoutes);
 app.use("/api/feedback" ,feedbackRoutes);
 app.use("/api/payments",paymentRoutes)
+app.use("/api/ads", adRoutes);
 
 // 7. Error Handling
 app.use((err, req, res, next) => {

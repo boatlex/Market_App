@@ -15,11 +15,14 @@ export const getIO = () => {
   return io;
 };
 
+
 export const initializeSocket = (httpServer) => {
-  // Assign the instance to our file-scoped variable here
   io = new Server(httpServer, {
-    cors: { origin: true, credentials: true },
-    transports: ['websocket'] 
+    cors: {
+      origin: "*",
+      methods: ["GET", "POST"],
+    },
+    transports: ["polling", "websocket"],
   });
 
   io.use((socket, next) => {

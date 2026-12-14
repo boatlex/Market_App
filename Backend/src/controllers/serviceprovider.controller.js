@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import { ServiceProviderReview } from "../models/serviceProviderReview.model.js";
 import { PromoPayment } from '../models/promoPayment.model.js';
 import { PROMO_DAY_OPTIONS } from '../config/promoPricing.js';
+import { getSuspendedUserIds } from "./admin.controller.js"
 
 
 
@@ -274,24 +275,32 @@ export const searchServiceProviders = async (req, res, next) => {
             limit = 10
         } = req.query;
 
-        // 1. Automatically reset expired promos back to standard tier
+        // 1. Automatically reset expired promos & fetch suspended users
         const now = new Date();
-        await ServiceProvider.updateMany(
-            {
-                promoPriority: { $gt: 0 },
-                promoExpiresAt: { $lte: now },
-            },
-            {
-                $set: {
-                    promoTier: "none",
-                    promoPriority: 0,
-                    promoDays: 0,
-                    promoExpiresAt: null,
+        const [, suspendedUserIds] = await Promise.all([
+            ServiceProvider.updateMany(
+                {
+                    promoPriority: { $gt: 0 },
+                    promoExpiresAt: { $lte: now },
                 },
-            }
-        );
+                {
+                    $set: {
+                        promoTier: "none",
+                        promoPriority: 0,
+                        promoDays: 0,
+                        promoExpiresAt: null,
+                    },
+                }
+            ),
+            getSuspendedUserIds(),
+        ]);
 
-        const query = { moderationStatus: "approved" };
+        const query = {
+            moderationStatus: "approved",
+            ...(suspendedUserIds.length > 0 && {
+                user: { $nin: suspendedUserIds },
+            }),
+        };
 
         if (keyword) {
             query.$text = { $search: String(keyword) };
@@ -324,14 +333,15 @@ export const searchServiceProviders = async (req, res, next) => {
             ? { promoPriority: -1, score: { $meta: "textScore" }, createdAt: -1 }
             : { promoPriority: -1, createdAt: -1 };
 
-        const providers = await ServiceProvider.find(query)
-            .select(keyword ? { score: { $meta: "textScore" } } : {})
-            .sort(sortStage)
-            .skip(skip)
-            .limit(Number(limit))
-            .populate("user", "firstName lastName email profilePicture");
-
-        const totalProviders = await ServiceProvider.countDocuments(query);
+        const [providers, totalProviders] = await Promise.all([
+            ServiceProvider.find(query)
+                .select(keyword ? { score: { $meta: "textScore" } } : {})
+                .sort(sortStage)
+                .skip(skip)
+                .limit(Number(limit))
+                .populate("user", "firstName lastName email profilePicture"),
+            ServiceProvider.countDocuments(query),
+        ]);
 
         return res.status(200).json({
             success: true,
@@ -345,6 +355,7 @@ export const searchServiceProviders = async (req, res, next) => {
         next(error);
     }
 };
+
 
 export const getMyProviderProfile = async (req, res, next) => {
     try {
@@ -374,7 +385,7 @@ export const getServiceProviderById = async (req, res, next) => {
 
         const [provider, ratingStats] = await Promise.all([
             ServiceProvider.findById(providerId)
-                .populate("user", "firstName lastName profilePicture email")
+                .populate("user", "firstName lastName profilePicture email isSuspended")
                 .lean(),
             ServiceProviderReview.aggregate([
                 { $match: { provider: new mongoose.Types.ObjectId(providerId) } },
@@ -395,6 +406,13 @@ export const getServiceProviderById = async (req, res, next) => {
         const ownerId = provider.user?._id?.toString() || provider.user?.toString();
         const isOwner = req.user && ownerId === req.user._id.toString();
         const isAdmin = req.user?.role === "admin";
+
+        if (provider.user?.isSuspended && !isAdmin) {
+            return res.status(404).json({
+                success: false,
+                error: "This service profile is currently unavailable."
+            });
+        }
 
         if (provider.moderationStatus && provider.moderationStatus !== "approved" && !isOwner && !isAdmin) {
             return res.status(404).json({
@@ -428,6 +446,7 @@ export const getServiceProviderById = async (req, res, next) => {
         next(error);
     }
 };
+
 
 // export const upsertServiceProviderProfile = async (req, res, next) => {
 //     try {

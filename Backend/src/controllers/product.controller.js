@@ -3,6 +3,8 @@ import cloudinary from "../config/cloudinary.js";
 import { promises as fsPromises } from "fs";
 import { PromoPayment } from '../models/promoPayment.model.js';
 import { PROMO_DAY_OPTIONS } from '../config/promoPricing.js';
+import { getSuspendedUserIds } from "./admin.controller.js";
+
 
 export const consumePromoPayment = async ({
     userId,
@@ -1503,7 +1505,7 @@ export const getProduct = async (req, res, next) => {
         const { productId } = req.params;
 
         const userProduct = await Product.findById(productId)
-            .populate("seller", "firstName lastName profilePicture")
+            .populate("seller", "firstName lastName profilePicture isSuspended")
             .populate({
                 path: "comments",
                 populate: {
@@ -1519,6 +1521,13 @@ export const getProduct = async (req, res, next) => {
         const sellerId = userProduct.seller?._id?.toString() || userProduct.seller?.toString();
         const isOwner = req.user && sellerId === req.user._id.toString();
         const isAdmin = req.user?.role === "admin";
+
+        if (userProduct.seller?.isSuspended && !isAdmin) {
+            return res.status(404).json({
+                success: false,
+                message: "This product is currently unavailable.",
+            });
+        }
 
         if (
             userProduct.moderationStatus &&
@@ -1877,26 +1886,32 @@ export const getProducts = async (req, res, next) => {
             sort = "newest"
         } = req.query;
 
-        // 1. Automatically reset expired promos back to standard tier
+        // 1. Automatically reset expired promos back to standard tier & fetch suspended sellers
         const now = new Date();
-        await Product.updateMany(
-            {
-                promoPriority: { $gt: 0 },
-                promoExpiresAt: { $lte: now },
-            },
-            {
-                $set: {
-                    promoTier: "none",
-                    promoPriority: 0,
-                    promoDays: 0,
-                    promoExpiresAt: null,
+        const [, suspendedUserIds] = await Promise.all([
+            Product.updateMany(
+                {
+                    promoPriority: { $gt: 0 },
+                    promoExpiresAt: { $lte: now },
                 },
-            }
-        );
+                {
+                    $set: {
+                        promoTier: "none",
+                        promoPriority: 0,
+                        promoDays: 0,
+                        promoExpiresAt: null,
+                    },
+                }
+            ),
+             getSuspendedUserIds(),
+        ]);
 
         const filter = {
             moderationStatus: "approved",
             isAvailable: true,
+            ...(suspendedUserIds.length > 0 && {
+                seller: { $nin: suspendedUserIds },
+            }),
         };
         const andConditions = [];
 
@@ -2038,7 +2053,7 @@ export const getProducts = async (req, res, next) => {
 
         const [products, total] = await Promise.all([
             Product.find(filter)
-                .populate("seller", "name profilePicture")
+                .populate("seller", "name firstName lastName profilePicture")
                 .sort(sortOption)
                 .skip(skip)
                 .limit(pageSize)
@@ -2066,6 +2081,7 @@ export const getProducts = async (req, res, next) => {
     }
 };
 
+
 // ==========================================
 // GET TRENDING PRODUCTS (Most Viewed & Approved)
 // ==========================================
@@ -2073,9 +2089,14 @@ export const getTrendingProducts = async (req, res, next) => {
     try {
         const { limit = 10, category, region, days } = req.query;
 
+        const suspendedUserIds = await getSuspendedUserIds();
+
         const filter = {
             moderationStatus: "approved",
             isAvailable: true,
+            ...(suspendedUserIds.length > 0 && {
+                seller: { $nin: suspendedUserIds },
+            }),
         };
 
         if (category && category.trim()) {
@@ -2096,7 +2117,7 @@ export const getTrendingProducts = async (req, res, next) => {
         const parsedLimit = Math.min(30, Math.max(1, parseInt(limit, 10) || 10));
 
         const products = await Product.find(filter)
-            .populate("seller", "name profilePicture")
+            .populate("seller", "name firstName lastName profilePicture")
             .sort({ views: -1, createdAt: -1 })
             .limit(parsedLimit)
             .lean();
@@ -2111,6 +2132,7 @@ export const getTrendingProducts = async (req, res, next) => {
         next(error);
     }
 };
+
 
 // ==========================================
 // GET TRENDING PRODUCTS (Time-Decay Engagement Algorithm)
