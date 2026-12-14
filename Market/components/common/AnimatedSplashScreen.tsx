@@ -1,11 +1,13 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, ActivityIndicator, Image, Animated, Easing, ImageSourcePropType } from 'react-native';
+import { View, Text, Image, Animated, Easing, ImageSourcePropType } from 'react-native';
 
 interface AnimatedSplashScreenProps {
     logoSource?: ImageSourcePropType;
     appName?: string;
     subtitle?: string;
     backgroundColor?: string;
+    duration?: number;
+    onFinish?: () => void;
 }
 
 export default function AnimatedSplashScreen({
@@ -13,12 +15,31 @@ export default function AnimatedSplashScreen({
     appName = 'Didwa',
     subtitle = 'Buy, Sell, Services & Jobs',
     backgroundColor = '#208AEF',
+    duration = 5000,
+    onFinish,
 }: AnimatedSplashScreenProps) {
     const fadeAnim = useRef(new Animated.Value(0)).current;
     const scaleAnim = useRef(new Animated.Value(0.8)).current;
     const pulseAnim = useRef(new Animated.Value(1)).current;
 
     useEffect(() => {
+        const pulseLoop = Animated.loop(
+            Animated.sequence([
+                Animated.timing(pulseAnim, {
+                    toValue: 1.06,
+                    duration: 900,
+                    easing: Easing.inOut(Easing.ease),
+                    useNativeDriver: true,
+                }),
+                Animated.timing(pulseAnim, {
+                    toValue: 1,
+                    duration: 900,
+                    easing: Easing.inOut(Easing.ease),
+                    useNativeDriver: true,
+                }),
+            ])
+        );
+
         Animated.parallel([
             Animated.timing(fadeAnim, {
                 toValue: 1,
@@ -33,24 +54,18 @@ export default function AnimatedSplashScreen({
                 useNativeDriver: true,
             }),
         ]).start(() => {
-            Animated.loop(
-                Animated.sequence([
-                    Animated.timing(pulseAnim, {
-                        toValue: 1.06,
-                        duration: 900,
-                        easing: Easing.inOut(Easing.ease),
-                        useNativeDriver: true,
-                    }),
-                    Animated.timing(pulseAnim, {
-                        toValue: 1,
-                        duration: 900,
-                        easing: Easing.inOut(Easing.ease),
-                        useNativeDriver: true,
-                    }),
-                ])
-            ).start();
+            pulseLoop.start();
         });
-    }, [fadeAnim, scaleAnim, pulseAnim]);
+
+        const timer = setTimeout(() => {
+            onFinish?.();
+        }, duration);
+
+        return () => {
+            clearTimeout(timer);
+            pulseLoop.stop();
+        };
+    }, [fadeAnim, scaleAnim, pulseAnim, duration, onFinish]);
 
     return (
         <View
@@ -86,8 +101,6 @@ export default function AnimatedSplashScreen({
                     <Text className="text-blue-100 text-xs mt-1">{subtitle}</Text>
                 ) : null}
             </Animated.View>
-
-            <ActivityIndicator size="small" color="#FFFFFF" className="mt-6" />
         </View>
     );
 }

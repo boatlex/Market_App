@@ -176,6 +176,7 @@ export const useAdminUsers = (params: AdminListParams = {}) => {
     placeholderData: (previousData) => previousData,
   });
 
+
   const toggleUserVerificationMutation = useMutation({
     mutationFn: async (userId: string) => {
       const { data } = await api.patch<{
@@ -187,6 +188,28 @@ export const useAdminUsers = (params: AdminListParams = {}) => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+    },
+  });
+
+    const toggleUserSuspensionMutation = useMutation({
+    mutationFn: async (userId: string) => {
+      const { data } = await api.patch<{
+        success: boolean;
+        message: string;
+        user: User;
+      }>(`/admin/users/${userId}/suspend`);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-stats'] });
+    },
+    onError: (error: any) => {
+      const msg =
+        error?.response?.data?.message ||
+        error?.message ||
+        'Failed to update user suspension status';
+      Alert.alert('Error', msg);
     },
   });
 
@@ -209,7 +232,7 @@ export const useAdminUsers = (params: AdminListParams = {}) => {
     },
   });
 
-  return {
+   return {
     data: usersQuery.data,
     users: usersQuery.data?.users || [],
     pagination: usersQuery.data?.pagination,
@@ -222,12 +245,19 @@ export const useAdminUsers = (params: AdminListParams = {}) => {
       ? toggleUserVerificationMutation.variables
       : null,
 
+    toggleUserSuspension: toggleUserSuspensionMutation.mutate,
+    isTogglingUserSuspension: toggleUserSuspensionMutation.isPending,
+    suspendingUserId: toggleUserSuspensionMutation.isPending
+      ? toggleUserSuspensionMutation.variables
+      : null,
+
     deleteUser: deleteUserMutation.mutate,
     deleteUserAsync: deleteUserMutation.mutateAsync,
     isDeletingUser: deleteUserMutation.isPending,
     deletingUserId: deleteUserMutation.isPending ? deleteUserMutation.variables : null,
   };
-};
+
+}
 
 // 4. Pre-Publish Listing Review Hook (GET /admin/listings/review & PATCH /admin/listings/review/:type/:id)
 export const useAdminListingReview = <T extends ModeratableListing = ModeratableListing>(

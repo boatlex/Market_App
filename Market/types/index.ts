@@ -639,7 +639,6 @@ export interface ServiceProvider extends ModerationFields, PromoFields {
     createdAt: string;
     updatedAt: string;
 }
-
 export interface User {
     _id?: string;
     id?: string;
@@ -649,6 +648,9 @@ export interface User {
     clerkId?: string;
     password?: string;
     verified: boolean;
+    isSuspended?: boolean;
+    suspendedAt?: string;
+    suspensionReason?: string;
     resetPasswordToken?: string;
     resetPasswordExpires?: string;
     otp?: string;

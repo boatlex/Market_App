@@ -1,6 +1,6 @@
 import axios, { AxiosInstance } from "axios";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Platform } from "react-native";
+import { Alert, Platform } from "react-native";
 
 export const API_URL = "http://10.65.230.151:3000/api";
 
@@ -12,14 +12,19 @@ export const api: AxiosInstance = axios.create({
 });
 
 let getClerkTokenInstance: (() => Promise<string | null>) | null = null;
+let onAccountSuspendedInstance: (() => Promise<void> | void) | null = null;
+let isHandlingSuspension = false;
 
 export const setClerkTokenGetter = (getterFn: () => Promise<string | null>) => {
   getClerkTokenInstance = getterFn;
 };
 
+export const setSuspendedAccountHandler = (handlerFn: (() => Promise<void> | void) | null) => {
+  onAccountSuspendedInstance = handlerFn;
+};
+
 api.interceptors.request.use(
   async (config) => {
-    // Let the browser set the exact multipart/form-data boundary when sending FormData on web
     if (typeof FormData !== "undefined" && config.data instanceof FormData) {
       if (Platform.OS === "web") {
         if (typeof config.headers.delete === "function") {
@@ -55,6 +60,44 @@ api.interceptors.request.use(
     return config;
   },
   (error) => {
+    return Promise.reject(error);
+  }
+);
+
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const status = error?.response?.status;
+    const code = error?.response?.data?.code;
+    const message =
+      error?.response?.data?.message ||
+      "Your account has been suspended. Please contact support.";
+
+    if (status === 403 && code === "ACCOUNT_SUSPENDED" && !isHandlingSuspension) {
+      isHandlingSuspension = true;
+
+      try {
+        await AsyncStorage.removeItem("manual_token");
+
+        if (onAccountSuspendedInstance) {
+          await onAccountSuspendedInstance();
+        }
+
+        if (Platform.OS === "web") {
+          window.alert(message);
+        } else {
+          Alert.alert("Account Suspended", message);
+        }
+      } catch (logoutErr) {
+        console.error("Failed to clean up suspended session:", logoutErr);
+      } finally {
+        // Reset guard shortly after redirect so future logins still show alerts if needed
+        setTimeout(() => {
+          isHandlingSuspension = false;
+        }, 2000);
+      }
+    }
+
     return Promise.reject(error);
   }
 );

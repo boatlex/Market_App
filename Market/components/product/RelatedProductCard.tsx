@@ -46,23 +46,22 @@ export const RelatedProductCard = ({
     item.priceType === 'contact'
       ? 'Contact for price'
       : typeof item.price === 'number'
-      ? `GHS ${item.price.toLocaleString(undefined, { minimumFractionDigits: 2 })}`
-      : item.price
-      ? `GHS ${Number(item.price).toLocaleString()}`
-      : 'Contact for price';
+        ? `GHS ${item.price.toLocaleString(undefined, { minimumFractionDigits: 2 })}`
+        : item.price
+          ? `GHS ${Number(item.price).toLocaleString()}`
+          : 'Contact for price';
 
   return (
     <TouchableOpacity
       onPress={onPress}
       activeOpacity={0.85}
       style={isList ? { width: '100%' } : { width: computedGridWidth }}
-      className={`bg-white rounded-2xl p-3 mb-3 shadow-sm border ${
-        isPremium
+      className={`bg-white rounded-2xl p-3 mb-3 shadow-sm border ${isPremium
           ? 'border-amber-400'
           : hasActivePromo
-          ? 'border-blue-300'
-          : 'border-gray-100'
-      } ${isList ? 'flex-row items-center gap-3' : 'flex-col'}`}
+            ? 'border-blue-300'
+            : 'border-gray-100'
+        } ${isList ? 'flex-row items-center gap-3' : 'flex-col'}`}
     >
       {/* Product Image */}
       <View
@@ -71,9 +70,8 @@ export const RelatedProductCard = ({
             ? { width: 96, height: 96 }
             : { width: '100%', aspectRatio: 1 }
         }
-        className={`relative rounded-xl overflow-hidden bg-gray-100 ${
-          isList ? '' : 'mb-2.5'
-        }`}
+        className={`relative rounded-xl overflow-hidden bg-gray-100 ${isList ? '' : 'mb-2.5'
+          }`}
       >
         <Image
           source={{ uri: firstImage }}
@@ -145,6 +143,15 @@ export const RelatedProductCard = ({
 
         <Text className="text-green-600 font-black text-xs mb-2" numberOfLines={1}>
           {formattedPrice}
+        </Text>
+
+        <Text
+          numberOfLines={1}
+          className="text-gray-500 text-[10px] font-medium mb-1 uppercase tracking-wide"
+        >
+          {[item.category, item.productType, item.subSubCategory]
+            .filter(Boolean)
+            .join(' • ')}
         </Text>
 
         {/* Location Footer */}

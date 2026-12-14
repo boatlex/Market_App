@@ -25,7 +25,8 @@ export type AdminTab =
   | 'providers'
   | 'jobs'
   | 'jobseekers'
-  | 'users';
+  | 'users'
+  | 'ads'
 
 const ADMIN_TABS: { key: AdminTab; label: string }[] = [
   { key: 'review', label: 'Review Listings' },
@@ -36,6 +37,7 @@ const ADMIN_TABS: { key: AdminTab; label: string }[] = [
   { key: 'jobs', label: 'Jobs' },
   { key: 'jobseekers', label: 'Job Seekers' },
   { key: 'users', label: 'Users' },
+    { key: 'ads', label: 'Ads' },
 ];
 
 const REVIEW_TYPE_FILTERS: { label: string; value: ListingModerationType }[] = [
@@ -358,6 +360,10 @@ export default function AdminTabsHeader({
           onChangeUserSearch,
           'Search users by name or email...'
         );
+        
+        case 'ads':
+      default:
+        return null;
     }
   };
 
@@ -446,7 +452,7 @@ export default function AdminTabsHeader({
       {/* Navigation Tabs */}
       <ScrollView
         horizontal
-        showsHorizontalScrollIndicator={false}
+        showsHorizontalScrollIndicator={Platform.OS==='web'}
         className="mb-3"
         contentContainerStyle={{ gap: 8 }}
       >

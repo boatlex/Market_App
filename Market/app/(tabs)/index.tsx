@@ -21,6 +21,7 @@ import { SelectionModal } from '../../components/SelectionModal';
 import useWishList from '../../hooks/useWishlist';
 import { useRecommendedProducts } from '../../hooks/useRecommendedProducts';
 import { RecommendedProductCard } from '../../components/product/RecommendedProductCard';
+import HomeAdBanner from '../../components/home/HomeAdBanner';
 
 import {
   SubCategoryModal,
@@ -259,6 +260,11 @@ const HomeScreen = () => {
   const renderHeader = () => (
     <View className="mb-3">
 
+ {/* TOP ADVERTISEMENT BANNER */}
+      <View className="bg-white pt-3 pb-1 border-b border-gray-100">
+        <HomeAdBanner />
+      </View>
+      
        {/* RECOMMENDED FOR YOU CAROUSEL (Above Horizontal Category Selector) */}
       {Array.isArray(recommendedProducts) && recommendedProducts.length > 0 && (
         <View className="pt-3 pb-1 bg-white border-b border-gray-100">

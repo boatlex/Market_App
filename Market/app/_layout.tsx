@@ -1,8 +1,8 @@
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import "../global.css";
-import React, { useEffect } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { Stack, SplashScreen, useRouter, useSegments } from "expo-router";
-import { View, Text, ActivityIndicator, Platform } from 'react-native';
+import { View, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ClerkProvider } from '@clerk/expo';
 import { tokenCache } from '@clerk/expo/token-cache';
@@ -12,11 +12,9 @@ import { AuthProvider, useAuth } from "../contexts/authContext";
 import RootApp from "../lib/utils";
 import { connectSocket, disconnectSocket } from "../sockets/sockets";
 import GlobalReportModal from "../components/reports/GlobalReportsModal";
-import { Image } from 'react-native';
 import * as Font from 'expo-font';
 import AnimatedSplashScreen from '../components/common/AnimatedSplashScreen';
 
-// Keep native splash screen visible while auth state initializes
 if (Platform.OS !== 'web') {
   SplashScreen.preventAutoHideAsync().catch(() => { });
 }
@@ -29,27 +27,36 @@ if (!publishableKey) {
 
 const queryClient = new QueryClient();
 
-
-
-
 function NavigationGuard() {
   const { user, authToken, isInitializing } = useAuth();
   const segments = useSegments();
   const router = useRouter();
+  const [minSplashDone, setMinSplashDone] = useState(false);
 
   const inAuthGroup = segments[0] === "(auth)";
   const isRedirecting =
     !isInitializing && ((!user && !inAuthGroup) || (Boolean(user) && inAuthGroup));
 
+  const showSplash = isInitializing || isRedirecting || !minSplashDone;
 
-    useEffect(() => {
-  Font.loadAsync(Ionicons.font).catch((err) => {
-    // Prevents uncaught ERR_DOWNLOAD timeout crash if Metro serves the font slowly on web
-    if (Platform.OS === 'web') {
-      console.warn('Ionicons font load delayed:', err?.message);
+  const handleSplashFinish = useCallback(() => {
+    setMinSplashDone(true);
+  }, []);
+
+  // Hide static native splash immediately so AnimatedSplashScreen is visible for the full 5s
+  useEffect(() => {
+    if (Platform.OS !== 'web') {
+      SplashScreen.hideAsync().catch(() => { });
     }
-  });
-}, []);
+  }, []);
+
+  useEffect(() => {
+    Font.loadAsync(Ionicons.font).catch((err) => {
+      if (Platform.OS === 'web') {
+        console.warn('Ionicons font load delayed:', err?.message);
+      }
+    });
+  }, []);
 
   useEffect(() => {
     if (isInitializing) return;
@@ -59,12 +66,7 @@ function NavigationGuard() {
     } else if (user && inAuthGroup) {
       router.replace("/(tabs)");
     }
-
-    // Hide native splash once auth is resolved and we aren't mid-redirect
-    if (!isRedirecting && Platform.OS !== 'web') {
-      SplashScreen.hideAsync().catch(() => { });
-    }
-  }, [user, isInitializing, inAuthGroup, isRedirecting]);
+  }, [user, isInitializing, inAuthGroup, router]);
 
   useEffect(() => {
     if (!isInitializing) {
@@ -78,16 +80,33 @@ function NavigationGuard() {
     }
   }, [authToken, isInitializing]);
 
-  
-if (isInitializing || isRedirecting) {
-  return <AnimatedSplashScreen />;
-}
-
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(auth)" />
-      <Stack.Screen name="(tabs)" />
-    </Stack>
+    <View style={{ flex: 1 }}>
+      {/* Always keep Stack mounted for Expo Router */}
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="(auth)" />
+        <Stack.Screen name="(tabs)" />
+      </Stack>
+
+      {/* Cover the screen with AnimatedSplashScreen until auth resolves + 5s */}
+      {showSplash && (
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            zIndex: 999,
+          }}
+        >
+          <AnimatedSplashScreen
+            duration={2500}
+            onFinish={handleSplashFinish}
+          />
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -98,11 +117,8 @@ export default function RootLayout() {
         <AuthProvider>
           <GestureHandlerRootView style={{ flex: 1 }}>
             <StatusBar hidden={false} style="dark" />
-
             <RootApp />
-
             <NavigationGuard />
-
             <GlobalReportModal />
           </GestureHandlerRootView>
         </AuthProvider>

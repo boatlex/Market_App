@@ -15,6 +15,10 @@ import useNotifications from '../../hooks/useNotifications';
 import ProfileMenuDrawer from '../../components/profile/ProfileMenuDrawer';
 import AdminTabsHeader, { AdminTab } from '../../components/admin/AdminTabsHeader';
 import AdminOverviewChart from '../../components/admin/AdminOverviewChart';
+
+import { useAdminAds } from '../../hooks/useAds';
+import { AdminCreateAdForm, AdminAdCard } from '../../components/admin/AdminAdBannerManager';
+
 import {
     useAdminStats,
     useAdminUsers,
@@ -204,6 +208,9 @@ export default function AdminScreen() {
         toggleUserVerification,
         isTogglingUserVerification,
         togglingUserId,
+        toggleUserSuspension,
+        isTogglingUserSuspension,
+        suspendingUserId,
         deleteUser,
         isDeletingUser,
         deletingUserId,
@@ -213,6 +220,22 @@ export default function AdminScreen() {
         search: userSearch,
         enabled: activeTab === 'users',
     });
+
+
+    const {
+        ads,
+        isLoadingAds,
+        refetchAds,
+        createAd,
+        isCreatingAd,
+        toggleAd,
+        isTogglingAd,
+        togglingAdId,
+        deleteAd,
+        isDeletingAd,
+        deletingAdId,
+    } = useAdminAds(activeTab === 'ads');
+
 
     // 3. Auth & Role Guard
     if (isAuthLoading) {
@@ -302,7 +325,7 @@ export default function AdminScreen() {
                     setPage: setProductPage,
                     emptyMessage: productSearch ? 'No matching products found.' : 'No products available.',
                 };
-                      case 'providers':
+            case 'providers':
                 return {
                     data: providers,
                     isLoading: isLoadingProviders,
@@ -337,6 +360,15 @@ export default function AdminScreen() {
                     page: userPage,
                     setPage: setUserPage,
                     emptyMessage: userSearch ? 'No matching users found.' : 'No users found.',
+                };
+
+            case 'ads':
+                return {
+                    data: ads,
+                    isLoading: isLoadingAds,
+                    page: 1,
+                    setPage: () => { },
+                    emptyMessage: 'No advertisements created yet.',
                 };
         }
     };
@@ -422,12 +454,25 @@ export default function AdminScreen() {
                     return (
                         <AdminUserCard
                             user={item}
-                            onToggleVerify={(userId) => toggleUserVerification(userId)}
-                            isToggling={isTogglingUserVerification && togglingUserId === item._id}
-                            onDelete={(userId) => deleteUser(userId)}
-                            isDeleting={isDeletingUser && deletingUserId === item._id}
+                            onToggleVerify={toggleUserVerification}
+                            isToggling={isTogglingUserVerification && togglingUserId === (item._id || item.id)}
+                            onToggleSuspend={toggleUserSuspension}
+                            isSuspending={isTogglingUserSuspension && suspendingUserId === (item._id || item.id)}
+                            onDelete={deleteUser}
+                            isDeleting={isDeletingUser && deletingUserId === (item._id || item.id)}
                         />
                     );
+                case 'ads':
+                    return (
+                        <AdminAdCard
+                            ad={item}
+                            onToggle={toggleAd}
+                            isToggling={isTogglingAd && togglingAdId === item._id}
+                            onDelete={deleteAd}
+                            isDeleting={isDeletingAd && deletingAdId === item._id}
+                        />
+                    );
+
                 default:
                     return null;
             }
@@ -446,9 +491,8 @@ export default function AdminScreen() {
                     <TouchableOpacity
                         disabled={activeConfig.page <= 1}
                         onPress={() => activeConfig.setPage((p) => Math.max(1, p - 1))}
-                        className={`flex-row items-center px-3 py-1.5 rounded-xl ${
-                            activeConfig.page <= 1 ? 'opacity-40' : 'bg-gray-100'
-                        }`}
+                        className={`flex-row items-center px-3 py-1.5 rounded-xl ${activeConfig.page <= 1 ? 'opacity-40' : 'bg-gray-100'
+                            }`}
                     >
                         <Ionicons name="chevron-back" size={16} color="#374151" />
                         <Text className="text-xs font-semibold text-gray-700 ml-1">Prev</Text>
@@ -461,9 +505,8 @@ export default function AdminScreen() {
                     <TouchableOpacity
                         disabled={!pagination.hasNextPage}
                         onPress={() => activeConfig.setPage((p) => p + 1)}
-                        className={`flex-row items-center px-3 py-1.5 rounded-xl ${
-                            !pagination.hasNextPage ? 'opacity-40' : 'bg-gray-100'
-                        }`}
+                        className={`flex-row items-center px-3 py-1.5 rounded-xl ${!pagination.hasNextPage ? 'opacity-40' : 'bg-gray-100'
+                            }`}
                     >
                         <Text className="text-xs font-semibold text-gray-700 mr-1">Next</Text>
                         <Ionicons name="chevron-forward" size={16} color="#374151" />
@@ -511,12 +554,12 @@ export default function AdminScreen() {
                     </View>
                 </View>
 
-                     <FlatList
+                <FlatList
                     data={activeConfig.data}
                     keyExtractor={(item, index) => item?._id || `${activeTab}-${index}`}
                     renderItem={renderItem}
                     ListHeaderComponent={
-                          <View className="w-full">
+                        <View className="w-full">
                             {!isLoadingStats && stats && (
                                 <View className="w-full max-w-2xl self-center px-4 mb-1">
                                     <View className="flex-row justify-end mb-2">
@@ -544,63 +587,71 @@ export default function AdminScreen() {
                                     )}
                                 </View>
                             )}
-                        <AdminTabsHeader
-                            activeTab={activeTab}
-                            onSelectTab={setActiveTab}
-                            stats={stats}
-                            isLoadingStats={isLoadingStats}
-                            reviewType={reviewType}
-                            onChangeReviewType={(type) => {
-                                setReviewType(type);
-                                setReviewPage(1);
-                            }}
-                            reviewStatus={reviewStatus}
-                            onChangeReviewStatus={(status) => {
-                                setReviewStatus(status);
-                                setReviewPage(1);
-                            }}
-                            reportStatus={reportStatus}
-                            onChangeReportStatus={(status) => {
-                                setReportStatus(status);
-                                setReportPage(1);
-                            }}
-                            feedbackStatus={feedbackStatus}
-                            onChangeFeedbackStatus={(status) => {
-                                setFeedbackStatus(status);
-                                setFeedbackPage(1);
-                            }}
-                            productSearch={productSearch}
-                            onChangeProductSearch={(text) => {
-                                setProductSearch(text);
-                                setProductPage(1);
-                            }}
-                            providerSearch={providerSearch}
-                            onChangeProviderSearch={(text) => {
-                                setProviderSearch(text);
-                                setProviderPage(1);
-                            }}
-                            providerVerified={providerVerified}
-                            onChangeProviderVerified={(verified) => {
-                                setProviderVerified(verified);
-                                setProviderPage(1);
-                            }}
-                            jobSearch={jobSearch}
-                            onChangeJobSearch={(text) => {
-                                setJobSearch(text);
-                                setJobPage(1);
-                            }}
-                            seekerSearch={seekerSearch}
-                            onChangeSeekerSearch={(text) => {
-                                setSeekerSearch(text);
-                                setSeekerPage(1);
-                            }}
-                            userSearch={userSearch}
-                            onChangeUserSearch={(text) => {
-                                setUserSearch(text);
-                                setUserPage(1);
-                            }}
-                        />
-                 </View>
+                            <AdminTabsHeader
+                                activeTab={activeTab}
+                                onSelectTab={setActiveTab}
+                                stats={stats}
+                                isLoadingStats={isLoadingStats}
+                                reviewType={reviewType}
+                                onChangeReviewType={(type) => {
+                                    setReviewType(type);
+                                    setReviewPage(1);
+                                }}
+                                reviewStatus={reviewStatus}
+                                onChangeReviewStatus={(status) => {
+                                    setReviewStatus(status);
+                                    setReviewPage(1);
+                                }}
+                                reportStatus={reportStatus}
+                                onChangeReportStatus={(status) => {
+                                    setReportStatus(status);
+                                    setReportPage(1);
+                                }}
+                                feedbackStatus={feedbackStatus}
+                                onChangeFeedbackStatus={(status) => {
+                                    setFeedbackStatus(status);
+                                    setFeedbackPage(1);
+                                }}
+                                productSearch={productSearch}
+                                onChangeProductSearch={(text) => {
+                                    setProductSearch(text);
+                                    setProductPage(1);
+                                }}
+                                providerSearch={providerSearch}
+                                onChangeProviderSearch={(text) => {
+                                    setProviderSearch(text);
+                                    setProviderPage(1);
+                                }}
+                                providerVerified={providerVerified}
+                                onChangeProviderVerified={(verified) => {
+                                    setProviderVerified(verified);
+                                    setProviderPage(1);
+                                }}
+                                jobSearch={jobSearch}
+                                onChangeJobSearch={(text) => {
+                                    setJobSearch(text);
+                                    setJobPage(1);
+                                }}
+                                seekerSearch={seekerSearch}
+                                onChangeSeekerSearch={(text) => {
+                                    setSeekerSearch(text);
+                                    setSeekerPage(1);
+                                }}
+                                userSearch={userSearch}
+                                onChangeUserSearch={(text) => {
+                                    setUserSearch(text);
+                                    setUserPage(1);
+                                }}
+                            />
+                            {activeTab === 'ads' && (
+                                <View className="w-full max-w-2xl self-center px-4">
+                                    <AdminCreateAdForm
+                                        onSubmit={createAd}
+                                        isSubmitting={isCreatingAd}
+                                    />
+                                </View>
+                            )}
+                        </View>
                     }
                     ListFooterComponent={renderListFooter}
                     contentContainerStyle={{ paddingTop: 16, paddingBottom: 140 }}
