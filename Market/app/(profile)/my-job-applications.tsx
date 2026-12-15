@@ -28,6 +28,7 @@ import {
   WORK_MODE,
 } from '../../constants/seekJob';
 import { JobSeekerProfile } from '../../types';
+import HomeAdBanner from '../../components/home/HomeAdBanner';
 
 const JobSeekerScreen = () => {
   const router = useRouter();
@@ -154,16 +155,20 @@ const JobSeekerScreen = () => {
   const availableDistricts = tempFilters.region
     ? GHANA_DISTRICTS_BY_REGION[tempFilters.region as keyof typeof GHANA_DISTRICTS_BY_REGION] || []
     : [];
+  const hasActiveFilters = Boolean(
+    searchInput ||
+      activeFilters.category ||
+      activeFilters.seekJobType ||
+      activeFilters.workMode ||
+      activeFilters.region ||
+      activeFilters.district
+  );
 
   return (
     <SafeScreen>
       <View
         className="flex-1 bg-gray-50 overflow-hidden"
-        style={
-          Platform.OS === 'web'
-            ? { height: screenHeight - 140, maxHeight: screenHeight - 140 }
-            : { flex: 1 }
-        }
+        style={Platform.OS === 'web' ? { height: '100vh' as any } : undefined}
       >
         {/* TOP HEADER */}
         <View className="w-full border-b border-gray-100 bg-white px-4 py-4 flex-row justify-between items-center shadow-sm">
@@ -258,6 +263,9 @@ const JobSeekerScreen = () => {
           </View>
         )}
 
+        {/* Advert Banner (shows Regular + Premium ads on All Talents feed) */}
+        {activeTab === 'all' && <HomeAdBanner placement="feed" />}
+
         {/* CANDIDATE FEED LIST */}
         {isLoading ? (
           <View className="flex-1 items-center justify-center">
@@ -266,21 +274,68 @@ const JobSeekerScreen = () => {
               Fetching candidate profiles...
             </Text>
           </View>
+        ) : candidateProfiles.length === 0 ? (
+          <View className="items-center px-6 pt-12 pb-6">
+            <View className="w-14 h-14 rounded-full bg-blue-50 items-center justify-center mb-3">
+              <Ionicons name="person-outline" size={26} color="#2563EB" />
+            </View>
+
+            <Text className="text-base md:text-lg font-extrabold text-gray-900 text-center">
+              {activeTab === 'my-ads'
+                ? 'You have not created a job seeker ad yet'
+                : hasActiveFilters
+                  ? 'No matching candidate profiles found'
+                  : 'No candidate profiles posted yet'}
+            </Text>
+
+            <Text className="text-xs md:text-sm text-gray-500 text-center mt-1.5 max-w-sm leading-5">
+              {activeTab === 'my-ads'
+                ? 'Create your job seeker profile to showcase your skills to employers across Ghana.'
+                : hasActiveFilters
+                  ? 'Try adjusting your search keywords or resetting your active filters.'
+                  : 'Check back soon or create a profile to get discovered by employers.'}
+            </Text>
+
+            <View className="flex-row items-center gap-3 mt-4">
+              {activeTab === 'all' && hasActiveFilters && (
+                <TouchableOpacity
+                  onPress={() => {
+                    setSearchInput('');
+                    handleResetFilters();
+                  }}
+                  activeOpacity={0.85}
+                  className="bg-gray-200 px-4 py-2.5 rounded-full flex-row items-center gap-1.5"
+                >
+                  <Ionicons name="refresh-outline" size={16} color="#1F2937" />
+                  <Text className="text-xs font-extrabold text-gray-800">
+                    Clear Filters
+                  </Text>
+                </TouchableOpacity>
+              )}
+
+              <TouchableOpacity
+                onPress={() => router.push('/apply-for-job' as any)}
+                activeOpacity={0.85}
+                className="bg-blue-600 px-5 py-2.5 rounded-full flex-row items-center gap-1.5"
+              >
+                <Ionicons name="person-add-outline" size={16} color="#FFFFFF" />
+                <Text className="text-xs font-extrabold text-white">
+                  Create Ad
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
         ) : (
           <FlatList
             key={`candidates-grid-${numColumns}`}
-            style={
-              Platform.OS === 'web'
-                ? { height: screenHeight - 180, maxHeight: screenHeight - 180 }
-                : { flex: 1 }
-            }
+            style={{ flex: 1 }}
             data={candidateProfiles}
             keyExtractor={(item: JobSeekerProfile) => item._id}
             numColumns={numColumns}
             columnWrapperStyle={{ justifyContent: 'flex-start', gap: cardGap }}
-            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 60 }}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40 }}
             showsVerticalScrollIndicator={Platform.OS === 'web'}
-                    refreshing={isLoading}
+            refreshing={isLoading}
             onRefresh={currentRefetch}
             renderItem={({ item }) => (
               <SeekJobCard
@@ -291,6 +346,7 @@ const JobSeekerScreen = () => {
             )}
           />
         )}
+
 
         {/* FILTER SHEET MODAL (CENTERED ON DESKTOP/LAPTOP) */}
         <Modal

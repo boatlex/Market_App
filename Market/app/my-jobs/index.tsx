@@ -108,11 +108,7 @@ const JobsScreen = () => {
     <SafeScreen>
       <View
         className="flex-1 bg-gray-50 overflow-hidden"
-        style={
-          Platform.OS === 'web'
-            ? { height: screenHeight - 140, maxHeight: screenHeight - 140 }
-            : { flex: 1 }
-        }
+        style={Platform.OS === 'web' ? { height: '100vh' as any } : undefined}
       >
         {/* TOP HEADER */}
         <View className="w-full border-b border-gray-100 bg-white px-4 py-4 flex-row justify-between items-center shadow-sm">
@@ -212,9 +208,9 @@ const JobsScreen = () => {
 
             <Text className="text-base md:text-lg font-extrabold text-gray-900 text-center">
               {activeFilters.category ||
-              activeFilters.search ||
-              activeFilters.region ||
-              activeFilters.workMode
+                activeFilters.search ||
+                activeFilters.region ||
+                activeFilters.workMode
                 ? 'No matching jobs found'
                 : 'No job vacancies posted yet'}
             </Text>
@@ -229,10 +225,10 @@ const JobsScreen = () => {
 
             {Boolean(
               activeFilters.category ||
-                activeFilters.search ||
-                activeFilters.region ||
-                activeFilters.district ||
-                activeFilters.workMode
+              activeFilters.search ||
+              activeFilters.region ||
+              activeFilters.district ||
+              activeFilters.workMode
             ) ? (
               <TouchableOpacity
                 onPress={handleResetFilters}
@@ -260,9 +256,10 @@ const JobsScreen = () => {
         ) : (
           <FlatList
             key={`jobs-grid-${numColumns}`}
+            className="flex-1 w-full"
             style={
               Platform.OS === 'web'
-                ? { height: screenHeight - 0, maxHeight: screenHeight - 0 }
+                ? { height: screenHeight - 150, maxHeight: screenHeight - 150 }
                 : { flex: 1 }
             }
             data={jobListings}
@@ -274,19 +271,19 @@ const JobsScreen = () => {
             refreshing={isLoading}
             onRefresh={refetch}
             renderItem={({ item }) => (
-               <JobCard
-              item={item}
-              onPress={() => {
-                const secureEmployerId =
-                  item.employer && typeof item.employer === 'object'
-                    ? (item.employer as any)._id || (item.employer as any).id
-                    : item.employer;
-                router.push({
-                  pathname: `/jobs/${item._id}` as any,
-                  params: { employerId: secureEmployerId },
-                });
-              }}
-            />
+              <JobCard
+                item={item}
+                onPress={() => {
+                  const secureEmployerId =
+                    item.employer && typeof item.employer === 'object'
+                      ? (item.employer as any)._id || (item.employer as any).id
+                      : item.employer;
+                  router.push({
+                    pathname: `/jobs/${item._id}` as any,
+                    params: { employerId: secureEmployerId },
+                  });
+                }}
+              />
             )}
           />
         )}

@@ -14,6 +14,7 @@ import {
   SERVICE_CATEGORIES,
   SUB_CATEGORIES_BY_CATEGORY,
 } from '../../constants/createServices';
+import HomeAdBanner from '../../components/home/HomeAdBanner';
 
 
 export const AllServiceScreen = () => {
@@ -182,6 +183,10 @@ const { width: screenWidth, height: screenHeight } = useWindowDimensions();
           </View>
         </View>
 
+             {/* Advert Banner */}
+        <HomeAdBanner placement="feed" />
+
+
         {/* ACTIVE CATEGORY / SUBCATEGORY BANNER */}
         {Boolean(activeFilters.category || activeFilters.serviceType) && (
           <View className="flex-row items-center justify-between bg-blue-50 px-4 py-2 border-b border-blue-100">
@@ -245,12 +250,50 @@ const { width: screenWidth, height: screenHeight } = useWindowDimensions();
                 }}
               />
             )}
-            ListEmptyComponent={
-              <View className="items-center justify-center pt-20">
+                       ListEmptyComponent={
+              <View className="items-center justify-center pt-16 px-6">
                 <Ionicons name="briefcase-outline" size={48} color="#9CA3AF" />
-                <Text className="text-gray-500 text-center mt-4 text-base font-semibold">
-                  No service providers match your active filters.
+                <Text className="text-gray-700 text-center mt-4 text-base font-bold">
+                  {activeFilters.keyword ||
+                  activeFilters.category ||
+                  activeFilters.serviceType ||
+                  activeFilters.region ||
+                  activeFilters.district
+                    ? 'No service providers match your active filters.'
+                    : 'No service providers posted yet.'}
                 </Text>
+
+                <View className="flex-row items-center gap-3 mt-5">
+                  {Boolean(
+                    activeFilters.keyword ||
+                      activeFilters.category ||
+                      activeFilters.serviceType ||
+                      activeFilters.region ||
+                      activeFilters.district
+                  ) && (
+                    <TouchableOpacity
+                      onPress={handleResetFilters}
+                      activeOpacity={0.85}
+                      className="bg-gray-200 px-4 py-2.5 rounded-xl flex-row items-center gap-1.5"
+                    >
+                      <Ionicons name="refresh-outline" size={16} color="#1F2937" />
+                      <Text className="text-gray-800 text-xs font-extrabold">
+                        Clear Filters
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+
+                  <TouchableOpacity
+                    onPress={() => router.push('/post-service')}
+                    activeOpacity={0.85}
+                    className="bg-blue-600 px-5 py-2.5 rounded-xl flex-row items-center gap-1.5 shadow-sm shadow-blue-500/20"
+                  >
+                    <Ionicons name="add-circle-outline" size={16} color="#FFFFFF" />
+                    <Text className="text-white text-xs font-extrabold">
+                      Post Service
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             }
           />
