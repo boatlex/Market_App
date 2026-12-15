@@ -12,29 +12,58 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { AdBannerItem, CreateAdPayload } from '../../hooks/useAds';
+import { usePromoSelection } from '../../hooks/usePromoSelection';
+import { usePaystackPromo } from '../../hooks/usePaystackPromo';
+import { ListingPromoSelector } from '../promo/ListingPromoSelecter';
+import { PaystackCheckoutModal } from '../promo/PaystackCheckoutModal'; 
+import { useAuth } from '../../contexts/authContext';
 
 const COLOR_SWATCHES = ['#1D4ED8', '#0F766E', '#4338CA', '#B91C1C', '#111827'];
-const DURATION_OPTIONS = [
-  { label: 'No Expiry', value: '' },
-  { label: '7 Days', value: '7' },
-  { label: '14 Days', value: '14' },
-  { label: '30 Days', value: '30' },
-];
 
 interface AdminCreateAdFormProps {
   onSubmit: (payload: CreateAdPayload) => Promise<any>;
   isSubmitting: boolean;
+  /** Allows admin to post free internal banners ('none'), while enforcing payment for Regular/Premium */
+  isAdminFreeBypass?: boolean;
 }
 
-export function AdminCreateAdForm({ onSubmit, isSubmitting }: AdminCreateAdFormProps) {
+export function AdminCreateAdForm({
+  onSubmit,
+  isSubmitting,
+  isAdminFreeBypass = true,
+}: AdminCreateAdFormProps) {
+  const { user } = useAuth();
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
   const [badgeText, setBadgeText] = useState('Sponsored');
   const [ctaText, setCtaText] = useState('Learn More');
   const [linkInput, setLinkInput] = useState('');
   const [backgroundColor, setBackgroundColor] = useState('#1D4ED8');
-  const [durationDays, setDurationDays] = useState('14');
   const [pickedImage, setPickedImage] = useState<ImagePicker.ImagePickerAsset | null>(null);
+
+  const {
+    promoTier,
+    promoDays,
+    totalPromoCost,
+    isPromoPaid,
+    paymentReference,
+    isPostBlockedByPromo,
+    selectTier,
+    selectDays,
+    clearPromo,
+    markPromoPaid,
+  } = usePromoSelection('advert', isAdminFreeBypass);
+
+  const {
+    payForPromo,
+    isProcessing: isProcessingPayment,
+    checkoutUrl,
+    verifyAndComplete,
+    closeCheckout,
+  } = usePaystackPromo((verifiedRef) => {
+    // Handles same-tab redirect fallback on web
+    markPromoPaid(verifiedRef);
+  });
 
   const handlePickImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -49,10 +78,39 @@ export function AdminCreateAdForm({ onSubmit, isSubmitting }: AdminCreateAdFormP
     }
   };
 
+  const handlePayForAdvert = () => {
+    if (promoTier === 'none') return;
+
+    if (!title.trim()) {
+      const msg = 'Please enter an advertisement headline before paying.';
+      Platform.OS === 'web' ? window.alert(msg) : Alert.alert('Missing Title', msg);
+      return;
+    }
+
+    payForPromo(
+      {
+        email: user?.email || '',
+        amountGhs: totalPromoCost,
+        listingType: 'advert',
+        promoTier,
+        promoDays,
+      },
+      (reference) => {
+        markPromoPaid(reference);
+      }
+    );
+  };
+
   const handleCreate = async () => {
     if (!title.trim()) {
       const msg = 'Please enter an advertisement headline.';
       Platform.OS === 'web' ? window.alert(msg) : Alert.alert('Missing Title', msg);
+      return;
+    }
+
+    if (isPostBlockedByPromo) {
+      const msg = `Please complete the GHS ${totalPromoCost} payment for your ${promoDays}-day advert package first.`;
+      Platform.OS === 'web' ? window.alert(msg) : Alert.alert('Payment Required', msg);
       return;
     }
 
@@ -66,7 +124,10 @@ export function AdminCreateAdForm({ onSubmit, isSubmitting }: AdminCreateAdFormP
       badgeText: badgeText.trim() || 'Sponsored',
       ctaText: ctaText.trim() || 'Learn More',
       backgroundColor,
-      durationDays: durationDays || undefined,
+      durationDays: promoTier === 'none' ? undefined : String(promoDays),
+      promoTier,
+      promoDays: promoTier === 'none' ? undefined : promoDays,
+      paymentReference: paymentReference || undefined,
       externalUrl: isExternal ? trimmedLink : undefined,
       targetRoute: !isExternal && trimmedLink ? trimmedLink : undefined,
       imageAsset: pickedImage,
@@ -76,11 +137,12 @@ export function AdminCreateAdForm({ onSubmit, isSubmitting }: AdminCreateAdFormP
     setSubtitle('');
     setLinkInput('');
     setPickedImage(null);
+    clearPromo();
   };
 
   return (
-    <View className="bg-white border border-gray-200 rounded-2xl p-4 mb-4">
-      <Text className="text-base font-bold text-gray-900 mb-3">
+    <View className="bg-white border border-gray-200 rounded-2xl p-4 md:p-6 mb-4">
+      <Text className="text-base md:text-lg font-bold text-gray-900 mb-3">
         Create Home Screen Ad
       </Text>
 
@@ -168,41 +230,43 @@ export function AdminCreateAdForm({ onSubmit, isSubmitting }: AdminCreateAdFormP
         </View>
       )}
 
-      {/* Duration Pills */}
-      <View className="flex-row items-center gap-1.5 mb-3 flex-wrap">
-        <Text className="text-xs font-semibold text-gray-600 mr-1">Run for:</Text>
-        {DURATION_OPTIONS.map((opt) => (
-          <TouchableOpacity
-            key={opt.label}
-            onPress={() => setDurationDays(opt.value)}
-            className={`px-2.5 py-1 rounded-lg border ${
-              durationDays === opt.value
-                ? 'bg-gray-900 border-gray-900'
-                : 'bg-gray-50 border-gray-200'
-            }`}
-          >
-            <Text
-              className={`text-xs font-semibold ${
-                durationDays === opt.value ? 'text-white' : 'text-gray-700'
-              }`}
-            >
-              {opt.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+      {/* Advert Tier (Regular / Premium), Duration (7, 14, 30 Days) & Paystack Gate */}
+      <ListingPromoSelector
+        listingType="advert"
+        promoTier={promoTier}
+        promoDays={promoDays}
+        isPromoPaid={isPromoPaid}
+        isProcessingPayment={isProcessingPayment}
+        allowFreePost={isAdminFreeBypass}
+        onSelectTier={selectTier}
+        onClearPromo={clearPromo}
+        onSelectDays={selectDays}
+        onPayPress={handlePayForAdvert}
+      />
 
       <TouchableOpacity
-        disabled={isSubmitting}
+        disabled={isSubmitting || isPostBlockedByPromo}
         onPress={handleCreate}
-        className="bg-blue-600 py-3 rounded-xl items-center justify-center"
+        className={`py-3.5 rounded-xl items-center justify-center ${
+          isPostBlockedByPromo ? 'bg-gray-300' : 'bg-blue-600'
+        }`}
       >
         {isSubmitting ? (
           <ActivityIndicator size="small" color="#FFFFFF" />
         ) : (
-          <Text className="text-white text-sm font-bold">Publish Advertisement</Text>
+          <Text className="text-white text-sm font-bold">
+            {isPostBlockedByPromo
+              ? `Pay GHS ${totalPromoCost} Above to Publish`
+              : 'Publish Advertisement'}
+          </Text>
         )}
       </TouchableOpacity>
+
+      <PaystackCheckoutModal
+        checkoutUrl={checkoutUrl}
+        onSuccessRedirect={verifyAndComplete}
+        onClose={closeCheckout}
+      />
     </View>
   );
 }
@@ -248,85 +312,77 @@ export function AdminAdCard({
         ) : (
           <View
             style={{ backgroundColor: ad.backgroundColor || '#1D4ED8' }}
-            className="w-16 h-14 rounded-xl items-center justify-center"
+            className="w-16 h-14 rounded-xl items-center justify-center px-1"
           >
-            <Ionicons name="megaphone-outline" size={22} color="#FFFFFF" />
+            <Text className="text-[10px] font-bold text-white text-center" numberOfLines={2}>
+              {ad.badgeText || 'AD'}
+            </Text>
           </View>
         )}
 
         <View className="flex-1">
           <View className="flex-row items-center gap-1.5 flex-wrap">
-            <Text className="text-sm font-bold text-gray-900 flex-shrink" numberOfLines={1}>
+            <Text className="text-sm font-bold text-gray-900" numberOfLines={1}>
               {ad.title}
             </Text>
             <View
-              className={`px-2 py-0.5 rounded-md ${
-                isExpired
-                  ? 'bg-gray-100'
+              className={`px-2 py-0.5 rounded-full ${isExpired
+                  ? 'bg-red-100'
                   : ad.isActive
-                  ? 'bg-emerald-100'
-                  : 'bg-amber-100'
-              }`}
+                    ? 'bg-emerald-100'
+                    : 'bg-gray-100'
+                }`}
             >
               <Text
-                className={`text-[10px] font-bold ${
-                  isExpired
-                    ? 'text-gray-600'
+                className={`text-[10px] font-bold ${isExpired
+                    ? 'text-red-700'
                     : ad.isActive
-                    ? 'text-emerald-700'
-                    : 'text-amber-700'
-                }`}
+                      ? 'text-emerald-700'
+                      : 'text-gray-600'
+                  }`}
               >
-                {isExpired ? 'Expired' : ad.isActive ? 'Live' : 'Paused'}
+                {isExpired ? 'Expired' : ad.isActive ? 'Active' : 'Paused'}
               </Text>
             </View>
           </View>
 
-          <Text className="text-xs text-gray-500 mt-0.5" numberOfLines={1}>
-            {ad.externalUrl || ad.targetRoute || 'No link attached'}
-          </Text>
+          {!!ad.subtitle && (
+            <Text className="text-xs text-gray-500 mt-0.5" numberOfLines={1}>
+              {ad.subtitle}
+            </Text>
+          )}
 
-          <Text className="text-[11px] text-gray-400 mt-0.5">
-            {ad.clicks ?? 0} clicks
-            {ad.expiresAt
-              ? ` • Ends ${new Date(ad.expiresAt).toLocaleDateString()}`
-              : ' • No expiry'}
-          </Text>
+          {ad.expiresAt && (
+            <Text className="text-[11px] text-gray-400 mt-0.5">
+              Expires: {new Date(ad.expiresAt).toLocaleDateString()}
+            </Text>
+          )}
         </View>
 
-        <View className="flex-row items-center gap-1.5">
-                <TouchableOpacity
-            disabled={isToggling || isDeleting}
+        <View className="flex-row items-center gap-2">
+          <TouchableOpacity
             onPress={() => onToggle(ad._id)}
-            className={`px-2.5 py-2 rounded-xl ${
-              ad.isActive ? 'bg-amber-50' : 'bg-emerald-600'
-            }`}
+            disabled={isToggling}
+            className="px-2.5 py-1.5 rounded-lg bg-gray-100"
           >
             {isToggling ? (
-              <ActivityIndicator
-                size="small"
-                color={ad.isActive ? '#D97706' : '#FFFFFF'}
-              />
+              <ActivityIndicator size="small" color="#111827" />
             ) : (
-              <Text
-                className={`text-xs font-bold ${
-                  ad.isActive ? 'text-amber-700' : 'text-white'
-                }`}
-              >
+              <Text className="text-xs font-semibold text-gray-800">
                 {ad.isActive ? 'Pause' : 'Activate'}
               </Text>
             )}
           </TouchableOpacity>
 
           <TouchableOpacity
-            disabled={isToggling || isDeleting}
             onPress={confirmDelete}
-            className="w-9 h-9 rounded-xl bg-red-50 items-center justify-center"
+            disabled={isDeleting}
+            className="p-1.5 rounded-lg bg-red-50"
           >
             {isDeleting ? (
               <ActivityIndicator size="small" color="#DC2626" />
             ) : (
-              <Ionicons name="trash-outline" size={18} color="#DC2626" />
+              <Ionicons name="trash-outline" size={16} color="#DC2626" />
             )}
           </TouchableOpacity>
         </View>
@@ -334,4 +390,3 @@ export function AdminAdCard({
     </View>
   );
 }
-

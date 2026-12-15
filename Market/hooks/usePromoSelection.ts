@@ -37,8 +37,9 @@ export const usePromoSelection = (
   const totalPromoCost = selectedPromo ? selectedPromo.pricesByDays[promoDays] : 0;
   const isPostBlockedByPromo = promoTier !== 'none' && !isPromoPaid;
 
-  const selectTier = useCallback(
+ const selectTier = useCallback(
     (tierId: Exclude<PromoTierKey, 'none'>) => {
+      if (isPromoPaid || isProcessingPayment) return;
       setPromoTier((prev) => {
         if (prev === tierId) {
           return allowFreePost ? 'none' : tierId;
@@ -48,22 +49,39 @@ export const usePromoSelection = (
       setIsPromoPaid(false);
       setPaymentReference(null);
     },
-    [allowFreePost]
+    [allowFreePost, isPromoPaid, isProcessingPayment]
   );
 
-  const selectDays = useCallback((days: PromoDurationDays) => {
-    setPromoDays(days);
-    setIsPromoPaid(false);
-    setPaymentReference(null);
-  }, []);
+  // const selectDays = useCallback((days: PromoDurationDays) => {
+  //   setPromoDays(days);
+  //   setIsPromoPaid(false);
+  //   setPaymentReference(null);
+  // }, []);
+    const selectDays = useCallback(
+    (days: PromoDurationDays) => {
+      if (isPromoPaid || isProcessingPayment) return;
+      setPromoDays(days);
+      setIsPromoPaid(false);
+      setPaymentReference(null);
+    },
+    [isPromoPaid, isProcessingPayment]
+  );
 
-  const clearPromo = useCallback(() => {
-    if (!allowFreePost) return;
+  // const clearPromo = useCallback(() => {
+  //   if (!allowFreePost) return;
+  //   setPromoTier('none');
+  //   setPromoDays(7);
+  //   setIsPromoPaid(false);
+  //   setPaymentReference(null);
+  // }, [allowFreePost]);
+
+    const clearPromo = useCallback(() => {
+    if (!allowFreePost || isPromoPaid || isProcessingPayment) return;
     setPromoTier('none');
     setPromoDays(7);
     setIsPromoPaid(false);
     setPaymentReference(null);
-  }, [allowFreePost]);
+  }, [allowFreePost, isPromoPaid, isProcessingPayment]);
 
   const markPromoPaid = useCallback((reference: string) => {
     setPaymentReference(reference);

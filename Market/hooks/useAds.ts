@@ -13,6 +13,8 @@ export interface AdBannerItem {
   backgroundColor?: string;
   targetRoute?: string;
   externalUrl?: string;
+  promoTier?: 'none' | 'regular' | 'premium';
+  paymentReference?: string | null;
   priority: number;
   isActive: boolean;
   startsAt?: string | null;
@@ -21,17 +23,22 @@ export interface AdBannerItem {
   createdAt: string;
 }
 
+
 export interface CreateAdPayload {
   title: string;
   subtitle?: string;
   badgeText?: string;
   ctaText?: string;
   backgroundColor?: string;
-  targetRoute?: string;
-  externalUrl?: string;
   durationDays?: string;
+  promoTier?: 'none' | 'regular' | 'premium';
+  promoDays?: 7 | 14 | 30;
+  paymentReference?: string;
+  externalUrl?: string;
+  targetRoute?: string;
   imageAsset?: ImagePicker.ImagePickerAsset | null;
 }
+
 
 const showCrossPlatformAlert = (title: string, message: string) => {
   if (Platform.OS === 'web') {
@@ -79,6 +86,9 @@ export const useAdminAds = (enabled = true) => {
         formData.append('ctaText', payload.ctaText?.trim() || 'Learn More');
         formData.append('backgroundColor', payload.backgroundColor || '#1D4ED8');
         if (payload.durationDays) formData.append('durationDays', payload.durationDays);
+        if (payload.promoTier) formData.append('promoTier', payload.promoTier);
+        if (payload.promoDays) formData.append('promoDays', String(payload.promoDays));
+        if (payload.paymentReference) formData.append('paymentReference', payload.paymentReference);
         if (payload.targetRoute) formData.append('targetRoute', payload.targetRoute.trim());
         if (payload.externalUrl) formData.append('externalUrl', payload.externalUrl.trim());
 

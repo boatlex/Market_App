@@ -27,8 +27,8 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
 }) => {
   return (
     <Modal visible={visible} transparent={true} animationType="slide" onRequestClose={onClose}>
-      <View className="flex-1 bg-black/50 justify-end">
-        <View className="bg-white rounded-t-3xl h-[60%] p-5">
+      <View className="flex-1 bg-black/50 justify-end md:justify-center md:items-center md:p-4">
+        <View className="bg-white rounded-t-3xl md:rounded-3xl h-[60%] md:h-[70%] md:max-h-[600px] w-full md:max-w-md p-5 shadow-xl">
           {/* Header */}
           <View className="flex-row justify-between items-center mb-3">
             <Text className="text-lg font-bold text-black">{title}</Text>

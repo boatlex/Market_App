@@ -1,7 +1,7 @@
-export type ListingPromoCategory = 'product' | 'job' | 'service' | 'seekJob';
+export type ListingPromoCategory = 'product' | 'job' | 'service' | 'seekJob' | 'advert';
 export type PromoTierKey = 'none' | 'regular' | 'premium';
 
-export const PROMO_DAY_OPTIONS = [7, 12, 21, 30] as const;
+export const PROMO_DAY_OPTIONS = [7, 14, 30] as const;
 export type PromoDurationDays = typeof PROMO_DAY_OPTIONS[number];
 
 export interface PromoTierOption {
@@ -32,13 +32,14 @@ export const PAID_ONLY_PRODUCT_SUBCATEGORIES = [
 /**
  * Returns true if the listing can be posted for free ('none' promo tier).
  * Jobs, Services, Job Seeker profiles, and all regular products are free-eligible.
- * Only Enterprise listings and Cars & SUVs, Buses & MicroBuses, and Trucks & Trailers require payment.
+ * Adverts, Enterprise listings, and Cars & SUVs, Buses & MicroBuses, and Trucks & Trailers require payment.
  */
 export const isFreePostEligible = (
   listingType: ListingPromoCategory,
   category?: string,
   productType?: string
 ): boolean => {
+  if (listingType === 'advert') return false;
   if (listingType !== 'product') return true;
 
   const normalizedCategory = category?.toLowerCase().replace(/\s+/g, ' ').trim() || '';
@@ -73,8 +74,7 @@ export const PROMO_CONFIG_BY_TYPE: Record<ListingPromoCategory, ListingPromoConf
         badgeText: 'Boosted',
         pricesByDays: {
           7: 30,
-          12: 50,
-          21: 80,
+          14: 55,
           30: 110,
         },
         sortingSummary: 'Sorted above free product ads in category & search results',
@@ -89,8 +89,7 @@ export const PROMO_CONFIG_BY_TYPE: Record<ListingPromoCategory, ListingPromoConf
         badgeText: 'Top Featured',
         pricesByDays: {
           7: 80,
-          12: 130,
-          21: 210,
+          14: 150,
           30: 280,
         },
         sortingSummary: 'Pinned at the top of Home, Category & Search product feeds',
@@ -110,8 +109,7 @@ export const PROMO_CONFIG_BY_TYPE: Record<ListingPromoCategory, ListingPromoConf
         badgeText: 'Urgent',
         pricesByDays: {
           7: 60,
-          12: 95,
-          21: 150,
+          14: 110,
           30: 200,
         },
         sortingSummary: 'Sorted above standard job posts in job search & category feeds',
@@ -126,8 +124,7 @@ export const PROMO_CONFIG_BY_TYPE: Record<ListingPromoCategory, ListingPromoConf
         badgeText: 'Featured Job',
         pricesByDays: {
           7: 150,
-          12: 240,
-          21: 380,
+          14: 270,
           30: 500,
         },
         sortingSummary: 'Pinned at the very top of Jobs & Home feeds for maximum applicants',
@@ -147,8 +144,7 @@ export const PROMO_CONFIG_BY_TYPE: Record<ListingPromoCategory, ListingPromoConf
         badgeText: 'Boosted Pro',
         pricesByDays: {
           7: 50,
-          12: 80,
-          21: 130,
+          14: 90,
           30: 175,
         },
         sortingSummary: 'Sorted above free trade & service providers in your category',
@@ -163,8 +159,7 @@ export const PROMO_CONFIG_BY_TYPE: Record<ListingPromoCategory, ListingPromoConf
         badgeText: 'Top Rated Spot',
         pricesByDays: {
           7: 120,
-          12: 195,
-          21: 310,
+          14: 220,
           30: 420,
         },
         sortingSummary: 'Pinned at the top of Services & Home feeds in your region',
@@ -184,8 +179,7 @@ export const PROMO_CONFIG_BY_TYPE: Record<ListingPromoCategory, ListingPromoConf
         badgeText: 'Active Seeker',
         pricesByDays: {
           7: 20,
-          12: 32,
-          21: 50,
+          14: 35,
           30: 70,
         },
         sortingSummary: 'Sorted above free candidate profiles when employers browse',
@@ -200,8 +194,7 @@ export const PROMO_CONFIG_BY_TYPE: Record<ListingPromoCategory, ListingPromoConf
         badgeText: 'Top Candidate',
         pricesByDays: {
           7: 50,
-          12: 80,
-          21: 130,
+          14: 90,
           30: 175,
         },
         sortingSummary: 'Pinned at the top of Candidate & Talent feeds for employers',
@@ -212,4 +205,42 @@ export const PROMO_CONFIG_BY_TYPE: Record<ListingPromoCategory, ListingPromoConf
       },
     ],
   },
-};
+
+   advert: {
+    label: 'Advert',
+    tiers: [
+      {
+        id: 'regular',
+        title: 'Regular Advert',
+        badgeText: 'Sponsored',
+        pricesByDays: {
+          7: 70,
+          14: 130,
+          30: 240,
+        },
+        sortingSummary: 'Displayed in rotating advert slots across Category & Search feeds',
+        perks: [
+          'Appears inside Category & Search feeds nationwide',
+          'Rotates after Premium Spotlight banners',
+          'Standard "Sponsored" badge & banner card',
+        ],
+      },
+      {
+        id: 'premium',
+        title: 'Premium Advert',
+        badgeText: 'Home Hero Spotlight',
+        pricesByDays: {
+          7: 180,
+          14: 320,
+          30: 600,
+        },
+        sortingSummary: 'Pinned at the top of the Home Screen + all Category & Search feeds',
+        perks: [
+          'Exclusive Home Screen Top Hero placement (first slide seen)',
+          '2x more frequent carousel impressions across every feed',
+          'Larger Spotlight banner with Gold "Featured" badge',
+        ],
+      },
+    ],
+  },
+}

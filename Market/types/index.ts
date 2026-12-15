@@ -749,13 +749,35 @@ export interface PromoPaymentRecord {
     _id: string;
     user: string;
     reference: string;
-    listingType: 'product' | 'job' | 'service' | 'seekJob';
+    listingType: 'product' | 'job' | 'service' | 'seekJob' | 'advert';
     promoTier: Exclude<PromoTier, 'none'>;
-    promoDays: number;
+    promoDays: 7 | 14 | 30;
     amountGhs: number;
     status: 'pending' | 'success' | 'failed';
     isConsumed: boolean;
     consumedListingId?: string | null;
     paidAt?: string | null;
     createdAt: string;
+}
+
+export interface AdBanner {
+    _id: string;
+    title: string;
+    subtitle?: string;
+    badgeText?: string;
+    ctaText?: string;
+    imageUrl?: string;
+    backgroundColor?: string;
+    targetRoute?: string;
+    externalUrl?: string;
+    promoTier?: PromoTier;
+    paymentReference?: string | null;
+    priority: number;
+    isActive: boolean;
+    startsAt?: string | null;
+    expiresAt?: string | null;
+    clicks: number;
+    createdBy?: string | User;
+    createdAt: string;
+    updatedAt: string;
 }

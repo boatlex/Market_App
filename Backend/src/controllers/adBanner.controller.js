@@ -71,9 +71,18 @@ export const adminGetAllAds = async (_req, res, next) => {
 
 
 // ADMIN: POST /api/admin/ads
+
 export const adminCreateAd = async (req, res, next) => {
   const cleanupTempFile = () => {
-    if (req.file?.path) fs.unlink(req.file.path, () => {});
+    if (!req.file?.path) return;
+    try {
+      const resolvedPath = path.resolve(req.file.path);
+      if (fs.existsSync(resolvedPath)) {
+        fs.unlinkSync(resolvedPath);
+      }
+    } catch (err) {
+      console.error("Failed to remove local temp upload:", err.message);
+    }
   };
 
   try {
@@ -98,7 +107,6 @@ export const adminCreateAd = async (req, res, next) => {
       return res.status(400).json({ success: false, message: "Ad title is required." });
     }
 
-    // ⬇️ PUT THE PAYMENT VERIFICATION BLOCK RIGHT HERE ⬇️
     let verifiedPayment = null;
 
     // Require a verified Paystack payment whenever Regular or Premium Advert is chosen
@@ -126,12 +134,30 @@ export const adminCreateAd = async (req, res, next) => {
         });
       }
     }
-    // ⬆️ END OF PAYMENT VERIFICATION BLOCK ⬆️
 
     let finalImageUrl = imageUrl?.trim() || "";
 
     if (req.file) {
-      // ... existing Cloudinary upload code ...
+      try {
+        const uploadSource = req.file.path
+          ? path.resolve(req.file.path)
+          : `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`;
+
+        const uploadResponse = await cloudinary.uploader.upload(uploadSource, {
+          folder: "ad_banners",
+          resource_type: "image",
+          transformation: [
+            { width: 1200, height: 480, crop: "fill" },
+            { quality: "auto" },
+            { format: "auto" },
+          ],
+        });
+
+        finalImageUrl = uploadResponse.secure_url;
+      } finally {
+        // Always delete the temp file from Backend/uploads after Cloudinary finishes
+        cleanupTempFile();
+      }
     }
 
     // Use verified payment's tier & days if paid; otherwise use admin form values
@@ -161,12 +187,12 @@ export const adminCreateAd = async (req, res, next) => {
       externalUrl: externalUrl?.trim() || "",
       priority: computedPriority,
       promoTier: effectiveTier,
+      paymentReference: verifiedPayment ? verifiedPayment.reference : null,
       startsAt: new Date(),
       expiresAt,
       createdBy: req.user._id,
     });
 
-    // ⬇️ ALSO MARK THE PAYMENT AS CONSUMED RIGHT AFTER AdBanner.create() ⬇️
     if (verifiedPayment) {
       verifiedPayment.isConsumed = true;
       verifiedPayment.consumedListingId = ad._id;
@@ -179,6 +205,7 @@ export const adminCreateAd = async (req, res, next) => {
     next(error);
   }
 };
+
 
 // ADMIN: PATCH /api/admin/ads/:id/toggle
 export const adminToggleAdStatus = async (req, res, next) => {
