@@ -2,6 +2,8 @@ import fs from "fs";
 import mongoose from "mongoose";
 import { AdBanner } from "../models/adBanner.model.js";
 import cloudinary from "../config/cloudinary.js";
+import { PromoPayment } from "../models/promoPayment.model.js";
+
 
 
 const deleteCloudinaryAdImage = async (fileUrl) => {
@@ -22,25 +24,25 @@ const deleteCloudinaryAdImage = async (fileUrl) => {
 };
 
 // PUBLIC: GET /api/ads
-export const getActiveAds = async (_req, res, next) => {
-  try {
-    const now = new Date();
-    const ads = await AdBanner.find({
-      isActive: true,
-      $and: [
-        { $or: [{ startsAt: null }, { startsAt: { $lte: now } }] },
-        { $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }] },
-      ],
-    })
-      .sort({ priority: -1, createdAt: -1 })
-      .limit(10)
-      .lean();
+// export const getActiveAds = async (_req, res, next) => {
+//   try {
+//     const now = new Date();
+//     const ads = await AdBanner.find({
+//       isActive: true,
+//       $and: [
+//         { $or: [{ startsAt: null }, { startsAt: { $lte: now } }] },
+//         { $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }] },
+//       ],
+//     })
+//       .sort({ priority: -1, createdAt: -1 })
+//       .limit(10)
+//       .lean();
 
-    return res.status(200).json({ success: true, ads });
-  } catch (error) {
-    next(error);
-  }
-};
+//     return res.status(200).json({ success: true, ads });
+//   } catch (error) {
+//     next(error);
+//   }
+// };
 
 // PUBLIC: POST /api/ads/:id/click
 export const trackAdClick = async (req, res, next) => {
@@ -70,6 +72,10 @@ export const adminGetAllAds = async (_req, res, next) => {
 
 // ADMIN: POST /api/admin/ads
 export const adminCreateAd = async (req, res, next) => {
+  const cleanupTempFile = () => {
+    if (req.file?.path) fs.unlink(req.file.path, () => {});
+  };
+
   try {
     const {
       title,
@@ -82,42 +88,67 @@ export const adminCreateAd = async (req, res, next) => {
       externalUrl,
       priority,
       durationDays,
+      promoTier = "none",
+      promoDays,
+      paymentReference,
     } = req.body;
 
     if (!title || !title.trim()) {
-      if (req.file?.path) fs.unlink(req.file.path, () => {});
+      cleanupTempFile();
       return res.status(400).json({ success: false, message: "Ad title is required." });
     }
+
+    // ⬇️ PUT THE PAYMENT VERIFICATION BLOCK RIGHT HERE ⬇️
+    let verifiedPayment = null;
+
+    // Require a verified Paystack payment whenever Regular or Premium Advert is chosen
+    if (promoTier && promoTier !== "none") {
+      if (!paymentReference) {
+        cleanupTempFile();
+        return res.status(400).json({
+          success: false,
+          message: `Payment reference is required for a ${promoTier} advert.`,
+        });
+      }
+
+      verifiedPayment = await PromoPayment.findOne({
+        reference: paymentReference,
+        listingType: "advert",
+        status: "success",
+        isConsumed: false,
+      });
+
+      if (!verifiedPayment) {
+        cleanupTempFile();
+        return res.status(400).json({
+          success: false,
+          message: "Invalid, unpaid, or already used advert payment reference.",
+        });
+      }
+    }
+    // ⬆️ END OF PAYMENT VERIFICATION BLOCK ⬆️
 
     let finalImageUrl = imageUrl?.trim() || "";
 
     if (req.file) {
-      const uploadSource = req.file.path
-        ? req.file.path
-        : `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`;
-
-      const uploadResponse = await cloudinary.uploader.upload(uploadSource, {
-        folder: "ad_banners",
-        resource_type: "image",
-        transformation: [
-          { width: 1200, height: 480, crop: "fill" },
-          { quality: "auto" },
-          { format: "auto" },
-        ],
-      });
-
-      finalImageUrl = uploadResponse.secure_url;
-
-      if (req.file.path) {
-        fs.unlink(req.file.path, () => {});
-      }
+      // ... existing Cloudinary upload code ...
     }
+
+    // Use verified payment's tier & days if paid; otherwise use admin form values
+    const effectiveTier = verifiedPayment ? verifiedPayment.promoTier : promoTier;
+    const effectiveDays = verifiedPayment
+      ? Number(verifiedPayment.promoDays)
+      : Number(promoDays || durationDays || 0);
 
     let expiresAt = null;
-    if (durationDays && Number(durationDays) > 0) {
+    if (effectiveDays > 0) {
       expiresAt = new Date();
-      expiresAt.setDate(expiresAt.getDate() + Number(durationDays));
+      expiresAt.setDate(expiresAt.getDate() + effectiveDays);
     }
+
+    const computedPriority =
+      Number(priority) ||
+      (effectiveTier === "premium" ? 100 : effectiveTier === "regular" ? 50 : 0);
 
     const ad = await AdBanner.create({
       title: title.trim(),
@@ -128,19 +159,26 @@ export const adminCreateAd = async (req, res, next) => {
       backgroundColor: backgroundColor?.trim() || "#1D4ED8",
       targetRoute: targetRoute?.trim() || "",
       externalUrl: externalUrl?.trim() || "",
-      priority: Number(priority) || 0,
+      priority: computedPriority,
+      promoTier: effectiveTier,
       startsAt: new Date(),
       expiresAt,
       createdBy: req.user._id,
     });
 
+    // ⬇️ ALSO MARK THE PAYMENT AS CONSUMED RIGHT AFTER AdBanner.create() ⬇️
+    if (verifiedPayment) {
+      verifiedPayment.isConsumed = true;
+      verifiedPayment.consumedListingId = ad._id;
+      await verifiedPayment.save();
+    }
+
     return res.status(201).json({ success: true, ad });
   } catch (error) {
-    if (req.file?.path) fs.unlink(req.file.path, () => {});
+    cleanupTempFile();
     next(error);
   }
 };
-
 
 // ADMIN: PATCH /api/admin/ads/:id/toggle
 export const adminToggleAdStatus = async (req, res, next) => {
@@ -175,3 +213,53 @@ export const adminDeleteAd = async (req, res, next) => {
     next(error);
   }
 };
+
+// PUBLIC: GET /api/ads?placement=home  (or ?placement=feed)
+export const getActiveAds = async (req, res, next) => {
+  try {
+    const now = new Date();
+    const placement = req.query.placement || 'feed';
+
+    const matchStage = {
+      isActive: true,
+      $and: [
+        { $or: [{ startsAt: null }, { startsAt: { $lte: now } }] },
+        { $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }] },
+        // Home screen hero slot is exclusive to Premium adverts & admin house ads ('none')
+        ...(placement === 'home'
+          ? [{ promoTier: { $in: ['premium', 'none'] } }]
+          : []),
+      ],
+    };
+
+    const ads = await AdBanner.aggregate([
+      { $match: matchStage },
+      {
+        $addFields: {
+          tierRank: {
+            $switch: {
+              branches: [
+                { case: { $eq: ['$promoTier', 'premium'] }, then: 3 },
+                { case: { $eq: ['$promoTier', 'regular'] }, then: 2 },
+              ],
+              default: 1,
+            },
+          },
+        },
+      },
+      {
+        $sort: {
+          tierRank: -1, // Premium (3) always pinned ahead of Regular (2)
+          priority: -1,
+          createdAt: -1,
+        },
+      },
+      { $limit: 10 },
+    ]);
+
+    return res.status(200).json({ success: true, ads });
+  } catch (error) {
+    next(error);
+  }
+};
+

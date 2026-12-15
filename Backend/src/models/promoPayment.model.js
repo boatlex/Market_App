@@ -6,7 +6,7 @@ const promoPaymentSchema = new mongoose.Schema(
     reference: { type: String, required: true, unique: true, index: true },
     listingType: {
       type: String,
-      enum: ['product', 'job', 'service', 'seekJob'],
+      enum: ['product', 'job', 'service', 'seekJob','advert'],
       required: true,
     },
     promoTier: {

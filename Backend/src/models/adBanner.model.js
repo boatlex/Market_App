@@ -10,6 +10,13 @@ const adBannerSchema = new mongoose.Schema(
     backgroundColor: { type: String, default: "#1D4ED8" },
     targetRoute: { type: String, trim: true, default: "" }, // e.g. "/(tabs)/services"
     externalUrl: { type: String, trim: true, default: "" }, // e.g. "https://..."
+    promoTier: {
+      type: String,
+      enum: ["none", "regular", "premium"],
+      default: "none",
+      index: true,
+    },
+    paymentReference: { type: String, trim: true, default: null },
     priority: { type: Number, default: 0, index: true },
     isActive: { type: Boolean, default: true, index: true },
     startsAt: { type: Date, default: null },
