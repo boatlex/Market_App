@@ -24,6 +24,7 @@ import {
   JOB_CATEGORIES,
   WORK_MODE,
 } from '../../constants/createJobs';
+import HomeAdBanner from '../../components/home/HomeAdBanner';
 
 const JobsScreen = () => {
   const router = useRouter();
@@ -170,6 +171,9 @@ const JobsScreen = () => {
           </TouchableOpacity>
         </View>
 
+        {/* Advert Banner */}
+        <HomeAdBanner placement="feed" />
+
         {/* ACTIVE FILTER BANNER */}
         {Boolean(activeFilters.category || activeFilters.search) && (
           <View className="flex-row items-center justify-between bg-blue-50 px-4 py-2 border-b border-blue-100">
@@ -190,6 +194,8 @@ const JobsScreen = () => {
           </View>
         )}
 
+
+
         {/* JOB FEED LIST */}
         {isLoading ? (
           <View className="flex-1 items-center justify-center">
@@ -198,12 +204,65 @@ const JobsScreen = () => {
               Fetching active vacancies...
             </Text>
           </View>
+        ) : jobListings.length === 0 ? (
+          <View className="items-center px-6 py-8">
+            <View className="w-14 h-14 rounded-full bg-blue-50 items-center justify-center mb-3">
+              <Ionicons name="briefcase-outline" size={26} color="#2563EB" />
+            </View>
+
+            <Text className="text-base md:text-lg font-extrabold text-gray-900 text-center">
+              {activeFilters.category ||
+              activeFilters.search ||
+              activeFilters.region ||
+              activeFilters.workMode
+                ? 'No matching jobs found'
+                : 'No job vacancies posted yet'}
+            </Text>
+
+            <Text className="text-xs md:text-sm text-gray-500 text-center mt-1.5 max-w-sm leading-5">
+              {activeFilters.search
+                ? `We couldn't find any jobs matching "${activeFilters.search}". Try a different keyword or clear your filters.`
+                : activeFilters.category || activeFilters.region || activeFilters.workMode
+                  ? 'No active vacancies match your selected filters right now. Try resetting your filters.'
+                  : 'Check back soon or post a job vacancy to reach qualified candidates across Ghana.'}
+            </Text>
+
+            {Boolean(
+              activeFilters.category ||
+                activeFilters.search ||
+                activeFilters.region ||
+                activeFilters.district ||
+                activeFilters.workMode
+            ) ? (
+              <TouchableOpacity
+                onPress={handleResetFilters}
+                activeOpacity={0.85}
+                className="mt-4 bg-blue-600 px-5 py-2.5 rounded-full flex-row items-center gap-1.5"
+              >
+                <Ionicons name="refresh-outline" size={16} color="#FFFFFF" />
+                <Text className="text-xs font-extrabold text-white">
+                  Clear All Filters
+                </Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                onPress={() => router.push('/post-jobs' as any)}
+                activeOpacity={0.85}
+                className="mt-4 bg-blue-600 px-5 py-2.5 rounded-full flex-row items-center gap-1.5"
+              >
+                <Ionicons name="add-circle-outline" size={16} color="#FFFFFF" />
+                <Text className="text-xs font-extrabold text-white">
+                  Post a Job
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
         ) : (
           <FlatList
             key={`jobs-grid-${numColumns}`}
             style={
               Platform.OS === 'web'
-                ? { height: screenHeight - 140, maxHeight: screenHeight - 140 }
+                ? { height: screenHeight - 0, maxHeight: screenHeight - 0 }
                 : { flex: 1 }
             }
             data={jobListings}
@@ -215,19 +274,19 @@ const JobsScreen = () => {
             refreshing={isLoading}
             onRefresh={refetch}
             renderItem={({ item }) => (
-              <JobCard
-                item={item}
-                onPress={() => {
-                  const secureEmployerId =
-                    item.employer && typeof item.employer === 'object'
-                      ? (item.employer as any)._id || (item.employer as any).id
-                      : item.employer;
-                  router.push({
-                    pathname: `/jobs/${item._id}` as any,
-                    params: { employerId: secureEmployerId },
-                  });
-                }}
-              />
+               <JobCard
+              item={item}
+              onPress={() => {
+                const secureEmployerId =
+                  item.employer && typeof item.employer === 'object'
+                    ? (item.employer as any)._id || (item.employer as any).id
+                    : item.employer;
+                router.push({
+                  pathname: `/jobs/${item._id}` as any,
+                  params: { employerId: secureEmployerId },
+                });
+              }}
+            />
             )}
           />
         )}

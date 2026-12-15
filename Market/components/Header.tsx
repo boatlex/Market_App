@@ -18,7 +18,7 @@ const Header = ({ title, fallbackRoute = '/(tabs)' }: AddressHeaderProps) => {
   };
 
   return (
-    <View className="w-full border-b border-surface bg-white">
+    <View className="w-full border-surface bg-white">
       <View className="w-full max-w-2xl self-center px-6 pb-5 pt-3 flex-row items-center">
         <TouchableOpacity
           className="mr-4"
