@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { router } from "expo-router";
 import { api } from "../lib/api";
 import { useAuth } from "../contexts/authContext";
 import { User } from "../types";
@@ -18,7 +19,7 @@ export const useFollow = (profileUserId?: string) => {
   const currentUserId = currentUser?._id || currentUser?.id;
   const targetUserId = profileUserId || currentUserId;
 
-  // 1. Fetch followers & following for the target profile (defaults to logged-in user)
+  // 1. Fetch followers & following only when signed in
   const {
     data,
     isLoading,
@@ -31,7 +32,7 @@ export const useFollow = (profileUserId?: string) => {
       const response = await api.get(`/users/${targetUserId}/connections`);
       return response.data;
     },
-    enabled: Boolean(targetUserId),
+    enabled: Boolean(currentUser && targetUserId),
   });
 
   // 2. Also fetch the logged-in user's own following list when viewing someone else's profile
@@ -66,17 +67,24 @@ export const useFollow = (profileUserId?: string) => {
     },
   });
 
-  const followers = data?.followers ?? [];
-  const following = data?.following ?? [];
+  const toggleFollow = (userIdToToggle: string) => {
+    if (!currentUser) {
+      router.push("/(auth)");
+      return;
+    }
+    toggleFollowMutation.mutate(userIdToToggle);
+  };
 
-  // Always check against the logged-in user's following list
+  const followers = currentUser ? data?.followers ?? [] : [];
+  const following = currentUser ? data?.following ?? [] : [];
+
   const myFollowingList =
     String(currentUserId) === String(targetUserId)
       ? following
       : myConnectionsData?.following ?? [];
 
   const isFollowingUser = (otherUserId?: string): boolean => {
-    if (!otherUserId) return false;
+    if (!currentUser || !otherUserId) return false;
     return myFollowingList.some(
       (u) => String(u._id || u.id) === String(otherUserId)
     );
@@ -87,11 +95,11 @@ export const useFollow = (profileUserId?: string) => {
     following,
     followersCount: followers.length,
     followingCount: following.length,
-    isLoading,
+    isLoading: Boolean(currentUser) && isLoading,
     isRefetching,
     isError,
     refetch,
-    toggleFollow: toggleFollowMutation.mutate,
+    toggleFollow,
     toggleFollowAsync: toggleFollowMutation.mutateAsync,
     isToggling: toggleFollowMutation.isPending,
     togglingUserId,
