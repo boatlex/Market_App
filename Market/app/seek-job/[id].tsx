@@ -521,7 +521,13 @@ const SeekJobDetailsScreen = () => {
           {/* Resume Download / Preview */}
           {product.resumeUrl ? (
             <TouchableOpacity
-              onPress={() => Linking.openURL(product.resumeUrl!)}
+              onPress={() => {
+                if (!user) {
+                  requireAuthAlert('Please sign in to view or download candidate resumes.');
+                  return;
+                }
+                Linking.openURL(product.resumeUrl!);
+              }}
               activeOpacity={0.8}
               className='flex-row items-center justify-between p-4 mb-5 bg-blue-50 border border-blue-200 rounded-2xl'
             >
