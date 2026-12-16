@@ -113,50 +113,56 @@ const SeekJobDetailsScreen = () => {
       .slice(0, 6);
   }, [regionCandidates, product]);
 
+  const showAlert = (title: string, message: string) => {
+    if (Platform.OS === 'web') {
+      window.alert(`${title}\n\n${message}`);
+    } else {
+      Alert.alert(title, message);
+    }
+  };
+
+  const requireAuthAlert = (message: string) => {
+    if (Platform.OS === 'web') {
+      router.push('/(auth)');
+      return;
+    }
+    Alert.alert('Authentication Required', message, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign In', onPress: () => router.push('/(auth)') },
+    ]);
+  };
+
   const handleCallSeller = () => {
     if (!user) {
-      Alert.alert(
-        "Authentication Required",
-        "Please sign in to view candidate contact details.",
-        [
-          { text: "Cancel", style: "cancel" },
-          { text: "Sign In", onPress: () => router.push("/(auth)") }
-        ]
-      );
+      requireAuthAlert('Please sign in to view candidate contact details.');
       return;
     }
 
     if (!product?.isSearchingForJob) {
-      Alert.alert("Notice", "This candidate is no longer open to job offers.");
+      showAlert('Notice', 'This candidate is no longer open to job offers.');
       return;
     }
     if (!product?.phoneNumber) {
-      Alert.alert("Error", "Candidate phone number is unavailable.");
+      showAlert('Error', 'Candidate phone number is unavailable.');
       return;
     }
 
     Linking.openURL(`tel:${product.phoneNumber}`);
   };
+
   const handleWhatsAppCandidate = () => {
     if (!user) {
-      Alert.alert(
-        "Authentication Required",
-        "Please sign in to contact this candidate on WhatsApp.",
-        [
-          { text: "Cancel", style: "cancel" },
-          { text: "Sign In", onPress: () => router.push("/(auth)") }
-        ]
-      );
+      requireAuthAlert('Please sign in to contact this candidate on WhatsApp.');
       return;
     }
 
     if (!product?.isSearchingForJob) {
-      Alert.alert("Notice", "This candidate is no longer open to job offers.");
+      showAlert('Notice', 'This candidate is no longer open to job offers.');
       return;
     }
 
     if (!product?.phoneNumber) {
-      Alert.alert("Error", "Candidate phone number is unavailable.");
+      showAlert('Error', 'Candidate phone number is unavailable.');
       return;
     }
 
@@ -179,34 +185,38 @@ const SeekJobDetailsScreen = () => {
         if (supported) {
           return Linking.openURL(whatsappUrl);
         } else {
-          Alert.alert("Error", "WhatsApp is not installed on your device.");
+          showAlert('Error', 'WhatsApp is not installed on your device.');
         }
       })
       .catch(() => {
-        Alert.alert("Error", "Unable to open WhatsApp.");
+        showAlert('Error', 'Unable to open WhatsApp.');
       });
   };
 
   const handleChatCandidate = () => {
     if (!user) {
-      router.push("/(auth)");
+      router.push('/(auth)');
       return;
     }
-    if (!profileUserId) {
-      Alert.alert("Error", "Cannot start chat with this candidate.");
+    if (!targetCandidateUserId) {
+      showAlert('Error', 'Cannot start chat with this candidate.');
       return;
     }
     router.push({
       pathname: '/chat',
-      params: { userId: String(profileUserId) },
+      params: { userId: String(targetCandidateUserId) },
     });
   };
 
   const handleToggleFavorite = () => {
+    if (!user) {
+      router.push('/(auth)');
+      return;
+    }
     setIsFavorite(!isFavorite);
-    Alert.alert(
-      "Saved Profiles",
-      !isFavorite ? "Candidate added to your saved list!" : "Candidate removed from saved list."
+    showAlert(
+      'Saved Profiles',
+      !isFavorite ? 'Candidate added to your saved list!' : 'Candidate removed from saved list.'
     );
   };
 
@@ -349,7 +359,13 @@ const SeekJobDetailsScreen = () => {
 
             {!owner && (
               <TouchableOpacity
-                onPress={() => openReportModal("JobSeeker", product._id)}
+                onPress={() => {
+                  if (!user) {
+                    router.push('/(auth)');
+                    return;
+                  }
+                  openReportModal("JobSeeker", product._id);
+                }}
                 className="flex-row items-center gap-1.5 px-3 py-1.5 bg-red-50 rounded-full border border-red-100"
                 activeOpacity={0.7}
               >
@@ -427,12 +443,17 @@ const SeekJobDetailsScreen = () => {
             <View className="flex-row items-center justify-between bg-gray-50 border border-gray-100 rounded-2xl p-3.5 my-4">
               <TouchableOpacity
                 activeOpacity={0.75}
-                onPress={() =>
+                onPress={() => {
+                  if (!user) {
+                    router.push('/(auth)');
+                    return;
+                  }
                   router.push({
                     pathname: '/user/[id]',
                     params: { id: String(targetCandidateUserId) },
                   })
-                }
+                }}
+
                 className="flex-row items-center flex-1 pr-3"
               >
                 <View className="w-11 h-11 rounded-full bg-gray-200 overflow-hidden items-center justify-center mr-3 shrink-0">
@@ -469,8 +490,8 @@ const SeekJobDetailsScreen = () => {
                   toggleFollow(targetCandidateUserId!);
                 }}
                 className={`px-4 py-2.5 rounded-xl border flex-row items-center gap-1.5 ${isFollowingCandidate
-                    ? 'bg-white border-gray-300'
-                    : 'bg-blue-600 border-blue-600'
+                  ? 'bg-white border-gray-300'
+                  : 'bg-blue-600 border-blue-600'
                   }`}
               >
                 {isTogglingCandidate ? (
@@ -582,41 +603,43 @@ const SeekJobDetailsScreen = () => {
       </ScrollView>
 
       {/* Bottom Sticky Action Bar */}
-      {!owner && (
-        <View className="absolute bottom-0 left-0 right-0 bg-white border-t border-gray-100 mb-12 px-4 py-3 flex-row items-center gap-2.5">
-          {/* Call Button */}
-          <TouchableOpacity
-            onPress={handleCallSeller}
-            activeOpacity={0.8}
-            className="flex-1 bg-blue-600 py-3.5 rounded-xl flex-row items-center justify-center gap-1.5"
-          >
-            <Ionicons name="call-outline" size={20} color="#FFFFFF" />
-            <Text className="text-white font-bold text-sm">Call</Text>
-          </TouchableOpacity>
+      {
+        !owner && (
+          <View className="absolute bottom-0 left-0 right-0 bg-white border-t border-gray-100 mb-12 px-4 py-3 flex-row items-center gap-2.5">
+            {/* Call Button */}
+            <TouchableOpacity
+              onPress={handleCallSeller}
+              activeOpacity={0.8}
+              className="flex-1 bg-blue-600 py-3.5 rounded-xl flex-row items-center justify-center gap-1.5"
+            >
+              <Ionicons name="call-outline" size={20} color="#FFFFFF" />
+              <Text className="text-white font-bold text-sm">Call</Text>
+            </TouchableOpacity>
 
-          {/* WhatsApp Button */}
-          <TouchableOpacity
-            onPress={handleWhatsAppCandidate}
-            activeOpacity={0.8}
-            className="flex-1 bg-[#25D366] py-3.5 rounded-xl flex-row items-center justify-center gap-1.5"
-          >
-            <Ionicons name="logo-whatsapp" size={20} color="#FFFFFF" />
-            <Text className="text-white font-bold text-sm">WhatsApp</Text>
-          </TouchableOpacity>
+            {/* WhatsApp Button */}
+            <TouchableOpacity
+              onPress={handleWhatsAppCandidate}
+              activeOpacity={0.8}
+              className="flex-1 bg-[#25D366] py-3.5 rounded-xl flex-row items-center justify-center gap-1.5"
+            >
+              <Ionicons name="logo-whatsapp" size={20} color="#FFFFFF" />
+              <Text className="text-white font-bold text-sm">WhatsApp</Text>
+            </TouchableOpacity>
 
-          {/* In-App Chat Button */}
-          <TouchableOpacity
-            onPress={handleChatCandidate}
-            activeOpacity={0.8}
-            className="flex-1 bg-gray-900 py-3.5 rounded-xl flex-row items-center justify-center gap-1.5"
-          >
-            <Ionicons name="chatbubble-ellipses-outline" size={20} color="#FFFFFF" />
-            <Text className="text-white font-bold text-sm">Chat</Text>
-          </TouchableOpacity>
-        </View>
-      )}
+            {/* In-App Chat Button */}
+            <TouchableOpacity
+              onPress={handleChatCandidate}
+              activeOpacity={0.8}
+              className="flex-1 bg-gray-900 py-3.5 rounded-xl flex-row items-center justify-center gap-1.5"
+            >
+              <Ionicons name="chatbubble-ellipses-outline" size={20} color="#FFFFFF" />
+              <Text className="text-white font-bold text-sm">Chat</Text>
+            </TouchableOpacity>
+          </View>
+        )
+      }
 
-    </SafeScreen>
+    </SafeScreen >
   );
 };
 

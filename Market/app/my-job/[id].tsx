@@ -1,36 +1,52 @@
-
-import { View, Text, Alert, TouchableOpacity, ScrollView, Dimensions, Linking, ActivityIndicator } from 'react-native'
-import React, { useState, useMemo } from 'react'
-import { router, useLocalSearchParams } from 'expo-router'
-import ErrorUi from '../../components/ErrorUi'
-import LoadingUi from '../../components/LoadingUi'
-import SafeScreen from '../../components/SafeScreen'
-import { Ionicons } from '@expo/vector-icons'
-import { Image } from 'expo-image'
+import {
+  View,
+  Text,
+  Alert,
+  TouchableOpacity,
+  ScrollView,
+  Dimensions,
+  Linking,
+  ActivityIndicator,
+  Platform,
+} from 'react-native';
+import React, { useState, useMemo } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import ErrorUi from '../../components/ErrorUi';
+import LoadingUi from '../../components/LoadingUi';
+import SafeScreen from '../../components/SafeScreen';
+import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import ImageView from '../../components/CrossPlatformImageView';
-import { useAuth } from '../../contexts/authContext'
-import { useGetJob } from '../../hooks/usegetJob'
-import { useToggleJobStatus } from '../../hooks/useToggleJobStatus'
-import { useReportModalStore } from '../../stores/useReportModalStore'
+import { useAuth } from '../../contexts/authContext';
+import { useGetJob } from '../../hooks/usegetJob';
+import { useToggleJobStatus } from '../../hooks/useToggleJobStatus';
+import { useReportModalStore } from '../../stores/useReportModalStore';
 import ItemReviewsSection from '../../components/reviews/ItemsReviewsSection';
 import RelatedJobCard from '../../components/createJob/RelatedJobCard';
-import { useGetJobs } from '../../hooks/useGetJobs'
+import { useGetJobs } from '../../hooks/useGetJobs';
 import useFollow from '../../hooks/useFollow';
 
-
-const { width } = Dimensions.get("window")
+const { width } = Dimensions.get('window');
 
 const JobDetailsScreen = () => {
   const { id, employerId } = useLocalSearchParams<{ id: string; employerId: string }>();
 
-  const { data: job, isError, isLoading } = useGetJob(id)
+  const { data: job, isError, isLoading } = useGetJob(id);
   const { data: jobs = [] } = useGetJobs();
-  const { user } = useAuth()
-  const toggleMutation = useToggleJobStatus()
+  const { user } = useAuth();
+  const toggleMutation = useToggleJobStatus();
   const openReportModal = useReportModalStore((state) => state.openReportModal);
-  const [isFavorite, setIsFavorite] = useState(false)
-  const [isZoomVisible, setIsZoomVisible] = useState(false)
+  const [isFavorite, setIsFavorite] = useState(false);
+  const [isZoomVisible, setIsZoomVisible] = useState(false);
   const [relatedViewMode, setRelatedViewMode] = useState<'grid' | 'list'>('grid');
+
+  const showAlert = (title: string, message: string) => {
+    if (Platform.OS === 'web') {
+      window.alert(`${title}\n\n${message}`);
+    } else {
+      Alert.alert(title, message);
+    }
+  };
 
   const currentUserId = user?._id || user?.id;
   const parsedEmployerId = Array.isArray(employerId) ? employerId[0] : employerId;
@@ -60,7 +76,6 @@ const JobDetailsScreen = () => {
   const isFollowingEmployer = isFollowingUser(targetEmployerId);
   const isTogglingEmployer = togglingUserId === targetEmployerId;
 
-
   const relatedJobs = useMemo(() => {
     if (!job) return [];
 
@@ -72,10 +87,8 @@ const JobDetailsScreen = () => {
 
     return jobsList
       .filter((item) => {
-        // 1. Exclude the currently opened job
         if (String(item._id) === String(job._id)) return false;
 
-        // 2. Match strictly on category or region
         const sameCategory =
           Boolean(currentCategory) &&
           item.category?.trim().toLowerCase() === currentCategory;
@@ -87,7 +100,6 @@ const JobDetailsScreen = () => {
         return sameCategory || sameRegion;
       })
       .sort((a, b) => {
-        // Rank: Both match (3) > Category match (2) > Region match (1)
         const getScore = (item: any) => {
           const catMatch =
             Boolean(currentCategory) &&
@@ -106,59 +118,67 @@ const JobDetailsScreen = () => {
       .slice(0, 6);
   }, [jobs, job]);
 
-
-
-
-
-
   const handleCallEmployer = () => {
+    if (!user) {
+      router.push('/(auth)');
+      return;
+    }
     if (!job?.isOpen) {
-      Alert.alert("Notice", "Applications for this job listing have been closed.");
+      showAlert('Notice', 'Applications for this job listing have been closed.');
       return;
     }
     if (!job?.phoneNumber) {
-      Alert.alert("Unavailable", "The employer did not specify a contact phone number.");
+      showAlert('Unavailable', 'The employer did not specify a contact phone number.');
       return;
     }
     Linking.openURL(`tel:${job.phoneNumber}`);
-  }
+  };
 
   const handleEmailApply = () => {
+    if (!user) {
+      router.push('/(auth)');
+      return;
+    }
     if (!job?.isOpen) {
-      Alert.alert("Notice", "Applications for this job listing have been closed.");
+      showAlert('Notice', 'Applications for this job listing have been closed.');
       return;
     }
     if (!job?.emailForApplications) {
-      Alert.alert("Unavailable", "Direct email applications are not enabled for this position.");
+      showAlert('Unavailable', 'Direct email applications are not enabled for this position.');
       return;
     }
     Linking.openURL(`mailto:${job.emailForApplications}?subject=Application for ${job.title}`);
-  }
+  };
 
   const handleToggleFavorite = () => {
-    setIsFavorite(!isFavorite)
-    Alert.alert(
-      "Favorites",
-      !isFavorite ? "Vacancy added to your bookmarks!" : "Vacancy removed from bookmarks."
-    )
-  }
+    if (!user) {
+      router.push('/(auth)');
+      return;
+    }
+    setIsFavorite(!isFavorite);
+    showAlert(
+      'Favorites',
+      !isFavorite ? 'Vacancy added to your bookmarks!' : 'Vacancy removed from bookmarks.'
+    );
+  };
 
   const handleStatusUpdate = () => {
     if (!id) return;
 
     toggleMutation.mutate(id, {
       onSuccess: (data: any) => {
-        Alert.alert("Success", data?.message || "Job pipeline status successfully updated!");
+        showAlert('Success', data?.message || 'Job pipeline status successfully updated!');
       },
       onError: (error: any) => {
-        const errorMsg = error?.response?.data?.message || "Something went wrong while updating vacancy status.";
-        Alert.alert("Action Denied", errorMsg);
-      }
+        const errorMsg =
+          error?.response?.data?.message || 'Something went wrong while updating vacancy status.';
+        showAlert('Action Denied', errorMsg);
+      },
     });
-  }
+  };
 
-  if (isLoading) return <LoadingUi />
-  if (isError || !job || Object.keys(job).length === 0) return <ErrorUi />
+  if (isLoading) return <LoadingUi />;
+  if (isError || !job || Object.keys(job).length === 0) return <ErrorUi />;
 
   const validImage = job.jobImage ? job.jobImage : null;
 
@@ -311,8 +331,12 @@ const JobDetailsScreen = () => {
                     router.push('/(auth)');
                     return;
                   }
-                  toggleFollow(targetEmployerId!);
+                  router.push({
+                    pathname: '/user/[id]',
+                    params: { id: String(targetEmployerId) as any },
+                  });
                 }}
+
                 className={`px-4 py-2.5 rounded-xl border flex-row items-center gap-1.5 ${isFollowingEmployer
                   ? 'bg-white border-gray-300'
                   : 'bg-blue-600 border-blue-600'
@@ -472,7 +496,23 @@ const JobDetailsScreen = () => {
           {!owner && (
             <View className='flex-1'>
               <TouchableOpacity
-                onPress={() => router.push({ pathname: "/chat" as any, params: { userId: String(parsedEmployerId) } })}
+                onPress={() => {
+                  if (!user) {
+                    router.push('/(auth)');
+                    return;
+                  }
+                  if (!targetEmployerId) {
+                    showAlert('Error', 'Employer information is unavailable.');
+                    return;
+                  }
+                  router.push({
+                    pathname: "/chat" as any,
+                    params: { userId: String(targetEmployerId) }
+                  })
+                }
+                }
+
+
                 activeOpacity={0.8}
                 className="flex-1 h-12 bg-blue-600 rounded-xl flex-row items-center justify-center gap-2"
               >
@@ -488,7 +528,15 @@ const JobDetailsScreen = () => {
           {!owner && (
             <View className="px-6 mt-2">
               <TouchableOpacity
-                onPress={() => openReportModal('Job', job._id)}
+                onPress={() => {
+                  if (!user) {
+                    router.push('/(auth)');
+                    return;
+                  }
+                  openReportModal('Job', job._id)
+                }
+                }
+
                 activeOpacity={0.7}
                 className="flex-row items-center justify-between p-4 bg-red-50/60 border border-red-100 rounded-2xl"
               >
@@ -545,9 +593,16 @@ const JobDetailsScreen = () => {
                   onPress={() =>
                     router.push({
                       pathname: '/my-job/[id]',
-                      params: { id: relatedItem._id },
+                      params: {
+                        id: relatedItem._id,
+                        employerId:
+                          typeof relatedItem.employer === 'object'
+                            ? relatedItem.employer?._id
+                            : relatedItem.employer,
+                      },
                     })
                   }
+
                 />
               ))}
             </View>

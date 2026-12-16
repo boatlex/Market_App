@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text, TouchableOpacity, View, Dimensions } from "react-native";
+import { Text, TouchableOpacity, View, Dimensions, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from 'expo-image';
 import { JobItem } from '../../hooks/useGetJobs';
@@ -11,9 +11,9 @@ interface RelatedJobCardProps {
   viewMode: 'grid' | 'list';
 }
 
-const { width } = Dimensions.get('window');
-// Accounts for px-6 (48px total) container padding + 12px gap between 2 columns
-const GRID_CARD_WIDTH = (width - 60) / 2;
+const { width } = useWindowDimensions();
+const gridCardWidth = (width - 60) / 2;
+
 
 export const RelatedJobCard = ({ item, onPress, viewMode }: RelatedJobCardProps) => {
   const isList = viewMode === 'list';
@@ -33,7 +33,7 @@ export const RelatedJobCard = ({ item, onPress, viewMode }: RelatedJobCardProps)
     <TouchableOpacity
       onPress={onPress}
       activeOpacity={0.85}
-      style={isList ? { width: '100%' } : { width: GRID_CARD_WIDTH }}
+      style={isList ? { width: '100%' } : { width: gridCardWidth }}
       className={`bg-white rounded-2xl p-3 mb-3 shadow-sm border ${
         isPremium
           ? 'border-amber-400'

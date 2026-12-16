@@ -173,13 +173,26 @@ const ServiceDetailsScreen = () => {
     });
   };
 
-  const handleOpenReviewModal = () => {
-    if (!user) {
-      Alert.alert("Authentication Required", "Please sign in to leave a review.");
+const handleOpenReviewModal = () => {
+  if (!user) {
+    if (Platform.OS === 'web') {
+      router.push('/(auth)');
       return;
     }
-    setIsReviewModalVisible(true);
-  };
+
+    Alert.alert(
+      'Authentication Required',
+      'Please sign in to leave a review.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Sign In', onPress: () => router.push('/(auth)') },
+      ]
+    );
+    return;
+  }
+
+  setIsReviewModalVisible(true);
+};
 
   const handleSubmitReview = ({ rating, comment }: { rating: number; comment?: string }) => {
     if (rating === 0) return;
