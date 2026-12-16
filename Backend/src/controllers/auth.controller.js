@@ -414,33 +414,43 @@ export const protectRoute = async (req, res, next) => {
       const token = authHeader.split(" ")[1];
 
       try {
-        const decoded = jwt.verify(token, ENV.JWT_SECRET);
-        const userId = decoded.userId || decoded.id;
+        const decoded = jwt.verify(token, ENV.JWT_SECRET, {
+          algorithms: ["HS256"],
+        });
+        const userId = decoded?.userId || decoded?.id;
 
-        const user = await User.findById(userId).select(
-          "-password -otp -resetPasswordToken -resetPasswordExpires"
-        );
+        if (userId) {
+          const user = await User.findById(userId).select(
+            "-password -otp -resetPasswordToken -resetPasswordExpires"
+          );
 
-        if (!user) {
-          return res.status(401).json({ success: false, message: "Session invalid. User no longer exists." });
+          if (!user) {
+            return res.status(401).json({
+              success: false,
+              message: "Session invalid. User no longer exists.",
+            });
+          }
+
+          if (user.isSuspended) {
+            return res.status(403).json({
+              success: false,
+              code: "ACCOUNT_SUSPENDED",
+              message: "Your account has been suspended. Please contact support.",
+            });
+          }
+
+          if (!user.verified) {
+            return res.status(403).json({
+              success: false,
+              message: "Please verify your email to continue.",
+            });
+          }
+
+          req.user = user;
+          return next();
         }
-
-        if (user.isSuspended) {
-          return res.status(403).json({
-            success: false,
-            code: "ACCOUNT_SUSPENDED",
-            message: "Your account has been suspended. Please contact support.",
-          });
-        }
-
-        if (!user.verified) {
-          return res.status(403).json({ success: false, message: "Please verify your email to continue." });
-        }
-
-        req.user = user;
-        return next();
-      } catch (jwtError) {
-        console.log("Standard JWT verification skipped/failed, checking Clerk auth...");
+      } catch (_jwtError) {
+        // Expected when the Bearer token is a Clerk session token; fall through to Clerk check
       }
     }
 
@@ -466,12 +476,19 @@ export const protectRoute = async (req, res, next) => {
       }
     }
 
-    return res.status(401).json({ success: false, message: "Authentication denied. Invalid or expired session." });
+    return res.status(401).json({
+      success: false,
+      message: "Authentication denied. Invalid or expired session.",
+    });
   } catch (error) {
     console.error("Auth Middleware Error:", error);
-    return res.status(500).json({ success: false, message: "Server auth processing failure." });
+    return res.status(500).json({
+      success: false,
+      message: "Server auth processing failure.",
+    });
   }
 };
+
 
 export const sendOTP = async (req, res, next) => {
   try {
