@@ -38,6 +38,7 @@ import {
   SUB_CATEGORIES_BY_CATEGORY,
   SUB_SUB_CATEGORIES_BY_SUBCATEGORY,
 } from '../../constants/products';
+import { useAuth } from '../../contexts/authContext';
 
 const INITIAL_FILTERS: ProductFilters = {
   limit: 10,
@@ -128,9 +129,10 @@ const HomeScreen = () => {
 
   const { width: screenWidth } = useWindowDimensions();
   const { wishList = [] } = useWishList();
-  
+  const { user } = useAuth();
 
-    // Combine loaded feed results + trending products as the recommendation candidate pool
+
+  // Combine loaded feed results + trending products as the recommendation candidate pool
   const candidateProducts = useMemo(() => {
     const seen = new Set<string>();
     const combined = [];
@@ -260,12 +262,33 @@ const HomeScreen = () => {
   const renderHeader = () => (
     <View className="mb-3">
 
- {/* TOP ADVERTISEMENT BANNER */}
+      {/* TOP ADVERTISEMENT BANNER */}
       <View className="bg-white pt-3 pb-1 border-b border-gray-100">
         <HomeAdBanner />
       </View>
-      
-       {/* RECOMMENDED FOR YOU CAROUSEL (Above Horizontal Category Selector) */}
+
+      {!user && (
+        <View className="mx-4 mt-3 bg-green-50 border border-green-200/80 rounded-2xl p-3.5 flex-row items-center justify-between">
+          <View className="flex-1 pr-3">
+            <Text className="text-gray-900 text-xs font-extrabold">
+              Welcome to Ghana Marketplace
+            </Text>
+            <Text className="text-gray-600 text-[11px] mt-0.5">
+              Sign in to sell items, chat with sellers, and save favorites.
+            </Text>
+          </View>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => router.push('/(auth)')}
+            className="bg-green-600 px-3.5 py-2 rounded-xl"
+          >
+            <Text className="text-white text-xs font-bold">Sign In</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+
+      {/* RECOMMENDED FOR YOU CAROUSEL (Above Horizontal Category Selector) */}
       {Array.isArray(recommendedProducts) && recommendedProducts.length > 0 && (
         <View className="pt-3 pb-1 bg-white border-b border-gray-100">
           <View className="flex-row items-center justify-between px-4 mb-2">
@@ -498,7 +521,8 @@ const HomeScreen = () => {
     <SafeScreen>
       <View className="flex-1 bg-gray-50">
         {/* STICKY TOP SEARCH HEADER */}
-        <View className="px-4 py-2 flex-row items-center space-x-2 gap-2 border-b border-gray-100 bg-white">
+        {/* STICKY TOP SEARCH HEADER */}
+        <View className="px-4 py-2 flex-row items-center gap-2 border-b border-gray-100 bg-white">
           <View>
             <View className="flex-1 justify-center items-center mb-2">
               <FormDropdown
@@ -553,7 +577,19 @@ const HomeScreen = () => {
               </View>
             )}
           </TouchableOpacity>
+
+          {!user && (
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => router.push('/(auth)')}
+              className="bg-green-600 rounded-xl h-12 px-3.5 flex-row items-center justify-center gap-1.5 shadow-sm"
+            >
+              <Ionicons name="log-in-outline" size={18} color="#FFFFFF" />
+              <Text className="text-white text-xs font-extrabold">Sign In</Text>
+            </TouchableOpacity>
+          )}
         </View>
+
 
         {/* MAIN PRODUCT FEED */}
         {isLoading && results.length === 0 ? (

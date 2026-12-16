@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text, TouchableOpacity, View, Dimensions, useWindowDimensions } from "react-native";
+import { Text, TouchableOpacity, View, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from 'expo-image';
 import { JobItem } from '../../hooks/useGetJobs';
@@ -11,8 +11,7 @@ interface RelatedJobCardProps {
   viewMode: 'grid' | 'list';
 }
 
-const { width } = useWindowDimensions();
-const gridCardWidth = (width - 60) / 2;
+
 
 
 export const RelatedJobCard = ({ item, onPress, viewMode }: RelatedJobCardProps) => {
@@ -24,6 +23,9 @@ export const RelatedJobCard = ({ item, onPress, viewMode }: RelatedJobCardProps)
 
   const fallbackImage = "https://placehold.co";
   const displayImage = item.jobImage && item.jobImage.trim().length > 0 ? item.jobImage : fallbackImage;
+
+   const { width } = useWindowDimensions();
+   const gridCardWidth = (width - 60) / 2;
 
   const displaySalary = item.salary?.min
     ? `${item.salary.currency || 'GHS'} ${Number(item.salary.min).toLocaleString(undefined, { maximumFractionDigits: 0 })}`
