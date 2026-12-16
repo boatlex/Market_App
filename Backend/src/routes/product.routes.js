@@ -18,7 +18,7 @@ const router = express.Router();
 
 // 1. SPECIFIC STATIC PATHS FIRST
 router.get("/trending", getTrendingProducts);
-router.get("/query", protectRoute, getFilteredProducts);
+router.get("/query",  getFilteredProducts);
 router.get("/user", protectRoute, getUserProducts); 
 
 // 2. GENERAL ROOT PATH SECOND
@@ -30,7 +30,7 @@ router.put("/:id", protectRoute, upload.array("images", 3), updateProduct);
 router.delete("/:id", protectRoute, deleteProduct);
 
 // 4. PARAMETERIZED PRODUCT PATHS
-router.get("/:productId", protectRoute, getProduct);
+router.get("/:productId",  getProduct);
 router.patch("/:productId/toggle-availability", protectRoute, toggleAvailability);
 router.post("/:productId/contact-click", protectRoute, incrementContactClick);
 

@@ -14,7 +14,7 @@ const router = express.Router();
 // 1. Static/Specific Routes first
 router.get("/profile", protectRoute, getMyProfile);
 router.get("/jobseeker/my-ads", protectRoute, getMyJobSeekingAds);
-router.get("/search", protectRoute, searchCandidatePool);
+router.get("/search", searchCandidatePool);
 
 router.put(
     "/profile", 
