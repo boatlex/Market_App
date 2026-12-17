@@ -12,6 +12,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { FormInput } from '../FormInput';
 import { FormDropdown } from '../FormDropdown';
+import { useRouter } from 'expo-router';
+
 
 interface CreateJobFormFieldsProps {
   formData: any;
@@ -58,7 +60,7 @@ export const CreateJobFormFields = ({
 }: CreateJobFormFieldsProps) => {
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
-
+  const router = useRouter()
   // Track Y positions of lower fields for exact auto-scrolling
   const fieldPositions = useRef<Record<string, number>>({});
 
@@ -364,6 +366,19 @@ export const CreateJobFormFields = ({
           )}
         </TouchableOpacity>
 
+      </View>
+
+      <View className="mt-3 px-1">
+        <Text className="text-xs text-gray-500 text-center pb-6 leading-relaxed">
+          By clicking on Publish Job Vacancy, you accept the {' '}
+          <Text
+            onPress={() => router.push('/terms-and-condition' as any)}
+            className="text-green-600 font-bold underline"
+          >
+            Terms of Use
+          </Text>{' '}
+          and confirm that you will abide by the Safety Tips and declare that this posting does not include any Prohibited Item.
+        </Text>
       </View>
     </ScrollView>
   );

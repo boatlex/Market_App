@@ -351,7 +351,7 @@ const ProductDetailsScreen = () => {
     socket.emit('requestCallMeBack', {
       sellerId: String(targetSellerId),
       productId: String(product._id),
-      itemDetails: `Requested callback regarding product: "${product?.name}"`,
+      itemDetails: `Requested callback regarding product: "${product?.name}".Please lets have A chat`,
     });
 
     showAlert(

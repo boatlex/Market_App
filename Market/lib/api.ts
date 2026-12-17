@@ -2,7 +2,7 @@ import axios, { AxiosInstance } from "axios";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Alert, Platform } from "react-native";
 
-export const API_URL = "http://10.65.230.151:3000/api";
+export const API_URL = "http://10.90.82.151:3000/api";
 
 export const api: AxiosInstance = axios.create({
   baseURL: API_URL,

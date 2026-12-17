@@ -63,9 +63,9 @@ const SellScreen = () => {
     };
 
     const takePhoto = async () => {
-        const remainingSlots = 3 - images.length;
+        const remainingSlots = 5 - images.length;
         if (remainingSlots <= 0) {
-            showAlert("Limit Reached", "You can only upload a maximum of 3 images.");
+            showAlert("Limit Reached", "You can only upload a maximum of 5 images.");
             return;
         }
 
@@ -99,9 +99,9 @@ const SellScreen = () => {
     };
 
     const pickImages = async () => {
-        const remainingSlots = 3 - images.length;
+        const remainingSlots = 5 - images.length;
         if (remainingSlots <= 0) {
-            showAlert("Limit Reached", "You can only upload a maximum of 3 images.");
+            showAlert("Limit Reached", "You can only upload a maximum of 5 images.");
             return;
         }
 
@@ -138,10 +138,10 @@ const SellScreen = () => {
         <SafeScreen>
             <View
                 className="flex-1 bg-gray-50 overflow-hidden"
-                style={Platform.OS === 'web' ? { height: '100vh' as any } : undefined}
+                style={Platform.OS === 'web' ? { height: '100dvh' as any } : undefined}
             >
                 {/* Sticky Top Header Bar */}
-                <View className="px-5 pt-12 pb-4 bg-white border-b border-surface flex-row items-center justify-between">
+                <View className="px-5 pt-3 pb-4 bg-white border-b border-surface flex-row items-center justify-between">
                     <View className="flex-row items-center flex-1 pr-3">
                         <TouchableOpacity
                             onPress={handleBack}

@@ -305,7 +305,7 @@ const HomeScreen = () => {
 
           <FlatList
             horizontal
-            showsHorizontalScrollIndicator={false}
+            showsHorizontalScrollIndicator={Platform.OS==='web'}
             data={recommendedProducts}
             keyExtractor={(item) => `recommended-${item._id}`}
             contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
@@ -334,7 +334,7 @@ const HomeScreen = () => {
       <View className="bg-white py-3 border-b border-gray-100">
         <FlatList
           horizontal
-          showsHorizontalScrollIndicator={false}
+          showsHorizontalScrollIndicator={Platform.OS==='web'}
           data={PRODUCT_CATEGORIES}
           keyExtractor={(item) => item}
           contentContainerStyle={{ paddingHorizontal: 16, gap: 14 }}
@@ -479,7 +479,7 @@ const HomeScreen = () => {
 
             <FlatList
               horizontal
-              showsHorizontalScrollIndicator={false}
+              showsHorizontalScrollIndicator={Platform.OS==='web'}
               data={trendingProducts}
               keyExtractor={(item) => `trending-${item._id}`}
               contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}

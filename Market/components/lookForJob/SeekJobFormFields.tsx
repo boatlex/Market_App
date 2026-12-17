@@ -298,7 +298,7 @@ export const SeekJobFormFields = ({
                             )}
                         </View>
                     ) : (
-                                              <TouchableOpacity
+                            <TouchableOpacity
                             onPress={pickResume}
                             className="flex-row items-center justify-center py-3.5 px-4 border border-dashed border-gray-300 rounded-xl bg-gray-50/50 active:bg-gray-100"
                         >

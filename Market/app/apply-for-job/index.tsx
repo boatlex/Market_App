@@ -187,19 +187,19 @@ const SeekJobAdScreen = () => {
         <SafeScreen>
             <View
                 className="flex-1 bg-white overflow-hidden"
-                style={Platform.OS === 'web' ? { height: '100vh' as any } : undefined}
+                style={Platform.OS === 'web' ? { height: '100dvh' as any } : undefined}
             >
                 {/* Header with Menu Drawer Trigger */}
                 <View className="flex-row w-full md:pt-5 items-center justify-between border-b md:px-8 pr-4 border-surface bg-white">
-                    <View>
+                    <View className='flex-1 pr-3'>
                         <Header title={editingSeekJob ? 'Edit Profile' : 'Create Profile'} />
                     </View>
 
                     <TouchableOpacity
                         onPress={() => setIsMenuOpen(true)}
-                        className="w-9 h-9 rounded-full bg-gray-900 items-center justify-center relative"
+                        className="w-9 h-9 rounded-full bg-gray-700 items-center justify-center relative"
                     >
-                        <Ionicons name="menu-outline" size={20} color="#111827" />
+                        <Ionicons name="menu-outline" size={20} color="#ffffff" />
                         {unreadCount > 0 && (
                             <View className="w-2.5 h-2.5 rounded-full bg-red-500 absolute top-1.5 right-1.5" />
                         )}

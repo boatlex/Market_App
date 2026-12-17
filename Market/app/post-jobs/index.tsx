@@ -4,7 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import SafeScreen from '../../components/SafeScreen';
-import {CreateJobForm} from '../../components/createJob/CreateJobForm';
+import { CreateJobForm } from '../../components/createJob/CreateJobForm';
 import Header from '../../components/Header';
 import ProfileMenuDrawer from '../../components/profile/ProfileMenuDrawer';
 import { WebCameraModal } from '../../components/common/WebCameraModal';
@@ -138,15 +138,15 @@ const PostJobScreen = () => {
             >
                 {/* Header with Menu Drawer Trigger */}
                 <View className="flex-row  w-full md:pt-5 items-center justify-between border-b md:px-8 pr-4 bg-white">
-                    <View >
+                    <View  className='flex-1'>
                         <Header title={editingJob ? 'Edit Vacancy' : 'Post Job'} />
                     </View>
 
                     <TouchableOpacity
                         onPress={() => setIsMenuOpen(true)}
-                        className="w-9 h-9 rounded-full bg-gray-900 items-center justify-center relative"
+                        className="w-9 h-9 rounded-full bg-gray-700 items-center justify-center relative"
                     >
-                        <Ionicons name="menu-outline" size={20} color="#111827" />
+                        <Ionicons name="menu-outline" size={20} color="#ffffff" />
                         {unreadCount > 0 && (
                             <View className="w-2.5 h-2.5 rounded-full bg-red-500 absolute top-1.5 right-1.5" />
                         )}

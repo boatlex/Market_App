@@ -64,7 +64,7 @@ const CreateServiceForm = ({
 
     const { mutateAsync, isPending } = useUpsertServiceProvider();
 
-     const promo = usePromoSelection('service');
+    const promo = usePromoSelection('service');
     const { payForPromo, isProcessing, checkoutUrl, verifyAndComplete, closeCheckout } =
         usePaystackPromo((reference) => {
             promo.markPromoPaid(reference);
@@ -236,7 +236,7 @@ const CreateServiceForm = ({
         );
     };
 
-        const handleSubmit = async () => {
+    const handleSubmit = async () => {
         const activeErrors: string[] = [];
         const cleanRate =
             Number(String(formData.pricing.rate ?? '').replace(/,/g, '').trim()) || 0;
@@ -422,6 +422,19 @@ const CreateServiceForm = ({
                             </Text>
                         )}
                     </TouchableOpacity>
+                </View>
+
+                <View className="mt-3 px-1">
+                    <Text className="text-xs text-gray-500 text-center pb-6 leading-relaxed">
+                        By clicking on Register Business, you accept the {' '}
+                        <Text
+                            onPress={() => router.push('/terms-and-condition' as any)}
+                            className="text-green-600 font-bold underline"
+                        >
+                            Terms of Use
+                        </Text>{' '}
+                        and confirm that you will abide by the Safety Tips and declare that this posting does not include any Prohibited Activity.
+                    </Text>
                 </View>
             </ScrollView>
 
