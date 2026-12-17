@@ -25,8 +25,8 @@ router.get("/user", protectRoute, getUserProducts);
 router.get("/", getProducts);
 
 // 3. DATA MUTATION PATHS
-router.post("/", protectRoute, upload.array("images", 3), createProduct);
-router.put("/:id", protectRoute, upload.array("images", 3), updateProduct);
+router.post("/", protectRoute, upload.array("images", 5), createProduct);
+router.put("/:id", protectRoute, upload.array("images", 5), updateProduct);
 router.delete("/:id", protectRoute, deleteProduct);
 
 // 4. PARAMETERIZED PRODUCT PATHS
