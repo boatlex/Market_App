@@ -639,6 +639,12 @@ export interface ServiceProvider extends ModerationFields, PromoFields {
     createdAt: string;
     updatedAt: string;
 }
+export interface UserPrivacySettings {
+    showEmailAddress: boolean;
+    showOnlineStatus: boolean;
+    allowDirectMessages: boolean;
+}
+
 export interface User {
     _id?: string;
     id?: string;
@@ -660,6 +666,8 @@ export interface User {
     wishList: string[];
     followers?: (string | User)[];
     following?: (string | User)[];
+    blockedUsers?: (string | User)[];
+    privacySettings?: UserPrivacySettings;
     createdAt: string;
     updatedAt: string;
 }
