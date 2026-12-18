@@ -22,6 +22,7 @@ import useWishList from '../../hooks/useWishlist';
 import { useRecommendedProducts } from '../../hooks/useRecommendedProducts';
 import { RecommendedProductCard } from '../../components/product/RecommendedProductCard';
 import HomeAdBanner from '../../components/home/HomeAdBanner';
+import { WebFooter } from '../../components/home/WebFooter';
 
 import {
   SubCategoryModal,
@@ -267,25 +268,39 @@ const HomeScreen = () => {
         <HomeAdBanner />
       </View>
 
+
+      {/* Sign In  / Sign up buttons */}
       {!user && (
-        <View className="mx-4 mt-3 bg-green-50 border border-green-200/80 rounded-2xl p-3.5 flex-row items-center justify-between">
-          <View className="flex-1 pr-3">
+        <View className="mx-4 mt-3 bg-green-50 border border-green-200/80 rounded-2xl p-3.5 flex-row items-center justify-between gap-3">
+          <View className="flex-1">
             <Text className="text-gray-900 text-xs font-extrabold">
-              Welcome to Ghana Marketplace
+              Welcome to Didwa Ghana Marketplace
             </Text>
             <Text className="text-gray-600 text-[11px] mt-0.5">
-              Sign in to sell items, chat with sellers, and save favorites.
+              Login or create an account to sell items, chat with sellers, and save favorites.
             </Text>
           </View>
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => router.push('/(auth)')}
-            className="bg-green-600 px-3.5 py-2 rounded-xl"
-          >
-            <Text className="text-white text-xs font-bold">Sign In</Text>
-          </TouchableOpacity>
+
+          <View className="flex-row items-center gap-2">
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => router.push('/(auth)' as Href)}
+              className="bg-white border border-green-600 px-3 py-2 rounded-xl"
+            >
+              <Text className="text-green-700 text-xs font-extrabold">Login</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => router.push('/(auth)/register' as Href)}
+              className="bg-green-600 px-3.5 py-2 rounded-xl"
+            >
+              <Text className="text-white text-xs font-extrabold">Sign Up</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       )}
+
 
 
       {/* RECOMMENDED FOR YOU CAROUSEL (Above Horizontal Category Selector) */}
@@ -305,7 +320,7 @@ const HomeScreen = () => {
 
           <FlatList
             horizontal
-            showsHorizontalScrollIndicator={Platform.OS==='web'}
+            showsHorizontalScrollIndicator={Platform.OS === 'web'}
             data={recommendedProducts}
             keyExtractor={(item) => `recommended-${item._id}`}
             contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
@@ -334,7 +349,7 @@ const HomeScreen = () => {
       <View className="bg-white py-3 border-b border-gray-100">
         <FlatList
           horizontal
-          showsHorizontalScrollIndicator={Platform.OS==='web'}
+          showsHorizontalScrollIndicator={Platform.OS === 'web'}
           data={PRODUCT_CATEGORIES}
           keyExtractor={(item) => item}
           contentContainerStyle={{ paddingHorizontal: 16, gap: 14 }}
@@ -479,7 +494,7 @@ const HomeScreen = () => {
 
             <FlatList
               horizontal
-              showsHorizontalScrollIndicator={Platform.OS==='web'}
+              showsHorizontalScrollIndicator={Platform.OS === 'web'}
               data={trendingProducts}
               keyExtractor={(item) => `trending-${item._id}`}
               contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
@@ -520,7 +535,6 @@ const HomeScreen = () => {
   return (
     <SafeScreen>
       <View className="flex-1 bg-gray-50">
-        {/* STICKY TOP SEARCH HEADER */}
         {/* STICKY TOP SEARCH HEADER */}
         <View className="px-4 py-2 flex-row items-center gap-2 border-b border-gray-100 bg-white">
           <View>
@@ -579,15 +593,25 @@ const HomeScreen = () => {
           </TouchableOpacity>
 
           {!user && (
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => router.push('/(auth)')}
-              className="bg-green-600 rounded-xl h-12 px-3.5 flex-row items-center justify-center gap-1.5 shadow-sm"
-            >
-              <Ionicons name="log-in-outline" size={18} color="#FFFFFF" />
-              <Text className="text-white text-xs font-extrabold">Sign In</Text>
-            </TouchableOpacity>
+            <View className="flex-row items-center gap-1.5">
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => router.push('/(auth)' as Href)}
+                className="bg-white border border-green-600 rounded-xl h-12 px-3 items-center justify-center"
+              >
+                <Text className="text-green-700 text-xs font-extrabold">Login</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => router.push('/(auth)/register' as Href)}
+                className="bg-green-600 rounded-xl h-12 px-3 items-center justify-center shadow-sm"
+              >
+                <Text className="text-white text-xs font-extrabold">Sign Up</Text>
+              </TouchableOpacity>
+            </View>
           )}
+
         </View>
 
 
@@ -603,7 +627,7 @@ const HomeScreen = () => {
             numColumns={numColumns}
             keyExtractor={(item) => item._id}
             ListHeaderComponent={renderHeader}
-            contentContainerStyle={{ paddingBottom: 100 }}
+            contentContainerStyle={{ paddingBottom: Platform.OS === 'web' ? 0 : 100 }}
             columnWrapperStyle={{ justifyContent: 'flex-start', gap: 12 }}
             renderItem={({ item }) => (
               <ProductCard
@@ -627,11 +651,14 @@ const HomeScreen = () => {
             }}
             onEndReachedThreshold={0.4}
             ListFooterComponent={
-              isFetchingNextPage ? (
-                <View className="py-4 items-center">
-                  <ActivityIndicator size="small" color="#16A34A" />
-                </View>
-              ) : undefined
+              <View>
+                {isFetchingNextPage && (
+                  <View className="py-4 items-center">
+                    <ActivityIndicator size="small" color="#16A34A" />
+                  </View>
+                )}
+                <WebFooter />
+              </View>
             }
             ListEmptyComponent={
               <View className="items-center justify-center py-16 px-6">
@@ -652,6 +679,7 @@ const HomeScreen = () => {
             }
           />
         )}
+
 
         {/* FILTER MODAL */}
         <FilterModal
@@ -713,11 +741,26 @@ const HomeScreen = () => {
           onClose={() => setShowCategoryModal(false)}
         />
 
-        {/* CONDITION PICKER MODAL */}
+        {/* CONDITION PICKER MODAL
         <SelectionModal
           visible={showConditionModal}
           title="Select Condition"
           items={PRODUCT_CONDITIONS}
+          selectedValue={tempFilters.condition}
+          onSelect={(val) => {
+            handleInputChange('condition', val);
+            setShowConditionModal(false);
+          }}
+          onClose={() => setShowConditionModal(false)}
+        /> */}
+
+        {/* CONDITION PICKER MODAL */}
+        <SelectionModal
+          visible={showConditionModal}
+          title="Select Condition"
+          items={
+            tempFilters.category === 'Foods' ? FOOD_CONDITIONS : PRODUCT_CONDITIONS
+          }
           selectedValue={tempFilters.condition}
           onSelect={(val) => {
             handleInputChange('condition', val);

@@ -17,8 +17,7 @@ import AdminTabsHeader, { AdminTab } from '../../components/admin/AdminTabsHeade
 import AdminOverviewChart from '../../components/admin/AdminOverviewChart';
 
 import { useAdminAds } from '../../hooks/useAds';
-import { AdminCreateAdForm, AdminAdCard } from '../../components/admin/AdminAdBannerManager';
-
+import { AdminCreateAdForm, AdminAdCard} from '../../components/admin/AdminAdBannerManager';
 import {
     useAdminStats,
     useAdminUsers,
@@ -274,6 +273,7 @@ export default function AdminScreen() {
                 activeTab === 'jobs' ? refetchJobs() : Promise.resolve(),
                 activeTab === 'jobseekers' ? refetchJobSeekers() : Promise.resolve(),
                 activeTab === 'users' ? refetchUsers() : Promise.resolve(),
+                activeTab === 'ads' ? refetchAds() : Promise.resolve(), // <-- Add this
             ]);
         } finally {
             setIsRefreshing(false);

@@ -15,7 +15,7 @@ import { AdBannerItem, CreateAdPayload } from '../../hooks/useAds';
 import { usePromoSelection } from '../../hooks/usePromoSelection';
 import { usePaystackPromo } from '../../hooks/usePaystackPromo';
 import { ListingPromoSelector } from '../promo/ListingPromoSelecter';
-import { PaystackCheckoutModal } from '../promo/PaystackCheckoutModal'; 
+import { PaystackCheckoutModal } from '../promo/PaystackCheckoutModal';
 import { useAuth } from '../../contexts/authContext';
 
 const COLOR_SWATCHES = ['#1D4ED8', '#0F766E', '#4338CA', '#B91C1C', '#111827'];
@@ -27,11 +27,11 @@ interface AdminCreateAdFormProps {
   isAdminFreeBypass?: boolean;
 }
 
-export function AdminCreateAdForm({
+export const AdminCreateAdForm = ({
   onSubmit,
   isSubmitting,
   isAdminFreeBypass = true,
-}: AdminCreateAdFormProps) {
+}: AdminCreateAdFormProps) => {
   const { user } = useAuth();
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
@@ -69,7 +69,7 @@ export function AdminCreateAdForm({
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       allowsEditing: Platform.OS !== 'web',
-      aspect:[5,2],
+      aspect: [5, 2],
       quality: 0.85,
     });
 
@@ -117,28 +117,32 @@ export function AdminCreateAdForm({
     const trimmedLink = linkInput.trim();
     const isExternal =
       trimmedLink.startsWith('http://') || trimmedLink.startsWith('https://');
+    try {
+      await onSubmit({
+        title: title.trim(),
+        subtitle: subtitle.trim(),
+        badgeText: badgeText.trim() || 'Sponsored',
+        ctaText: ctaText.trim() || 'Learn More',
+        backgroundColor,
+        durationDays: promoTier === 'none' ? undefined : String(promoDays),
+        promoTier,
+        promoDays: promoTier === 'none' ? undefined : promoDays,
+        paymentReference: paymentReference || undefined,
+        externalUrl: isExternal ? trimmedLink : undefined,
+        targetRoute: !isExternal && trimmedLink ? trimmedLink : undefined,
+        imageAsset: pickedImage,
+      });
 
-    await onSubmit({
-      title: title.trim(),
-      subtitle: subtitle.trim(),
-      badgeText: badgeText.trim() || 'Sponsored',
-      ctaText: ctaText.trim() || 'Learn More',
-      backgroundColor,
-      durationDays: promoTier === 'none' ? undefined : String(promoDays),
-      promoTier,
-      promoDays: promoTier === 'none' ? undefined : promoDays,
-      paymentReference: paymentReference || undefined,
-      externalUrl: isExternal ? trimmedLink : undefined,
-      targetRoute: !isExternal && trimmedLink ? trimmedLink : undefined,
-      imageAsset: pickedImage,
-    });
-
-    setTitle('');
-    setSubtitle('');
-    setLinkInput('');
-    setPickedImage(null);
-    clearPromo();
-  };
+      setTitle('');
+      setSubtitle('');
+      setLinkInput('');
+      setPickedImage(null);
+      clearPromo();
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || 'Failed to publish advertisement.';
+      Platform.OS === 'web' ? window.alert(msg) : Alert.alert('Publish Error', msg);
+    }
+  }
 
   return (
     <View className="bg-white border border-gray-200 rounded-2xl p-4 md:p-6 mb-4">
@@ -206,9 +210,8 @@ export function AdminCreateAdForm({
               key={hex}
               onPress={() => setBackgroundColor(hex)}
               style={{ backgroundColor: hex }}
-              className={`w-6 h-6 rounded-full ${
-                backgroundColor === hex ? 'border-2 border-gray-900' : ''
-              }`}
+              className={`w-6 h-6 rounded-full ${backgroundColor === hex ? 'border-2 border-gray-900' : ''
+                }`}
             />
           ))}
         </View>
@@ -247,9 +250,8 @@ export function AdminCreateAdForm({
       <TouchableOpacity
         disabled={isSubmitting || isPostBlockedByPromo}
         onPress={handleCreate}
-        className={`py-3.5 rounded-xl items-center justify-center ${
-          isPostBlockedByPromo ? 'bg-gray-300' : 'bg-blue-600'
-        }`}
+        className={`py-3.5 rounded-xl items-center justify-center ${isPostBlockedByPromo ? 'bg-gray-300' : 'bg-blue-600'
+          }`}
       >
         {isSubmitting ? (
           <ActivityIndicator size="small" color="#FFFFFF" />
@@ -279,13 +281,13 @@ interface AdminAdCardProps {
   isDeleting: boolean;
 }
 
-export function AdminAdCard({
+export const AdminAdCard = ({
   ad,
   onToggle,
   isToggling,
   onDelete,
   isDeleting,
-}: AdminAdCardProps) {
+}: AdminAdCardProps) => {
   const isExpired = ad.expiresAt ? new Date(ad.expiresAt) <= new Date() : false;
 
   const confirmDelete = () => {
@@ -362,8 +364,9 @@ export function AdminAdCard({
         <View className="flex-row items-center gap-2">
           <TouchableOpacity
             onPress={() => onToggle(ad._id)}
-            disabled={isToggling}
-            className="px-2.5 py-1.5 rounded-lg bg-gray-100"
+            disabled={isToggling || isExpired}
+            className={`px-2.5 py-1.5 rounded-lg ${isExpired ? 'bg-gray-50 opacity-50' : 'bg-gray-100'
+              }`}
           >
             {isToggling ? (
               <ActivityIndicator size="small" color="#111827" />
@@ -389,4 +392,6 @@ export function AdminAdCard({
       </View>
     </View>
   );
-}
+};
+
+

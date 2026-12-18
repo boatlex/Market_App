@@ -15,13 +15,15 @@ import {
   SUB_CATEGORIES_BY_CATEGORY,
 } from '../../constants/createServices';
 import HomeAdBanner from '../../components/home/HomeAdBanner';
+import { WebFooter } from '../../components/home/WebFooter';
+
 
 
 export const AllServiceScreen = () => {
   const router = useRouter();
   const params = useLocalSearchParams<{ category?: string; subCategory?: string }>();
 
-const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   const [showFilterSheet, setShowFilterSheet] = useState(false);
   const [showRegionModal, setShowRegionModal] = useState(false);
@@ -103,7 +105,7 @@ const { width: screenWidth, height: screenHeight } = useWindowDimensions();
     return `${activeFilters.region}${shortDistrict}`;
   }, [activeFilters.region, activeFilters.district]);
 
-    return (
+  return (
     <SafeScreen>
       <View
         className="flex-1 bg-gray-50 overflow-hidden"
@@ -183,7 +185,7 @@ const { width: screenWidth, height: screenHeight } = useWindowDimensions();
           </View>
         </View>
 
-             {/* Advert Banner */}
+        {/* Advert Banner */}
         <HomeAdBanner placement="feed" />
 
 
@@ -226,10 +228,15 @@ const { width: screenWidth, height: screenHeight } = useWindowDimensions();
             numColumns={numColumns}
             columnWrapperStyle={
               numColumns === 2
-                ? { justifyContent: 'space-between' }
-                : { justifyContent: 'flex-start', gap: 12 }
+                ? { justifyContent: 'space-between', paddingHorizontal: 16 }
+                : { justifyContent: 'flex-start', gap: 12, paddingHorizontal: 16 }
             }
-            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 60 }}
+            contentContainerStyle={{
+              paddingTop: 16,
+              paddingBottom: Platform.OS === 'web' ? 0 : 60,
+              flexGrow: 1,
+              justifyContent: 'space-between',
+            }}
             showsVerticalScrollIndicator={true}
             renderItem={({ item }) => (
               <CreateServiceCard
@@ -250,15 +257,16 @@ const { width: screenWidth, height: screenHeight } = useWindowDimensions();
                 }}
               />
             )}
-                       ListEmptyComponent={
-              <View className="items-center justify-center pt-16 px-6">
+            ListFooterComponent={<WebFooter />}
+            ListEmptyComponent={
+              <View className="items-center justify-center pt-16 pb-10 px-6">
                 <Ionicons name="briefcase-outline" size={48} color="#9CA3AF" />
                 <Text className="text-gray-700 text-center mt-4 text-base font-bold">
                   {activeFilters.keyword ||
-                  activeFilters.category ||
-                  activeFilters.serviceType ||
-                  activeFilters.region ||
-                  activeFilters.district
+                    activeFilters.category ||
+                    activeFilters.serviceType ||
+                    activeFilters.region ||
+                    activeFilters.district
                     ? 'No service providers match your active filters.'
                     : 'No service providers posted yet.'}
                 </Text>
@@ -266,22 +274,22 @@ const { width: screenWidth, height: screenHeight } = useWindowDimensions();
                 <View className="flex-row items-center gap-3 mt-5">
                   {Boolean(
                     activeFilters.keyword ||
-                      activeFilters.category ||
-                      activeFilters.serviceType ||
-                      activeFilters.region ||
-                      activeFilters.district
+                    activeFilters.category ||
+                    activeFilters.serviceType ||
+                    activeFilters.region ||
+                    activeFilters.district
                   ) && (
-                    <TouchableOpacity
-                      onPress={handleResetFilters}
-                      activeOpacity={0.85}
-                      className="bg-gray-200 px-4 py-2.5 rounded-xl flex-row items-center gap-1.5"
-                    >
-                      <Ionicons name="refresh-outline" size={16} color="#1F2937" />
-                      <Text className="text-gray-800 text-xs font-extrabold">
-                        Clear Filters
-                      </Text>
-                    </TouchableOpacity>
-                  )}
+                      <TouchableOpacity
+                        onPress={handleResetFilters}
+                        activeOpacity={0.85}
+                        className="bg-gray-200 px-4 py-2.5 rounded-xl flex-row items-center gap-1.5"
+                      >
+                        <Ionicons name="refresh-outline" size={16} color="#1F2937" />
+                        <Text className="text-gray-800 text-xs font-extrabold">
+                          Clear Filters
+                        </Text>
+                      </TouchableOpacity>
+                    )}
 
                   <TouchableOpacity
                     onPress={() => router.push('/post-service')}
@@ -297,6 +305,7 @@ const { width: screenWidth, height: screenHeight } = useWindowDimensions();
               </View>
             }
           />
+
         )}
 
         {/* ADVANCED FILTER BOTTOM SHEET (Centered on Desktop) */}
@@ -387,7 +396,7 @@ const { width: screenWidth, height: screenHeight } = useWindowDimensions();
           onClose={() => setShowSubCategoryModal(false)}
         />
 
-               <FlatListPickerModal
+        <FlatListPickerModal
           visible={showRegionModal}
           title="Select Region"
           data={GHANA_REGIONS}

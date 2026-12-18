@@ -25,6 +25,7 @@ import {
   WORK_MODE,
 } from '../../constants/createJobs';
 import HomeAdBanner from '../../components/home/HomeAdBanner';
+import { WebFooter } from '../../components/home/WebFooter';
 
 const JobsScreen = () => {
   const router = useRouter();
@@ -200,73 +201,24 @@ const JobsScreen = () => {
               Fetching active vacancies...
             </Text>
           </View>
-        ) : jobListings.length === 0 ? (
-          <View className="items-center px-6 py-8">
-            <View className="w-14 h-14 rounded-full bg-blue-50 items-center justify-center mb-3">
-              <Ionicons name="briefcase-outline" size={26} color="#2563EB" />
-            </View>
-
-            <Text className="text-base md:text-lg font-extrabold text-gray-900 text-center">
-              {activeFilters.category ||
-                activeFilters.search ||
-                activeFilters.region ||
-                activeFilters.workMode
-                ? 'No matching jobs found'
-                : 'No job vacancies posted yet'}
-            </Text>
-
-            <Text className="text-xs md:text-sm text-gray-500 text-center mt-1.5 max-w-sm leading-5">
-              {activeFilters.search
-                ? `We couldn't find any jobs matching "${activeFilters.search}". Try a different keyword or clear your filters.`
-                : activeFilters.category || activeFilters.region || activeFilters.workMode
-                  ? 'No active vacancies match your selected filters right now. Try resetting your filters.'
-                  : 'Check back soon or post a job vacancy to reach qualified candidates across Ghana.'}
-            </Text>
-
-            {Boolean(
-              activeFilters.category ||
-              activeFilters.search ||
-              activeFilters.region ||
-              activeFilters.district ||
-              activeFilters.workMode
-            ) ? (
-              <TouchableOpacity
-                onPress={handleResetFilters}
-                activeOpacity={0.85}
-                className="mt-4 bg-blue-600 px-5 py-2.5 rounded-full flex-row items-center gap-1.5"
-              >
-                <Ionicons name="refresh-outline" size={16} color="#FFFFFF" />
-                <Text className="text-xs font-extrabold text-white">
-                  Clear All Filters
-                </Text>
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity
-                onPress={() => router.push('/post-jobs' as any)}
-                activeOpacity={0.85}
-                className="mt-4 bg-blue-600 px-5 py-2.5 rounded-full flex-row items-center gap-1.5"
-              >
-                <Ionicons name="add-circle-outline" size={16} color="#FFFFFF" />
-                <Text className="text-xs font-extrabold text-white">
-                  Post a Job
-                </Text>
-              </TouchableOpacity>
-            )}
-          </View>
         ) : (
           <FlatList
             key={`jobs-grid-${numColumns}`}
             className="flex-1 w-full"
-            style={
-              Platform.OS === 'web'
-                ? { height: screenHeight - 150, maxHeight: screenHeight - 150 }
-                : { flex: 1 }
-            }
             data={jobListings}
             keyExtractor={(item: JobItem) => item._id}
             numColumns={numColumns}
-            columnWrapperStyle={{ justifyContent: 'flex-start', gap: 12 }}
-            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 60 }}
+            columnWrapperStyle={
+              numColumns > 1
+                ? { justifyContent: 'flex-start', gap: 12, paddingHorizontal: 16 }
+                : undefined
+            }
+            contentContainerStyle={{
+              paddingTop: 16,
+              paddingBottom: Platform.OS === 'web' ? 0 : 60,
+              flexGrow: 1,
+              justifyContent: 'space-between',
+            }}
             showsVerticalScrollIndicator={Platform.OS === 'web'}
             refreshing={isLoading}
             onRefresh={refetch}
@@ -285,8 +237,64 @@ const JobsScreen = () => {
                 }}
               />
             )}
+            ListEmptyComponent={
+              <View className="items-center px-6 py-12">
+                <View className="w-14 h-14 rounded-full bg-blue-50 items-center justify-center mb-3">
+                  <Ionicons name="briefcase-outline" size={26} color="#2563EB" />
+                </View>
+
+                <Text className="text-base md:text-lg font-extrabold text-gray-900 text-center">
+                  {activeFilters.category ||
+                    activeFilters.search ||
+                    activeFilters.region ||
+                    activeFilters.workMode
+                    ? 'No matching jobs found'
+                    : 'No job vacancies posted yet'}
+                </Text>
+
+                <Text className="text-xs md:text-sm text-gray-500 text-center mt-1.5 max-w-sm leading-5">
+                  {activeFilters.search
+                    ? `We couldn't find any jobs matching "${activeFilters.search}". Try a different keyword or clear your filters.`
+                    : activeFilters.category || activeFilters.region || activeFilters.workMode
+                      ? 'No active vacancies match your selected filters right now. Try resetting your filters.'
+                      : 'Check back soon or post a job vacancy to reach qualified candidates across Ghana.'}
+                </Text>
+
+                {Boolean(
+                  activeFilters.category ||
+                  activeFilters.search ||
+                  activeFilters.region ||
+                  activeFilters.district ||
+                  activeFilters.workMode
+                ) ? (
+                  <TouchableOpacity
+                    onPress={handleResetFilters}
+                    activeOpacity={0.85}
+                    className="mt-4 bg-blue-600 px-5 py-2.5 rounded-full flex-row items-center gap-1.5"
+                  >
+                    <Ionicons name="refresh-outline" size={16} color="#FFFFFF" />
+                    <Text className="text-xs font-extrabold text-white">
+                      Clear All Filters
+                    </Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity
+                    onPress={() => router.push('/post-jobs' as any)}
+                    activeOpacity={0.85}
+                    className="mt-4 bg-blue-600 px-5 py-2.5 rounded-full flex-row items-center gap-1.5"
+                  >
+                    <Ionicons name="add-circle-outline" size={16} color="#FFFFFF" />
+                    <Text className="text-xs font-extrabold text-white">
+                      Post a Job
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            }
+            ListFooterComponent={<WebFooter />}
           />
         )}
+
 
         {/* FILTER SHEET MODAL */}
         <Modal
