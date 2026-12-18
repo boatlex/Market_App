@@ -1,4 +1,5 @@
 import fs from "fs";
+import path from "path";
 import mongoose from "mongoose";
 import { AdBanner } from "../models/adBanner.model.js";
 import cloudinary from "../config/cloudinary.js";
