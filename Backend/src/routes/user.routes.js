@@ -6,6 +6,7 @@ import {
   getWishList,
   removeFromWishList,
   updateUserProfile,
+  updatePrivacySettings,
   deleteMyAccount,
   getUserConnections,
   toggleFollowUser,
@@ -28,6 +29,8 @@ router.patch(
   upload.single("profilePicture"),
   updateUserProfile
 );
+
+router.patch("/privacy-settings", protectRoute, updatePrivacySettings);
 
 // Wishlist management endpoints
 router.post("/wishList", protectRoute, addToWishList);

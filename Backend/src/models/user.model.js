@@ -100,6 +100,20 @@ const userSchema = new mongoose.Schema({
             ref: "User",
         },
     ],
+      privacySettings: {
+        showEmailAddress: {
+            type: Boolean,
+            default: false, 
+        },
+        showOnlineStatus: {
+            type: Boolean,
+            default: true,
+        },
+        allowDirectMessages: {
+            type: Boolean,
+            default: true,
+        },
+    },
 }, { timestamps: true });
 
 userSchema.pre('save', async function () {

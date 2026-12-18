@@ -31,16 +31,168 @@ const emitMessagesRead = (req, senderId, readerId) => {
   });
 };
 
+// export const sendMessage = async (req, res, next) => {
+//   try {
+//     const { content, messageType, voiceDuration, replyTo, fileName } = req.body;
+//     const { id: receiverId } = req.params;
+//     const senderId = req.user._id;
+
+//     // Prevent messaging if either user has blocked the other
+//     const [sender, receiver] = await Promise.all([
+//       User.findById(senderId).select("blockedUsers"),
+//       User.findById(receiverId).select("blockedUsers"),
+//     ]);
+
+//     if (!receiver) {
+//       return res.status(404).json({ success: false, message: "Recipient not found." });
+//     }
+
+//     const senderBlockedReceiver = sender?.blockedUsers?.some(
+//       (id) => String(id) === String(receiverId)
+//     );
+//     const receiverBlockedSender = receiver?.blockedUsers?.some(
+//       (id) => String(id) === String(senderId)
+//     );
+
+//     if (senderBlockedReceiver) {
+//       return res.status(403).json({
+//         success: false,
+//         message: "You have blocked this user. Unblock them to send a message.",
+//       });
+//     }
+
+//     if (receiverBlockedSender) {
+//       return res.status(403).json({
+//         success: false,
+//         message: "You cannot send messages to this user.",
+//       });
+//     }
+
+//     const activeType = messageType || "text";
+
+//     let uploadedAttachmentUrl = null;
+//     if (req.file) {
+//       try {
+//         const base64File = `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`;
+
+//         let uploadOptions = {
+//           folder: "marketplace_chat_attachments",
+//         };
+
+//         if (activeType === "voice") {
+//           uploadOptions.resource_type = "video";
+//         } else if (activeType === "image") {
+//           uploadOptions.resource_type = "image";
+//         } else if (activeType === "document") {
+//           uploadOptions.resource_type = "raw";
+//         }
+
+//         const uploadResponse = await cloudinary.v2.uploader.upload(base64File, uploadOptions);
+//         uploadedAttachmentUrl = uploadResponse.secure_url;
+//       } catch (uploadError) {
+//         console.error("Cloudinary Chat Upload Error:", uploadError.message);
+//         return res.status(500).json({ success: false, message: "Failed to process media file storage uploads." });
+//       }
+//     }
+
+//     if (activeType === "text" && !content?.trim()) {
+//       return res.status(400).json({ success: false, message: "Text content parameter field cannot be empty." });
+//     }
+
+//     if (["image", "voice", "document"].includes(activeType) && !uploadedAttachmentUrl) {
+//       return res.status(400).json({ success: false, message: `Missing required file parameter for: ${activeType}` });
+//     }
+
+//     let conversation = await Conversation.findOne({
+//       participants: { $all: [senderId, receiverId], $size: 2 },
+//     });
+
+//     if (!conversation) {
+//       conversation = await Conversation.create({
+//         participants: [senderId, receiverId],
+//         createdBy: senderId,
+//       });
+//     }
+
+//     const updateResult = await Message.updateMany(
+//       {
+//         conversationId: conversation._id,
+//         senderId: receiverId,
+//         read: false,
+//       },
+//       { $set: { read: true } }
+//     );
+
+//     if (updateResult.modifiedCount > 0) {
+//       emitMessagesRead(req, receiverId, senderId);
+//     }
+
+//     // 1. Encrypt text content before saving to MongoDB
+//     const rawContent = activeType === "text" ? content : (content || undefined);
+//     const encryptedContent = rawContent ? encryptText(rawContent) : undefined;
+
+//     const newMessage = new Message({
+//       conversationId: conversation._id,
+//       senderId,
+//       content: encryptedContent,
+//       attachment: uploadedAttachmentUrl,
+//       fileName: activeType === "document" ? (fileName || req.file?.originalname) : undefined,
+//       messageType: activeType,
+//       voiceDuration: activeType === "voice" ? (Number(voiceDuration) || 0) : 0,
+//       replyTo: replyTo || null,
+//     });
+
+//     conversation.lastMessage = newMessage._id;
+
+//     await Promise.all([conversation.save(), newMessage.save()]);
+
+//     if (newMessage.replyTo) {
+//       await newMessage.populate({
+//         path: "replyTo",
+//         select: "content messageType attachment fileName senderId",
+//         populate: { path: "senderId", select: "firstName lastName" },
+//       });
+//     }
+
+//     // 2. Convert to plain object and decrypt for Socket.io & HTTP response
+//     const messagePayload = newMessage.toObject();
+//     if (messagePayload.content) {
+//       messagePayload.content = decryptText(messagePayload.content);
+//     }
+//     if (messagePayload.replyTo?.content) {
+//       messagePayload.replyTo.content = decryptText(messagePayload.replyTo.content);
+//     }
+
+//     // --- SOCKET.IO REAL-TIME LOGIC ---
+//     const io = req.app.get("io");
+//     if (io) {
+//       const receiverSocketIds = getReceiverSocketIds(receiverId);
+
+//       if (receiverSocketIds && receiverSocketIds.length > 0) {
+//         receiverSocketIds.forEach((socketId) => {
+//           io.to(socketId).emit("newMessage", messagePayload);
+//         });
+//       }
+//     }
+//     // ---------------------------------
+
+//     return res.status(201).json({ success: true, message: messagePayload });
+//   } catch (error) {
+//     console.error("Error in sendMessage controller:", error.message);
+//     next(error);
+//   }
+// };
+
 export const sendMessage = async (req, res, next) => {
   try {
     const { content, messageType, voiceDuration, replyTo, fileName } = req.body;
     const { id: receiverId } = req.params;
     const senderId = req.user._id;
 
-    // Prevent messaging if either user has blocked the other
+    // Prevent messaging if either user has blocked the other or recipient disabled DMs
     const [sender, receiver] = await Promise.all([
       User.findById(senderId).select("blockedUsers"),
-      User.findById(receiverId).select("blockedUsers"),
+      User.findById(receiverId).select("blockedUsers privacySettings"),
     ]);
 
     if (!receiver) {
@@ -65,6 +217,13 @@ export const sendMessage = async (req, res, next) => {
       return res.status(403).json({
         success: false,
         message: "You cannot send messages to this user.",
+      });
+    }
+
+    if (receiver.privacySettings?.allowDirectMessages === false) {
+      return res.status(403).json({
+        success: false,
+        message: "This user has disabled direct messages.",
       });
     }
 
@@ -182,7 +341,6 @@ export const sendMessage = async (req, res, next) => {
     next(error);
   }
 };
-
 
 export const getMessages = async (req, res, next) => {
   try {

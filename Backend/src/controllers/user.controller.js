@@ -8,6 +8,7 @@ import cloudinary from "../config/cloudinary.js";
 import mongoose from "mongoose";
 import Conversation from "../models/conversation.model.js";
 import Message from "../models/message.model.js";
+import { syncUserOnlineVisibility } from "../socket/socket.js"; 
 
 
 const getCloudinaryPublicId = (url) => {
@@ -500,6 +501,56 @@ export const getMyAllListings = async (req, res, next) => {
         next(error);
     }
 };
+// export const getPublicUserProfile = async (req, res, next) => {
+//     try {
+//         const { userId } = req.params;
+
+//         if (!mongoose.Types.ObjectId.isValid(userId)) {
+//             return res.status(400).json({
+//                 status: "fail",
+//                 message: "Invalid user ID",
+//             });
+//         }
+
+//         const user = await User.findById(userId)
+//             .select("firstName lastName profilePicture verified role followers following createdAt")
+//             .lean();
+
+//         if (!user) {
+//             return res.status(404).json({
+//                 status: "fail",
+//                 message: "User not found",
+//             });
+//         }
+
+//         const [products, services, jobs, jobSeekerProfile] = await Promise.all([
+//             Product.find({ seller: userId, isAvailable: true })
+//                 .sort({ createdAt: -1 })
+//                 .lean(),
+//             ServiceProvider.find({ user: userId })
+//                 .sort({ createdAt: -1 })
+//                 .lean(),
+//             Job.find({ employer: userId, isOpen: true })
+//                 .sort({ createdAt: -1 })
+//                 .lean(),
+//             JobSeekerProfile.findOne({ user: userId }).lean(),
+//         ]);
+
+//         return res.status(200).json({
+//             status: "success",
+//             data: {
+//                 user,
+//                 products,
+//                 services,
+//                 jobs,
+//                 jobSeekerProfile,
+//             },
+//         });
+//     } catch (error) {
+//         console.error("Error fetching public user profile:", error);
+//         next(error);
+//     }
+// };
 export const getPublicUserProfile = async (req, res, next) => {
     try {
         const { userId } = req.params;
@@ -512,7 +563,9 @@ export const getPublicUserProfile = async (req, res, next) => {
         }
 
         const user = await User.findById(userId)
-            .select("firstName lastName profilePicture verified role followers following createdAt")
+            .select(
+                "firstName lastName email profilePicture verified role followers following privacySettings createdAt"
+            )
             .lean();
 
         if (!user) {
@@ -520,6 +573,11 @@ export const getPublicUserProfile = async (req, res, next) => {
                 status: "fail",
                 message: "User not found",
             });
+        }
+
+        // Only expose email when the user has explicitly enabled Display Email Address
+        if (!user.privacySettings?.showEmailAddress) {
+            delete user.email;
         }
 
         const [products, services, jobs, jobSeekerProfile] = await Promise.all([
@@ -550,8 +608,6 @@ export const getPublicUserProfile = async (req, res, next) => {
         next(error);
     }
 };
-
-
 
 export const toggleBlockUser = async (req, res, next) => {
     try {
@@ -662,6 +718,55 @@ export const getBlockStatus = async (req, res, next) => {
         next(error);
     }
 };
+
+export const updatePrivacySettings = async (req, res, next) => {
+  try {
+    const allowedKeys = [
+      "showEmailAddress",
+      "showOnlineStatus",
+      "allowDirectMessages",
+    ];
+    const updates = {};
+
+    for (const key of allowedKeys) {
+      if (typeof req.body[key] === "boolean") {
+        updates[`privacySettings.${key}`] = req.body[key];
+      }
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "No valid privacy preferences provided.",
+      });
+    }
+
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { $set: updates },
+      { new: true }
+    );
+
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found." });
+    }
+
+    // Immediately broadcast online/offline presence update when showOnlineStatus changes
+    if (typeof req.body.showOnlineStatus === "boolean") {
+      syncUserOnlineVisibility(user._id, req.body.showOnlineStatus);
+    }
+
+    return res.status(200).json({
+      success: true,
+      privacySettings: user.privacySettings,
+      user,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+
 
 
 
