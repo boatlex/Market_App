@@ -61,14 +61,23 @@ export const trackAdClick = async (req, res, next) => {
 // ADMIN: GET /api/admin/ads
 export const adminGetAllAds = async (_req, res, next) => {
   try {
-    const ads = await AdBanner.find()
+    const now = new Date();
+    const rawAds = await AdBanner.find()
+      .populate("createdBy", "firstName lastName email")
       .sort({ isActive: -1, priority: -1, createdAt: -1 })
       .lean();
+
+    const ads = rawAds.map((ad) => ({
+      ...ad,
+      isExpired: Boolean(ad.expiresAt && new Date(ad.expiresAt) <= now),
+    }));
+
     return res.status(200).json({ success: true, ads });
   } catch (error) {
     next(error);
   }
 };
+
 
 
 // ADMIN: POST /api/admin/ads
@@ -108,21 +117,33 @@ export const adminCreateAd = async (req, res, next) => {
       return res.status(400).json({ success: false, message: "Ad title is required." });
     }
 
+    const normalizedPromoTier =
+      promoTier && promoTier !== "none" ? String(promoTier).trim() : "none";
+
+    if (!["none", "regular", "premium"].includes(normalizedPromoTier)) {
+      cleanupTempFile();
+      return res.status(400).json({
+        success: false,
+        message: "Invalid advert promo tier selected.",
+      });
+    }
+
     let verifiedPayment = null;
 
     // Require a verified Paystack payment whenever Regular or Premium Advert is chosen
-    if (promoTier && promoTier !== "none") {
+    if (normalizedPromoTier !== "none") {
       if (!paymentReference) {
         cleanupTempFile();
         return res.status(400).json({
           success: false,
-          message: `Payment reference is required for a ${promoTier} advert.`,
+          message: `Payment reference is required for a ${normalizedPromoTier} advert.`,
         });
       }
 
       verifiedPayment = await PromoPayment.findOne({
-        reference: paymentReference,
+        reference: String(paymentReference).trim(),
         listingType: "advert",
+        promoTier: normalizedPromoTier,
         status: "success",
         isConsumed: false,
       });
@@ -162,7 +183,7 @@ export const adminCreateAd = async (req, res, next) => {
     }
 
     // Use verified payment's tier & days if paid; otherwise use admin form values
-    const effectiveTier = verifiedPayment ? verifiedPayment.promoTier : promoTier;
+    const effectiveTier = verifiedPayment ? verifiedPayment.promoTier : normalizedPromoTier;
     const effectiveDays = verifiedPayment
       ? Number(verifiedPayment.promoDays)
       : Number(promoDays || durationDays || 0);
@@ -197,6 +218,7 @@ export const adminCreateAd = async (req, res, next) => {
     if (verifiedPayment) {
       verifiedPayment.isConsumed = true;
       verifiedPayment.consumedListingId = ad._id;
+      verifiedPayment.consumedListingModel = "AdBanner";
       await verifiedPayment.save();
     }
 
@@ -206,6 +228,7 @@ export const adminCreateAd = async (req, res, next) => {
     next(error);
   }
 };
+
 
 
 // ADMIN: PATCH /api/admin/ads/:id/toggle

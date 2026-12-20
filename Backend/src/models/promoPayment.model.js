@@ -6,7 +6,7 @@ const promoPaymentSchema = new mongoose.Schema(
     reference: { type: String, required: true, unique: true, index: true },
     listingType: {
       type: String,
-      enum: ['product', 'job', 'service', 'seekJob','advert'],
+      enum: ['product', 'job', 'service', 'seekJob', 'advert'],
       required: true,
     },
     promoTier: {
@@ -22,10 +22,21 @@ const promoPaymentSchema = new mongoose.Schema(
       default: 'pending',
     },
     isConsumed: { type: Boolean, default: false }, // True once attached to a listing
-    consumedListingId: { type: mongoose.Schema.Types.ObjectId, default: null },
+    consumedListingId: {
+      type: mongoose.Schema.Types.ObjectId,
+      refPath: 'consumedListingModel',
+      default: null,
+    },
+    consumedListingModel: {
+      type: String,
+      enum: ['Product', 'Job', 'ServiceProvider', 'JobSeekerProfile', 'AdBanner', null],
+      default: null,
+    },
     paidAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
+
+promoPaymentSchema.index({ user: 1, listingType: 1, status: 1, isConsumed: 1 });
 
 export const PromoPayment = mongoose.model('PromoPayment', promoPaymentSchema);

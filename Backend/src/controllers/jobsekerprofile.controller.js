@@ -3,6 +3,7 @@ import cloudinary from "cloudinary";
 import { PROMO_DAY_OPTIONS } from '../config/promoPricing.js';
 import { PromoPayment } from '../models/promoPayment.model.js';
 import { getSuspendedUserIds } from "./admin.controller.js"
+import { assertUserWithinListingLimit } from "../services/promoLimit.service.js";
 
 export const consumePromoPayment = async ({
   userId,
@@ -45,225 +46,225 @@ export const consumePromoPayment = async ({
 };
 
 
-export const upsertJobSeekerProfile = async (req, res, next) => {
-    try {
-        const userId = req.user._id;
-        const {
-            professionalHeadline,
-            bio,
-            skills,
-            experience,
-            education,
-            category,
-            seekJobType,
-            preferredJobTypes,
-            expectedSalaryMin,
-            expectedSalaryCurrency,
-            isSearchingForJob,
-            region,
-            district,
-            location,
-            phoneNumber,
-            workMode,
-            promoTier,
-            promoDays,
-            promoPaymentReference
-        } = req.body;
+// export const upsertJobSeekerProfile = async (req, res, next) => {
+//     try {
+//         const userId = req.user._id;
+//         const {
+//             professionalHeadline,
+//             bio,
+//             skills,
+//             experience,
+//             education,
+//             category,
+//             seekJobType,
+//             preferredJobTypes,
+//             expectedSalaryMin,
+//             expectedSalaryCurrency,
+//             isSearchingForJob,
+//             region,
+//             district,
+//             location,
+//             phoneNumber,
+//             workMode,
+//             promoTier,
+//             promoDays,
+//             promoPaymentReference
+//         } = req.body;
 
-        if (!professionalHeadline || !String(professionalHeadline).trim()) {
-            return res.status(400).json({ message: "Professional headline is required." });
-        }
+//         if (!professionalHeadline || !String(professionalHeadline).trim()) {
+//             return res.status(400).json({ message: "Professional headline is required." });
+//         }
 
-        if (!category || !category.trim()) {
-            return res.status(400).json({ message: "Job category is required." });
-        }
+//         if (!category || !category.trim()) {
+//             return res.status(400).json({ message: "Job category is required." });
+//         }
 
-        if (!seekJobType || !seekJobType.trim()) {
-            return res.status(400).json({ message: "Job type is required." });
-        }
+//         if (!seekJobType || !seekJobType.trim()) {
+//             return res.status(400).json({ message: "Job type is required." });
+//         }
 
-        // Validate Paystack Promo Payment before uploading files to Cloudinary
-        const normalizedPromoTier =
-            promoTier && promoTier !== 'none' ? String(promoTier).trim() : 'none';
-        const parsedPromoDays = Number(promoDays || 0);
-        let verifiedPromoPayment = null;
-        let promoUpdateFields = null;
+//         // Validate Paystack Promo Payment before uploading files to Cloudinary
+//         const normalizedPromoTier =
+//             promoTier && promoTier !== 'none' ? String(promoTier).trim() : 'none';
+//         const parsedPromoDays = Number(promoDays || 0);
+//         let verifiedPromoPayment = null;
+//         let promoUpdateFields = null;
 
-        if (normalizedPromoTier !== 'none') {
-            if (!['regular', 'premium'].includes(normalizedPromoTier)) {
-                return res.status(400).json({ message: "Invalid promo tier selected." });
-            }
+//         if (normalizedPromoTier !== 'none') {
+//             if (!['regular', 'premium'].includes(normalizedPromoTier)) {
+//                 return res.status(400).json({ message: "Invalid promo tier selected." });
+//             }
 
-            if (promoPaymentReference) {
-                if (!PROMO_DAY_OPTIONS.includes(parsedPromoDays)) {
-                    return res.status(400).json({
-                        message: "Promo duration must be one of the valid packages (minimum 7 days)."
-                    });
-                }
+//             if (promoPaymentReference) {
+//                 if (!PROMO_DAY_OPTIONS.includes(parsedPromoDays)) {
+//                     return res.status(400).json({
+//                         message: "Promo duration must be one of the valid packages (minimum 7 days)."
+//                     });
+//                 }
 
-                verifiedPromoPayment = await PromoPayment.findOne({
-                    reference: String(promoPaymentReference).trim(),
-                    user: userId,
-                    listingType: 'seekJob',
-                    promoTier: normalizedPromoTier,
-                    promoDays: parsedPromoDays,
-                    status: 'success',
-                    isConsumed: false,
-                });
+//                 verifiedPromoPayment = await PromoPayment.findOne({
+//                     reference: String(promoPaymentReference).trim(),
+//                     user: userId,
+//                     listingType: 'seekJob',
+//                     promoTier: normalizedPromoTier,
+//                     promoDays: parsedPromoDays,
+//                     status: 'success',
+//                     isConsumed: false,
+//                 });
 
-                if (!verifiedPromoPayment) {
-                    return res.status(400).json({
-                        message: "Valid, unused Paystack payment is required for promoted profiles."
-                    });
-                }
+//                 if (!verifiedPromoPayment) {
+//                     return res.status(400).json({
+//                         message: "Valid, unused Paystack payment is required for promoted profiles."
+//                     });
+//                 }
 
-                promoUpdateFields = {
-                    promoTier: normalizedPromoTier,
-                    promoPriority: normalizedPromoTier === 'premium' ? 2 : 1,
-                    promoDays: parsedPromoDays,
-                    promoExpiresAt: new Date(Date.now() + parsedPromoDays * 24 * 60 * 60 * 1000),
-                    promoPaymentReference: verifiedPromoPayment.reference,
-                };
-            } else {
-                // Allow profile edits when user already has an active, unexpired promo of this tier
-                const existingProfile = await JobSeekerProfile.findOne({ user: userId }).lean();
-                const hasActiveMatchingPromo =
-                    existingProfile &&
-                    existingProfile.promoTier === normalizedPromoTier &&
-                    existingProfile.promoExpiresAt &&
-                    new Date(existingProfile.promoExpiresAt) > new Date();
+//                 promoUpdateFields = {
+//                     promoTier: normalizedPromoTier,
+//                     promoPriority: normalizedPromoTier === 'premium' ? 2 : 1,
+//                     promoDays: parsedPromoDays,
+//                     promoExpiresAt: new Date(Date.now() + parsedPromoDays * 24 * 60 * 60 * 1000),
+//                     promoPaymentReference: verifiedPromoPayment.reference,
+//                 };
+//             } else {
+//                 // Allow profile edits when user already has an active, unexpired promo of this tier
+//                 const existingProfile = await JobSeekerProfile.findOne({ user: userId }).lean();
+//                 const hasActiveMatchingPromo =
+//                     existingProfile &&
+//                     existingProfile.promoTier === normalizedPromoTier &&
+//                     existingProfile.promoExpiresAt &&
+//                     new Date(existingProfile.promoExpiresAt) > new Date();
 
-                if (!hasActiveMatchingPromo) {
-                    return res.status(400).json({
-                        message: "Paystack payment is required to activate a promoted profile."
-                    });
-                }
-            }
-        } else if (promoTier === 'none') {
-            promoUpdateFields = {
-                promoTier: 'none',
-                promoPriority: 0,
-                promoDays: 0,
-                promoExpiresAt: null,
-                promoPaymentReference: null,
-            };
-        }
+//                 if (!hasActiveMatchingPromo) {
+//                     return res.status(400).json({
+//                         message: "Paystack payment is required to activate a promoted profile."
+//                     });
+//                 }
+//             }
+//         } else if (promoTier === 'none') {
+//             promoUpdateFields = {
+//                 promoTier: 'none',
+//                 promoPriority: 0,
+//                 promoDays: 0,
+//                 promoExpiresAt: null,
+//                 promoPaymentReference: null,
+//             };
+//         }
 
-        // Sub-array parser
-        const parseSubArray = (data) => {
-            if (!data) return [];
-            if (Array.isArray(data)) return data;
-            try {
-                return JSON.parse(data);
-            } catch {
-                return typeof data === 'string' ? data.split(",").map(s => s.trim()) : [];
-            }
-        };
+//         // Sub-array parser
+//         const parseSubArray = (data) => {
+//             if (!data) return [];
+//             if (Array.isArray(data)) return data;
+//             try {
+//                 return JSON.parse(data);
+//             } catch {
+//                 return typeof data === 'string' ? data.split(",").map(s => s.trim()) : [];
+//             }
+//         };
 
-        const processedSkills = parseSubArray(skills);
-        const processedJobTypes = parseSubArray(preferredJobTypes);
-        const processedExperience = parseSubArray(experience);
-        const processedEducation = parseSubArray(education);
+//         const processedSkills = parseSubArray(skills);
+//         const processedJobTypes = parseSubArray(preferredJobTypes);
+//         const processedExperience = parseSubArray(experience);
+//         const processedEducation = parseSubArray(education);
 
-        const validatedWorkMode = ((mode) => {
-            if (!mode) return "On-site";
-            const normal = mode.trim().toLowerCase();
-            if (normal === "remote") return "Remote";
-            if (normal === "hybrid") return "Hybrid";
-            return "On-site";
-        })(workMode);
+//         const validatedWorkMode = ((mode) => {
+//             if (!mode) return "On-site";
+//             const normal = mode.trim().toLowerCase();
+//             if (normal === "remote") return "Remote";
+//             if (normal === "hybrid") return "Hybrid";
+//             return "On-site";
+//         })(workMode);
 
-        const updateData = {
-            professionalHeadline,
-            bio,
-            category: category.trim().toLowerCase(),
-            seekJobType: seekJobType.trim().toLowerCase(),
-            skills: processedSkills,
-            preferredJobTypes: processedJobTypes,
-            expectedSalary: {
-                min: Number(expectedSalaryMin) || 0,
-                currency: expectedSalaryCurrency || "GHS"
-            },
-            isSearchingForJob: isSearchingForJob === 'false' ? false : Boolean(isSearchingForJob),
-            region: region || "",
-            district: district || "",
-            location: location || "",
-            phoneNumber: phoneNumber || "",
-            workMode: validatedWorkMode,
-            moderationStatus: "pending",
-            rejectionReason: "",
-            reviewedAt: null,
-            ...(promoUpdateFields || {}),
-        };
+//         const updateData = {
+//             professionalHeadline,
+//             bio,
+//             category: category.trim().toLowerCase(),
+//             seekJobType: seekJobType.trim().toLowerCase(),
+//             skills: processedSkills,
+//             preferredJobTypes: processedJobTypes,
+//             expectedSalary: {
+//                 min: Number(expectedSalaryMin) || 0,
+//                 currency: expectedSalaryCurrency || "GHS"
+//             },
+//             isSearchingForJob: isSearchingForJob === 'false' ? false : Boolean(isSearchingForJob),
+//             region: region || "",
+//             district: district || "",
+//             location: location || "",
+//             phoneNumber: phoneNumber || "",
+//             workMode: validatedWorkMode,
+//             moderationStatus: "pending",
+//             rejectionReason: "",
+//             reviewedAt: null,
+//             ...(promoUpdateFields || {}),
+//         };
 
-        if (req.body.experience !== undefined) updateData.experience = processedExperience;
-        if (req.body.education !== undefined) updateData.education = processedEducation;
+//         if (req.body.experience !== undefined) updateData.experience = processedExperience;
+//         if (req.body.education !== undefined) updateData.education = processedEducation;
 
-        // MULTI-FILE CLOUDINARY ENGINE LOGIC
-        if (req.files) {
-            // 1. Process Profile Picture if present
-            if (req.files["image"] && req.files["image"][0]) {
-                const imgFile = req.files["image"][0];
-                try {
-                    const base64Image = `data:${imgFile.mimetype};base64,${imgFile.buffer.toString('base64')}`;
-                    const uploadResponse = await cloudinary.v2.uploader.upload(base64Image, {
-                        folder: "user_profiles",
-                        resource_type: "image",
-                        transformation: [
-                            { width: 400, height: 400, crop: "thumb", gravity: "face" },
-                            { quality: "auto" }
-                        ]
-                    });
-                    updateData.profilePicture = uploadResponse.secure_url;
-                } catch (uploadError) {
-                    console.error("Cloudinary image upload error:", uploadError);
-                    return res.status(400).json({ message: "Failed to upload profile picture." });
-                }
-            }
+//         // MULTI-FILE CLOUDINARY ENGINE LOGIC
+//         if (req.files) {
+//             // 1. Process Profile Picture if present
+//             if (req.files["image"] && req.files["image"][0]) {
+//                 const imgFile = req.files["image"][0];
+//                 try {
+//                     const base64Image = `data:${imgFile.mimetype};base64,${imgFile.buffer.toString('base64')}`;
+//                     const uploadResponse = await cloudinary.v2.uploader.upload(base64Image, {
+//                         folder: "user_profiles",
+//                         resource_type: "image",
+//                         transformation: [
+//                             { width: 400, height: 400, crop: "thumb", gravity: "face" },
+//                             { quality: "auto" }
+//                         ]
+//                     });
+//                     updateData.profilePicture = uploadResponse.secure_url;
+//                 } catch (uploadError) {
+//                     console.error("Cloudinary image upload error:", uploadError);
+//                     return res.status(400).json({ message: "Failed to upload profile picture." });
+//                 }
+//             }
 
-            // 2. Process Resume Document PDF if present
-            if (req.files["resume"] && req.files["resume"][0]) {
-                const docFile = req.files["resume"][0];
-                try {
-                    const base64Doc = `data:${docFile.mimetype};base64,${docFile.buffer.toString('base64')}`;
-                    const uploadResponse = await cloudinary.v2.uploader.upload(base64Doc, {
-                        folder: "user_resumes",
-                        resource_type: "raw",
-                        flags: "attachment"
-                    });
-                    updateData.resumeUrl = uploadResponse.secure_url;
-                } catch (uploadError) {
-                    console.error("Cloudinary resume upload error:", uploadError);
-                    return res.status(400).json({ message: "Failed to upload resume file document." });
-                }
-            }
-        }
+//             // 2. Process Resume Document PDF if present
+//             if (req.files["resume"] && req.files["resume"][0]) {
+//                 const docFile = req.files["resume"][0];
+//                 try {
+//                     const base64Doc = `data:${docFile.mimetype};base64,${docFile.buffer.toString('base64')}`;
+//                     const uploadResponse = await cloudinary.v2.uploader.upload(base64Doc, {
+//                         folder: "user_resumes",
+//                         resource_type: "raw",
+//                         flags: "attachment"
+//                     });
+//                     updateData.resumeUrl = uploadResponse.secure_url;
+//                 } catch (uploadError) {
+//                     console.error("Cloudinary resume upload error:", uploadError);
+//                     return res.status(400).json({ message: "Failed to upload resume file document." });
+//                 }
+//             }
+//         }
 
-        const profile = await JobSeekerProfile.findOneAndUpdate(
-            { user: userId },
-            {
-                $setOnInsert: { user: userId },
-                $set: updateData
-            },
-            { returnDocument: "after", upsert: true, runValidators: true }
-        ).populate("user", "firstName lastName profilePicture email");
+//         const profile = await JobSeekerProfile.findOneAndUpdate(
+//             { user: userId },
+//             {
+//                 $setOnInsert: { user: userId },
+//                 $set: updateData
+//             },
+//             { returnDocument: "after", upsert: true, runValidators: true }
+//         ).populate("user", "firstName lastName profilePicture email");
 
-        // Mark Paystack payment reference as consumed once profile upsert succeeds
-        if (verifiedPromoPayment) {
-            verifiedPromoPayment.isConsumed = true;
-            verifiedPromoPayment.consumedListingId = profile._id;
-            await verifiedPromoPayment.save();
-        }
+//         // Mark Paystack payment reference as consumed once profile upsert succeeds
+//         if (verifiedPromoPayment) {
+//             verifiedPromoPayment.isConsumed = true;
+//             verifiedPromoPayment.consumedListingId = profile._id;
+//             await verifiedPromoPayment.save();
+//         }
 
-        return res.status(200).json({
-            success: true,
-            message: "Profile submitted for admin review before publishing!",
-            profile
-        });
-    } catch (error) {
-        next(error);
-    }
-};
+//         return res.status(200).json({
+//             success: true,
+//             message: "Profile submitted for admin review before publishing!",
+//             profile
+//         });
+//     } catch (error) {
+//         next(error);
+//     }
+// };
 
 // export const upsertJobSeekerProfile = async (req, res, next) => {
 //     try {
@@ -476,6 +477,250 @@ export const upsertJobSeekerProfile = async (req, res, next) => {
 //         next(error);
 //     }
 // };
+
+
+
+export const upsertJobSeekerProfile = async (req, res, next) => {
+    try {
+        const userId = req.user._id;
+        const {
+            professionalHeadline,
+            bio,
+            skills,
+            experience,
+            education,
+            category,
+            seekJobType,
+            preferredJobTypes,
+            expectedSalaryMin,
+            expectedSalaryCurrency,
+            isSearchingForJob,
+            region,
+            district,
+            location,
+            phoneNumber,
+            workMode,
+            promoTier,
+            promoDays,
+            promoPaymentReference
+        } = req.body;
+
+        if (!professionalHeadline || !String(professionalHeadline).trim()) {
+            return res.status(400).json({ message: "Professional headline is required." });
+        }
+
+        if (!category || !category.trim()) {
+            return res.status(400).json({ message: "Job category is required." });
+        }
+
+        if (!seekJobType || !seekJobType.trim()) {
+            return res.status(400).json({ message: "Job type is required." });
+        }
+
+        // Fetch existing profile once so we can validate active promos and pass excludeListingId
+        const existingProfile = await JobSeekerProfile.findOne({ user: userId }).lean();
+
+        // Validate Paystack Promo Payment before uploading files to Cloudinary
+        const normalizedPromoTier =
+            promoTier && promoTier !== 'none' ? String(promoTier).trim() : 'none';
+        const parsedPromoDays = Number(promoDays || 0);
+        let verifiedPromoPayment = null;
+        let promoUpdateFields = null;
+
+        if (normalizedPromoTier !== 'none') {
+            if (!['regular', 'premium'].includes(normalizedPromoTier)) {
+                return res.status(400).json({ message: "Invalid promo tier selected." });
+            }
+
+            if (promoPaymentReference) {
+                if (!PROMO_DAY_OPTIONS.includes(parsedPromoDays)) {
+                    return res.status(400).json({
+                        message: "Promo duration must be one of the valid packages (minimum 7 days)."
+                    });
+                }
+
+                verifiedPromoPayment = await PromoPayment.findOne({
+                    reference: String(promoPaymentReference).trim(),
+                    user: userId,
+                    listingType: 'seekJob',
+                    promoTier: normalizedPromoTier,
+                    promoDays: parsedPromoDays,
+                    status: 'success',
+                    isConsumed: false,
+                });
+
+                if (!verifiedPromoPayment) {
+                    return res.status(400).json({
+                        message: "Valid, unused Paystack payment is required for promoted profiles."
+                    });
+                }
+
+                promoUpdateFields = {
+                    promoTier: normalizedPromoTier,
+                    promoPriority: normalizedPromoTier === 'premium' ? 2 : 1,
+                    promoDays: parsedPromoDays,
+                    promoExpiresAt: new Date(Date.now() + parsedPromoDays * 24 * 60 * 60 * 1000),
+                    promoPaymentReference: verifiedPromoPayment.reference,
+                };
+            } else {
+                // Allow profile edits when user already has an active, unexpired promo of this tier
+                const hasActiveMatchingPromo =
+                    existingProfile &&
+                    existingProfile.promoTier === normalizedPromoTier &&
+                    existingProfile.promoExpiresAt &&
+                    new Date(existingProfile.promoExpiresAt) > new Date();
+
+                if (!hasActiveMatchingPromo) {
+                    return res.status(400).json({
+                        message: "Paystack payment is required to activate a promoted profile."
+                    });
+                }
+            }
+        } else if (promoTier === 'none' && !existingProfile) {
+            promoUpdateFields = {
+                promoTier: 'none',
+                promoPriority: 0,
+                promoDays: 0,
+                promoExpiresAt: null,
+                promoPaymentReference: null,
+            };
+        }
+
+        // Enforce seekJob limit before uploading files to Cloudinary
+        await assertUserWithinListingLimit({
+            userId,
+            userRole: req.user?.role,
+            listingType: 'seekJob',
+            promoTier: normalizedPromoTier,
+            promoDays: parsedPromoDays,
+            excludeListingId: existingProfile?._id || null,
+        });
+
+        // Sub-array parser
+        const parseSubArray = (data) => {
+            if (!data) return [];
+            if (Array.isArray(data)) return data;
+            try {
+                return JSON.parse(data);
+            } catch {
+                return typeof data === 'string' ? data.split(",").map(s => s.trim()) : [];
+            }
+        };
+
+        const processedSkills = parseSubArray(skills);
+        const processedJobTypes = parseSubArray(preferredJobTypes);
+        const processedExperience = parseSubArray(experience);
+        const processedEducation = parseSubArray(education);
+
+        const validatedWorkMode = ((mode) => {
+            if (!mode) return "On-site";
+            const normal = mode.trim().toLowerCase();
+            if (normal === "remote") return "Remote";
+            if (normal === "hybrid") return "Hybrid";
+            return "On-site";
+        })(workMode);
+
+        const updateData = {
+            professionalHeadline,
+            bio,
+            category: category.trim().toLowerCase(),
+            seekJobType: seekJobType.trim().toLowerCase(),
+            skills: processedSkills,
+            preferredJobTypes: processedJobTypes,
+            expectedSalary: {
+                min: Number(expectedSalaryMin) || 0,
+                currency: expectedSalaryCurrency || "GHS"
+            },
+            isSearchingForJob: isSearchingForJob === 'false' ? false : Boolean(isSearchingForJob),
+            region: region || "",
+            district: district || "",
+            location: location || "",
+            phoneNumber: phoneNumber || "",
+            workMode: validatedWorkMode,
+            moderationStatus: "pending",
+            rejectionReason: "",
+            reviewedAt: null,
+            ...(promoUpdateFields || {}),
+        };
+
+        if (req.body.experience !== undefined) updateData.experience = processedExperience;
+        if (req.body.education !== undefined) updateData.education = processedEducation;
+
+        // MULTI-FILE CLOUDINARY ENGINE LOGIC
+        if (req.files) {
+            // 1. Process Profile Picture if present
+            if (req.files["image"] && req.files["image"][0]) {
+                const imgFile = req.files["image"][0];
+                try {
+                    const base64Image = `data:${imgFile.mimetype};base64,${imgFile.buffer.toString('base64')}`;
+                    const uploadResponse = await cloudinary.v2.uploader.upload(base64Image, {
+                        folder: "user_profiles",
+                        resource_type: "image",
+                        transformation: [
+                            { width: 400, height: 400, crop: "thumb", gravity: "face" },
+                            { quality: "auto" }
+                        ]
+                    });
+                    updateData.profilePicture = uploadResponse.secure_url;
+                } catch (uploadError) {
+                    console.error("Cloudinary image upload error:", uploadError);
+                    return res.status(400).json({ message: "Failed to upload profile picture." });
+                }
+            }
+
+            // 2. Process Resume Document PDF if present
+            if (req.files["resume"] && req.files["resume"][0]) {
+                const docFile = req.files["resume"][0];
+                try {
+                    const base64Doc = `data:${docFile.mimetype};base64,${docFile.buffer.toString('base64')}`;
+                    const uploadResponse = await cloudinary.v2.uploader.upload(base64Doc, {
+                        folder: "user_resumes",
+                        resource_type: "raw",
+                        flags: "attachment"
+                    });
+                    updateData.resumeUrl = uploadResponse.secure_url;
+                } catch (uploadError) {
+                    console.error("Cloudinary resume upload error:", uploadError);
+                    return res.status(400).json({ message: "Failed to upload resume file document." });
+                }
+            }
+        }
+
+             const profile = await JobSeekerProfile.findOneAndUpdate(
+            { user: userId },
+            {
+                $setOnInsert: { user: userId },
+                $set: updateData
+            },
+            { returnDocument: "after", upsert: true, runValidators: true }
+        ).populate("user", "firstName lastName profilePicture email");
+
+        // Mark Paystack payment reference as consumed once profile upsert succeeds
+        if (verifiedPromoPayment) {
+            verifiedPromoPayment.isConsumed = true;
+            verifiedPromoPayment.consumedListingId = profile._id;
+             verifiedPromoPayment.consumedListingModel = "JobSeekerProfile";
+            await verifiedPromoPayment.save();
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Profile submitted for admin review before publishing!",
+            profile
+        });
+    } catch (error) {
+        if (error.statusCode === 400 || error.statusCode === 403) {
+            return res.status(error.statusCode).json({
+                success: false,
+                message: error.message,
+                ...(error.code && { code: error.code }),
+                ...(error.meta && { meta: error.meta }),
+            });
+        }
+        next(error);
+    }
+};
+
 
 export const searchCandidatePool = async (req, res, next) => {
     try {

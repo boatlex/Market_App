@@ -27,4 +27,6 @@ const adBannerSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+adBannerSchema.index({ isActive: 1, promoTier: 1, priority: -1, createdAt: -1 });
+
 export const AdBanner = mongoose.model("AdBanner", adBannerSchema);

@@ -3,7 +3,8 @@ import cloudinary from "../config/cloudinary.js";
 import { promises as fsPromises } from "fs";
 import { PromoPayment } from '../models/promoPayment.model.js';
 import { PROMO_DAY_OPTIONS } from '../config/promoPricing.js';
-import { getSuspendedUserIds } from "./admin.controller.js";
+import { getSuspendedUserIds } from "./admin.controller.js"
+import { assertUserWithinListingLimit } from "../services/promoLimit.service.js";
 
 
 export const consumePromoPayment = async ({
@@ -289,8 +290,6 @@ const parseBulkOptions = (rawBulkOptions) => {
 
 
 
-
-
 export const createProduct = async (req, res, next) => {
     try {
         const {
@@ -449,6 +448,16 @@ export const createProduct = async (req, res, next) => {
             }
         }
 
+        // 2b. Enforce Free / Regular / Premium category posting limits BEFORE uploading to Cloudinary
+        await assertUserWithinListingLimit({
+            userId: sellerId,
+            userRole: req.user?.role,
+            listingType: "product",
+            category,
+            promoTier: normalizedPromoTier,
+            promoDays: parsedPromoDays,
+        });
+
         // 3. Parse delivery and all subschemas before uploading images
         let parsedDelivery;
         if (delivery) {
@@ -528,8 +537,10 @@ export const createProduct = async (req, res, next) => {
         if (verifiedPromoPayment) {
             verifiedPromoPayment.isConsumed = true;
             verifiedPromoPayment.consumedListingId = product._id;
+            verifiedPromoPayment.consumedListingModel = "Product";
             await verifiedPromoPayment.save();
         }
+
 
         return res.status(201).json({
             success: true,
@@ -540,11 +551,17 @@ export const createProduct = async (req, res, next) => {
     } catch (error) {
         console.error("Error Creating Product:", error);
         await cleanupTempFiles(req.files);
-        if (error.statusCode === 400) {
-            return res.status(400).json({ success: false, message: error.message });
+        if (error.statusCode === 400 || error.statusCode === 403) {
+            return res.status(error.statusCode).json({
+                success: false,
+                message: error.message,
+                ...(error.code && { code: error.code }),
+                ...(error.meta && { meta: error.meta }),
+            });
         }
         next(error);
     }
+
 };
 
 
@@ -603,9 +620,13 @@ export const updateProduct = async (req, res, next) => {
             });
         }
 
-        
-        // Validate Paystack Promo Payment before uploading/deleting Cloudinary assets
+        // Validate Paystack Promo Payment & Category Tier Limits before touching Cloudinary
         let verifiedPromoPayment = null;
+        const effectiveCategory = category ? String(category).trim() : product.category;
+        const effectiveProductType = productType ? String(productType).trim() : product.productType;
+        const categoryChanged =
+            Boolean(category) &&
+            String(category).trim().toLowerCase() !== String(product.category || "").toLowerCase();
 
         if (promoTier !== undefined) {
             const normalizedPromoTier =
@@ -650,6 +671,17 @@ export const updateProduct = async (req, res, next) => {
                         });
                     }
 
+                    // Enforce paid category/duration slot limit (excluding this product)
+                    await assertUserWithinListingLimit({
+                        userId: product.seller,
+                        userRole: databaseUser.role,
+                        listingType: "product",
+                        category: effectiveCategory,
+                        promoTier: normalizedPromoTier,
+                        promoDays: parsedPromoDays,
+                        excludeListingId: product._id,
+                    });
+
                     product.promoTier = normalizedPromoTier;
                     product.promoPriority = normalizedPromoTier === "premium" ? 2 : 1;
                     product.promoDays = parsedPromoDays;
@@ -671,11 +703,21 @@ export const updateProduct = async (req, res, next) => {
                             message: "Paystack payment is required to activate a promoted product listing.",
                         });
                     }
+
+                    // If seller moved an active promoted product into a new category, check new category's quota
+                    if (categoryChanged && hasActiveMatchingPromo) {
+                        await assertUserWithinListingLimit({
+                            userId: product.seller,
+                            userRole: databaseUser.role,
+                            listingType: "product",
+                            category: effectiveCategory,
+                            promoTier: product.promoTier,
+                            promoDays: product.promoDays,
+                            excludeListingId: product._id,
+                        });
+                    }
                 }
             } else {
-                const effectiveCategory = category || product.category;
-                const effectiveProductType = productType || product.productType;
-
                 if (requiresPaidPromo(effectiveCategory, effectiveProductType) && !isAdmin) {
                     await cleanupTempFiles(req.files);
                     return res.status(400).json({
@@ -685,13 +727,41 @@ export const updateProduct = async (req, res, next) => {
                     });
                 }
 
+                // Enforce free-tier category limit before switching/keeping as free
+                await assertUserWithinListingLimit({
+                    userId: product.seller,
+                    userRole: databaseUser.role,
+                    listingType: "product",
+                    category: effectiveCategory,
+                    promoTier: "none",
+                    promoDays: 0,
+                    excludeListingId: product._id,
+                });
+
                 product.promoTier = "none";
                 product.promoPriority = 0;
                 product.promoDays = 0;
                 product.promoExpiresAt = null;
                 product.promoPaymentReference = null;
             }
+        } else if (categoryChanged) {
+            // Even if promoTier wasn't sent in req.body, check quota if the seller changed categories
+            const isCurrentlyActivePaid =
+                product.promoTier !== "none" &&
+                product.promoExpiresAt &&
+                new Date(product.promoExpiresAt) > new Date();
+
+            await assertUserWithinListingLimit({
+                userId: product.seller,
+                userRole: databaseUser.role,
+                listingType: "product",
+                category: effectiveCategory,
+                promoTier: isCurrentlyActivePaid ? product.promoTier : "none",
+                promoDays: isCurrentlyActivePaid ? product.promoDays : 0,
+                excludeListingId: product._id,
+            });
         }
+
 
 
         if (name) product.name = name.trim();
@@ -898,6 +968,7 @@ export const updateProduct = async (req, res, next) => {
         if (verifiedPromoPayment) {
             verifiedPromoPayment.isConsumed = true;
             verifiedPromoPayment.consumedListingId = product._id;
+            verifiedPromoPayment.consumedListingModel = "Product";
             await verifiedPromoPayment.save();
         }
 
@@ -909,9 +980,19 @@ export const updateProduct = async (req, res, next) => {
     } catch (error) {
         console.error("Error Updating Product:", error);
         await cleanupTempFiles(req.files);
+        if (error.statusCode === 400 || error.statusCode === 403) {
+            return res.status(error.statusCode).json({
+                success: false,
+                message: error.message,
+                ...(error.code && { code: error.code }),
+                ...(error.meta && { meta: error.meta }),
+            });
+        }
         next(error);
     }
 };
+
+
 
 export const getFilteredProducts = async (req, res, next) => {
     try {
@@ -1224,7 +1305,7 @@ export const getProducts = async (req, res, next) => {
                     },
                 }
             ),
-             getSuspendedUserIds(),
+            getSuspendedUserIds(),
         ]);
 
         const filter = {

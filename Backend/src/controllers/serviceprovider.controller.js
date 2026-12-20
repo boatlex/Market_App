@@ -5,6 +5,7 @@ import { ServiceProviderReview } from "../models/serviceProviderReview.model.js"
 import { PromoPayment } from '../models/promoPayment.model.js';
 import { PROMO_DAY_OPTIONS } from '../config/promoPricing.js';
 import { getSuspendedUserIds } from "./admin.controller.js"
+import { assertUserWithinListingLimit } from "../services/promoLimit.service.js";
 
 
 
@@ -47,6 +48,220 @@ export const consumePromoPayment = async ({
         promoPaymentReference,
     };
 };
+
+// export const upsertServiceProviderProfile = async (req, res, next) => {
+//     try {
+//         const userId = req.user._id;
+//         const {
+//             serviceId,
+//             businessName,
+//             category,
+//             serviceType,
+//             description,
+//             rate,
+//             basis,
+//             currency,
+//             phoneNumber,
+//             whatsappNumber,
+//             region,
+//             district,
+//             location,
+//             availabilityStatus,
+//             promoTier,
+//             promoDays,
+//             promoPaymentReference,
+//         } = req.body;
+
+//         const isRateRequiredButMissing = basis !== 'contact for quote' && !rate;
+//         if (
+//             !businessName ||
+//             !category ||
+//             !serviceType ||
+//             !description ||
+//             isRateRequiredButMissing ||
+//             !basis ||
+//             !region ||
+//             !district ||
+//             !location ||
+//             !phoneNumber
+//         ) {
+//             return res.status(400).json({
+//                 success: false,
+//                 message: "Please fill in all mandatory provider fields."
+//             });
+//         }
+
+//         // Validate Paystack Promo Payment before uploading portfolio images to Cloudinary
+//         const normalizedPromoTier =
+//             promoTier && promoTier !== 'none' ? String(promoTier).trim() : 'none';
+//         const parsedPromoDays = Number(promoDays || 0);
+//         let verifiedPromoPayment = null;
+//         let promoUpdateFields = null;
+
+//         if (normalizedPromoTier !== 'none') {
+//             if (!['regular', 'premium'].includes(normalizedPromoTier)) {
+//                 return res.status(400).json({
+//                     success: false,
+//                     message: "Invalid promo tier selected."
+//                 });
+//             }
+
+//             if (promoPaymentReference) {
+//                 if (!PROMO_DAY_OPTIONS.includes(parsedPromoDays)) {
+//                     return res.status(400).json({
+//                         success: false,
+//                         message: "Promo duration must be one of the valid packages (minimum 7 days)."
+//                     });
+//                 }
+
+//                 verifiedPromoPayment = await PromoPayment.findOne({
+//                     reference: String(promoPaymentReference).trim(),
+//                     user: userId,
+//                     listingType: 'service',
+//                     promoTier: normalizedPromoTier,
+//                     promoDays: parsedPromoDays,
+//                     status: 'success',
+//                     isConsumed: false,
+//                 });
+
+//                 if (!verifiedPromoPayment) {
+//                     return res.status(400).json({
+//                         success: false,
+//                         message: "Valid, unused Paystack payment is required for promoted service listings."
+//                     });
+//                 }
+
+//                 promoUpdateFields = {
+//                     promoTier: normalizedPromoTier,
+//                     promoPriority: normalizedPromoTier === 'premium' ? 2 : 1,
+//                     promoDays: parsedPromoDays,
+//                     promoExpiresAt: new Date(Date.now() + parsedPromoDays * 24 * 60 * 60 * 1000),
+//                     promoPaymentReference: verifiedPromoPayment.reference,
+//                 };
+//             } else if (serviceId) {
+//                 // Allow routine service edits when this service already has an active, unexpired promo
+//                 const existingService = await ServiceProvider.findOne({
+//                     _id: serviceId,
+//                     user: userId,
+//                 }).lean();
+
+//                 const hasActiveMatchingPromo =
+//                     existingService &&
+//                     existingService.promoTier === normalizedPromoTier &&
+//                     existingService.promoExpiresAt &&
+//                     new Date(existingService.promoExpiresAt) > new Date();
+
+//                 if (!hasActiveMatchingPromo) {
+//                     return res.status(400).json({
+//                         success: false,
+//                         message: "Paystack payment is required to activate a promoted service listing."
+//                     });
+//                 }
+//             } else {
+//                 return res.status(400).json({
+//                     success: false,
+//                     message: "Paystack payment reference is required for promoted service listings."
+//                 });
+//             }
+//         } else if (promoTier === 'none') {
+//             promoUpdateFields = {
+//                 promoTier: 'none',
+//                 promoPriority: 0,
+//                 promoDays: 0,
+//                 promoExpiresAt: null,
+//                 promoPaymentReference: null,
+//             };
+//         }
+
+//         const updateData = {
+//             user: userId,
+//             businessName,
+//             category: category.trim().toLowerCase(),
+//             serviceType: serviceType.trim().toLowerCase(),
+//             description,
+//             pricing: {
+//                 rate: basis === 'contact for quote' ? 0 : (Number(rate) || 0),
+//                 basis,
+//                 currency: currency || "GHS"
+//             },
+//             phoneNumber,
+//             whatsappNumber: whatsappNumber || undefined,
+//             region,
+//             district,
+//             location,
+//             availabilityStatus: availabilityStatus || "Available",
+//             moderationStatus: "pending",
+//             rejectionReason: "",
+//             reviewedAt: null,
+//             ...(promoUpdateFields || {}),
+//         };
+
+//         const updatePayload = { $set: updateData };
+
+//         if (req.files && req.files.length > 0) {
+//             try {
+//                 const uploadPromises = req.files.map(async (file) => {
+//                     const base64File = `data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
+//                     const uploadResponse = await cloudinary.v2.uploader.upload(base64File, {
+//                         folder: "service_providers_portfolio"
+//                     });
+//                     return uploadResponse.secure_url;
+//                 });
+//                 const uploadedUrls = await Promise.all(uploadPromises);
+//                 updatePayload.$push = { portfolioImages: { $each: uploadedUrls } };
+//             } catch (uploadError) {
+//                 return res.status(400).json({
+//                     success: false,
+//                     message: "Failed to upload portfolio pictures."
+//                 });
+//             }
+//         }
+
+//         let providerProfile;
+
+//         if (serviceId) {
+//             providerProfile = await ServiceProvider.findOneAndUpdate(
+//                 { _id: serviceId, user: userId },
+//                 updatePayload,
+//                 { returnDocument: "after", runValidators: true }
+//             );
+
+//             if (!providerProfile) {
+//                 return res.status(404).json({
+//                     success: false,
+//                     message: "Target service entry not found."
+//                 });
+//             }
+//         } else {
+//             const finalCreationData = {
+//                 ...updateData,
+//                 portfolioImages: updatePayload.$push?.portfolioImages?.$each || []
+//             };
+
+//             providerProfile = await ServiceProvider.create(finalCreationData);
+//         }
+
+//         // Mark Paystack payment reference as consumed once service save succeeds
+//         if (verifiedPromoPayment) {
+//             verifiedPromoPayment.isConsumed = true;
+//             verifiedPromoPayment.consumedListingId = providerProfile._id;
+//             await verifiedPromoPayment.save();
+//         }
+
+//         providerProfile = await providerProfile.populate("user", "firstName lastName profilePicture email");
+
+//         return res.status(200).json({
+//             success: true,
+//             message: serviceId
+//                 ? "Service updated and submitted for admin review!"
+//                 : "New service submitted for admin review before publishing!",
+//             profile: providerProfile
+//         });
+
+//     } catch (error) {
+//         next(error);
+//     }
+// };
 
 export const upsertServiceProviderProfile = async (req, res, next) => {
     try {
@@ -162,7 +377,7 @@ export const upsertServiceProviderProfile = async (req, res, next) => {
                     message: "Paystack payment reference is required for promoted service listings."
                 });
             }
-        } else if (promoTier === 'none') {
+        } else if (promoTier === 'none' && !serviceId) {
             promoUpdateFields = {
                 promoTier: 'none',
                 promoPriority: 0,
@@ -170,6 +385,19 @@ export const upsertServiceProviderProfile = async (req, res, next) => {
                 promoExpiresAt: null,
                 promoPaymentReference: null,
             };
+        }
+
+        // Enforce Free / Regular / Premium service limits when creating a new service
+        // or activating a newly paid promo package (skip on routine edits to existing active promos)
+        if (!serviceId || promoPaymentReference) {
+            await assertUserWithinListingLimit({
+                userId,
+                userRole: req.user?.role,
+                listingType: 'service',
+                promoTier: normalizedPromoTier,
+                promoDays: parsedPromoDays,
+                excludeListingId: serviceId || null,
+            });
         }
 
         const updateData = {
@@ -244,8 +472,10 @@ export const upsertServiceProviderProfile = async (req, res, next) => {
         if (verifiedPromoPayment) {
             verifiedPromoPayment.isConsumed = true;
             verifiedPromoPayment.consumedListingId = providerProfile._id;
+            verifiedPromoPayment.consumedListingModel = "ServiceProvider";
             await verifiedPromoPayment.save();
         }
+
 
         providerProfile = await providerProfile.populate("user", "firstName lastName profilePicture email");
 
@@ -258,6 +488,14 @@ export const upsertServiceProviderProfile = async (req, res, next) => {
         });
 
     } catch (error) {
+        if (error.statusCode === 400 || error.statusCode === 403) {
+            return res.status(error.statusCode).json({
+                success: false,
+                message: error.message,
+                ...(error.code && { code: error.code }),
+                ...(error.meta && { meta: error.meta }),
+            });
+        }
         next(error);
     }
 };
