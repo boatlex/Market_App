@@ -12,7 +12,7 @@ import { useRouter } from 'expo-router';
 import SafeScreen from '../../components/SafeScreen';
 import { useAuth } from '../../contexts/authContext';
 
-const LAST_UPDATED = 'December 18, 2026';
+const LAST_UPDATED = 'December 20, 2026';
 const APP_NAME = 'Didwa'; // Update if using a different official brand name
 const SUPPORT_EMAIL = 'support@ghanamarketplace.com';
 
@@ -189,18 +189,21 @@ const TermsAndCondition = () => {
               text="All job vacancies must represent genuine opportunities compliant with the Ghana Labour Act, 2003 (Act 651), free from unlawful discrimination or deceptive schemes."
             />
           </PolicySection>
-
-          <PolicySection number="6" title="Paid Listings, Promotional Boosts & Sponsored Adverts">
+          <PolicySection number="6" title="Free Posting Limits, Paid Packages & Sponsored Adverts">
             <Paragraph>
-              Browsing and standard listings on {APP_NAME} are generally free. Optional promotional upgrades and sponsored advert campaigns require upfront payment.
+              {APP_NAME} offers free standard posting allowances across eligible categories, alongside paid Regular and Premium promotional packages for higher visibility and expanded posting capacity.
             </Paragraph>
             <BulletItem
-              label="Promotional Boosts & Advert Tiers"
-              text="Users and businesses may purchase visibility boosts (such as Featured or Top-of-Feed placement) or Sponsored Advert Banners—including Regular Feed Adverts and Premium Home Screen Hero Adverts—for selected durations (such as 7, 14, or 30 days)."
+              label="Free Posting Quotas & Paid-Only Categories"
+              text="Free listings are subject to active slot limits per product category or profile type. Once your free allowance is reached—or when posting in paid-only categories such as Enterprise, Cars & SUVs, Buses & MicroBuses, Trucks & Trailers, or Sponsored Adverts—a paid Regular or Premium package (7, 14, or 30 days) is required."
             />
             <BulletItem
-              label="Paystack Payment Processing"
-              text="All promotional boosts and advert campaign fees are processed securely in Ghana Cedis (GHS) via Paystack using Mobile Money (MTN MoMo, Telecel Cash, ATMoney) or bank cards. We do not store your full card details or MoMo PIN."
+              label="Promotional Boosts & Advert Tiers"
+              text="Paid Regular and Premium packages boost sorting placement across Home, Category, and Search feeds, or publish Sponsored Advert Banners for the selected duration (7, 14, or 30 days)."
+            />
+            <BulletItem
+              label="Paystack Payment Processing & Unused Credits"
+              text="All fees are processed securely in Ghana Cedis (GHS) via Paystack using Mobile Money (MTN MoMo, Telecel Cash, ATMoney) or bank cards. If a payment succeeds before your listing is submitted, the paid credit remains saved in your account (under Payment History) to apply to an eligible listing."
             />
             <BulletItem
               label="Advert Links & Creative Standards"
@@ -211,6 +214,7 @@ const TermsAndCondition = () => {
               text="Once a promotional boost or advert banner is activated and published, fees are non-refundable—including if an item sells early, a job closes ahead of schedule, or content is paused/removed for violating our Platform Rules."
             />
           </PolicySection>
+
 
           <PolicySection number="7" title="Prohibited Items & Activities">
             <Paragraph>

@@ -27,6 +27,8 @@ export type AdminTab =
   | 'jobseekers'
   | 'users'
   | 'ads'
+  | 'payment'
+  
 
 const ADMIN_TABS: { key: AdminTab; label: string }[] = [
   { key: 'review', label: 'Review Listings' },
@@ -38,6 +40,7 @@ const ADMIN_TABS: { key: AdminTab; label: string }[] = [
   { key: 'jobseekers', label: 'Job Seekers' },
   { key: 'users', label: 'Users' },
     { key: 'ads', label: 'Ads' },
+    { key: 'payment', label: 'Payments' },
 ];
 
 const REVIEW_TYPE_FILTERS: { label: string; value: ListingModerationType }[] = [
@@ -361,7 +364,9 @@ export default function AdminTabsHeader({
           'Search users by name or email...'
         );
         
+     
         case 'ads':
+      case 'payment':
       default:
         return null;
     }

@@ -31,6 +31,12 @@ export type ProductCondition =
     | 'Used - Fair'
     |FoodConditions;
 
+export type ConsumedListingModelName =
+  | 'Product'
+  | 'Job'
+  | 'ServiceProvider'
+  | 'JobSeekerProfile'
+  | 'AdBanner';
 
 
 export type PopulatedReportTarget =
@@ -754,18 +760,20 @@ export interface FeedbackItem {
     updatedAt: string;
 }
 export interface PromoPaymentRecord {
-    _id: string;
-    user: string;
-    reference: string;
-    listingType: 'product' | 'job' | 'service' | 'seekJob' | 'advert';
-    promoTier: Exclude<PromoTier, 'none'>;
-    promoDays: 7 | 14 | 30;
-    amountGhs: number;
-    status: 'pending' | 'success' | 'failed';
-    isConsumed: boolean;
-    consumedListingId?: string | null;
-    paidAt?: string | null;
-    createdAt: string;
+  _id: string;
+  user: string;
+  reference: string;
+  listingType: 'product' | 'job' | 'service' | 'seekJob' | 'advert';
+  promoTier: Exclude<PromoTier, 'none'>;
+  promoDays: 7 | 14 | 30;
+  amountGhs: number;
+  status: 'pending' | 'success' | 'failed';
+  isConsumed: boolean;
+  consumedListingId?: string | { _id: string; title?: string; name?: string; businessName?: string } | null;
+  consumedListingModel?: ConsumedListingModelName | null;
+  paidAt?: string | null;
+  createdAt: string;
+  updatedAt?: string;
 }
 
 export interface AdBanner {

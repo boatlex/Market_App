@@ -18,6 +18,39 @@ export interface ListingPromoConfig {
   tiers: PromoTierOption[];
 }
 
+
+const normalizeKey = (value?: string) =>
+  String(value || '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+
+export const FREE_PRODUCT_LIMITS_BY_CATEGORY: Record<string, number> = {
+  'electronics': 2,
+  'phones & tablets': 2,
+  'heavy equipment & commercial tools': 2,
+  'property & real estate': 3,
+  'home, furniture & appliances': 5,
+  'fashion & beauty': 5,
+  'health & wellness': 5,
+  'pets & animals': 10,
+  'agriculture': 10,
+  'foods': 10,
+  'agriculture & food': 10,
+  'babies & kids items': 10,
+  'sports, arts & outdoors': 10,
+  'other': Infinity,
+};
+
+export const getFreeProductLimitForCategory = (category?: string): number => {
+  const key = normalizeKey(category);
+  if (!key) return 0;
+  return Object.prototype.hasOwnProperty.call(FREE_PRODUCT_LIMITS_BY_CATEGORY, key)
+    ? FREE_PRODUCT_LIMITS_BY_CATEGORY[key]
+    : 0;
+};
+
+
 export const PAID_ONLY_PRODUCT_CATEGORIES = ['enterprise'] as const;
 
 export const PAID_ONLY_PRODUCT_SUBCATEGORIES = [

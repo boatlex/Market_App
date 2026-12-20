@@ -2,6 +2,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import MenuSectionCard, { MenuItemConfig } from './MenuSectionCard';
+import { useMyPromoHistory } from '../../hooks/useMyPromoHistory';
 
 interface ProfileMenuListProps {
   isAdmin?: boolean;
@@ -9,6 +10,8 @@ interface ProfileMenuListProps {
 
 export default function ProfileMenuList({ isAdmin = false }: ProfileMenuListProps) {
   const router = useRouter();
+  const { data: promoHistoryData } = useMyPromoHistory({ page: 1, limit: 1 });
+  const unusedCreditsCount = promoHistoryData?.summary?.unusedCreditsCount ?? 0;
 
   const marketplaceItems: MenuItemConfig[] = [
     {
@@ -48,6 +51,18 @@ export default function ProfileMenuList({ isAdmin = false }: ProfileMenuListProp
       onPress: () => router.push('/(profile)/my-job-seeker' as any),
     },
     {
+      id: 'payment-history',
+      title: 'Payment History & Credits',
+      subtitle: 'View Paystack promo receipts & unused credits',
+      icon: 'card-outline',
+      iconColor: '#059669',
+      iconBg: '#ECFDF5',
+      ...(unusedCreditsCount > 0 && {
+        badgeText: `${unusedCreditsCount} Credit${unusedCreditsCount > 1 ? 's' : ''}`,
+      }),
+      onPress: () => router.push('/payment-history' as any),
+    },
+    {
       id: 'wishlist',
       title: 'Saved & Wishlist',
       subtitle: 'View bookmarked products, services & jobs',
@@ -65,30 +80,40 @@ export default function ProfileMenuList({ isAdmin = false }: ProfileMenuListProp
       iconBg: '#F3F4F6',
       onPress: () => router.push('/(profile)/my-reports' as any),
     },
+    {
+      id: 'promo-pricing',
+      title: 'Promo Packages & Limits',
+      subtitle: 'Compare 7, 14 & 30-day rates and free category slots',
+      icon: 'rocket-outline',
+      iconColor: '#D97706',
+      iconBg: '#FFFBEB',
+      onPress: () => router.push('/promo-pricing' as any),
+    },
+
   ];
 
   const adminItems: MenuItemConfig[] = isAdmin
     ? [
-        {
-          id: 'admin-console',
-          title: 'Admin Console',
-          subtitle: 'Moderate reports, feedback, listings & users',
-          icon: 'shield-checkmark-outline',
-          iconColor: '#2563EB',
-          iconBg: '#EFF6FF',
-          badgeText: 'Admin',
-          onPress: () => router.push('/admin' as any),
-        },
-        {
-          id: 'regional-stats',
-          title: 'Regional & District Insights',
-          subtitle: 'View marketplace metrics across Ghana',
-          icon: 'bar-chart-outline',
-          iconColor: '#059669',
-          iconBg: '#ECFDF5',
-          onPress: () => router.push('/admin/regional-stats' as any),
-        },
-      ]
+      {
+        id: 'admin-console',
+        title: 'Admin Console',
+        subtitle: 'Moderate reports, feedback, listings & users',
+        icon: 'shield-checkmark-outline',
+        iconColor: '#2563EB',
+        iconBg: '#EFF6FF',
+        badgeText: 'Admin',
+        onPress: () => router.push('/admin' as any),
+      },
+      {
+        id: 'regional-stats',
+        title: 'Regional & District Insights',
+        subtitle: 'View marketplace metrics across Ghana',
+        icon: 'bar-chart-outline',
+        iconColor: '#059669',
+        iconBg: '#ECFDF5',
+        onPress: () => router.push('/admin/regional-stats' as any),
+      },
+    ]
     : [];
 
   const supportItems: MenuItemConfig[] = [

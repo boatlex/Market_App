@@ -17,7 +17,7 @@ import AdminTabsHeader, { AdminTab } from '../../components/admin/AdminTabsHeade
 import AdminOverviewChart from '../../components/admin/AdminOverviewChart';
 
 import { useAdminAds } from '../../hooks/useAds';
-import { AdminCreateAdForm, AdminAdCard} from '../../components/admin/AdminAdBannerManager';
+import { AdminCreateAdForm, AdminAdCard } from '../../components/admin/AdminAdBannerManager';
 import {
     useAdminStats,
     useAdminUsers,
@@ -45,6 +45,14 @@ import AdminJobCard from '../../components/admin/AdminJobCard';
 import AdminJobSeekerCard from '../../components/admin/AdminJobSeekerCard';
 import AdminUserCard from '../../components/admin/AdminUserCard';
 import RefreshButton from '../../components/admin/RefreshButton';
+import {
+    AdminPromoPaymentsHeader,
+    PaymentStatusFilter,
+    PaymentTypeFilter
+} from '../../components/admin/AdminPromoPaymentHeader';
+import { useAdminPromoHistory } from '../../hooks/useAdminPromoHistory';
+import { AdminPromoPaymentCard } from '../../components/admin/AdminPromoPaymentCard';
+
 
 export default function AdminScreen() {
     const { user, isInitializing: isAuthLoading } = useAuth();
@@ -79,6 +87,12 @@ export default function AdminScreen() {
 
     const [seekerPage, setSeekerPage] = useState(1);
     const [seekerSearch, setSeekerSearch] = useState('');
+
+    const [paymentPage, setPaymentPage] = useState(1);
+    const [paymentSearch, setPaymentSearch] = useState('');
+    const [paymentStatus, setPaymentStatus] = useState<PaymentStatusFilter>('all');
+    const [paymentType, setPaymentType] = useState<PaymentTypeFilter>('all');
+
 
     const [userPage, setUserPage] = useState(1);
     const [userSearch, setUserSearch] = useState('');
@@ -235,6 +249,18 @@ export default function AdminScreen() {
         deletingAdId,
     } = useAdminAds(activeTab === 'ads');
 
+    const {
+        data: promoHistoryData,
+        isLoading: isLoadingPayments,
+        refetch: refetchPayments,
+    } = useAdminPromoHistory({
+        page: paymentPage,
+        limit: 10,
+        status: paymentStatus,
+        listingType: paymentType,
+        search: paymentSearch,
+        enabled: activeTab === 'payment',
+    });
 
     // 3. Auth & Role Guard
     if (isAuthLoading) {
@@ -273,7 +299,9 @@ export default function AdminScreen() {
                 activeTab === 'jobs' ? refetchJobs() : Promise.resolve(),
                 activeTab === 'jobseekers' ? refetchJobSeekers() : Promise.resolve(),
                 activeTab === 'users' ? refetchUsers() : Promise.resolve(),
-                activeTab === 'ads' ? refetchAds() : Promise.resolve(), // <-- Add this
+                activeTab === 'ads' ? refetchAds() : Promise.resolve(),
+                activeTab === 'payment' ? refetchPayments() : Promise.resolve(),
+
             ]);
         } finally {
             setIsRefreshing(false);
@@ -370,6 +398,19 @@ export default function AdminScreen() {
                     setPage: () => { },
                     emptyMessage: 'No advertisements created yet.',
                 };
+
+            case 'payment':
+                return {
+                    data: promoHistoryData?.payments || [],
+                    isLoading: isLoadingPayments,
+                    pagination: promoHistoryData?.pagination,
+                    page: paymentPage,
+                    setPage: setPaymentPage,
+                    emptyMessage: paymentSearch
+                        ? 'No matching payment records found.'
+                        : 'No promo payments recorded yet.',
+                };
+
         }
     };
 
@@ -472,6 +513,10 @@ export default function AdminScreen() {
                             isDeleting={isDeletingAd && deletingAdId === item._id}
                         />
                     );
+
+                case 'payment':
+                    return <AdminPromoPaymentCard payment={item} />;
+
 
                 default:
                     return null;
@@ -651,6 +696,28 @@ export default function AdminScreen() {
                                     />
                                 </View>
                             )}
+
+                            {activeTab === 'payment' && (
+                                <AdminPromoPaymentsHeader
+                                    summary={promoHistoryData?.summary}
+                                    search={paymentSearch}
+                                    onChangeSearch={(text) => {
+                                        setPaymentSearch(text);
+                                        setPaymentPage(1);
+                                    }}
+                                    status={paymentStatus}
+                                    onChangeStatus={(nextStatus) => {
+                                        setPaymentStatus(nextStatus);
+                                        setPaymentPage(1);
+                                    }}
+                                    listingType={paymentType}
+                                    onChangeListingType={(nextType) => {
+                                        setPaymentType(nextType);
+                                        setPaymentPage(1);
+                                    }}
+                                />
+                            )}
+
                         </View>
                     }
                     ListFooterComponent={renderListFooter}

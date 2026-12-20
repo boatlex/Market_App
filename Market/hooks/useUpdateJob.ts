@@ -159,7 +159,11 @@ export const useUpdateJob = () => {
             queryClient.invalidateQueries({ queryKey: ["jobs", variables._id] });
             queryClient.invalidateQueries({ queryKey: ["jobs", "my-posted-jobs"] });
             queryClient.invalidateQueries({ queryKey: ["my-all-ads"] });
+            queryClient.invalidateQueries({ queryKey: ["promo-quota"] });
+            queryClient.invalidateQueries({ queryKey: ["unconsumed-promo"] });
+            queryClient.invalidateQueries({ queryKey: ["my-promo-history"] });
         },
+
     });
 
     return {

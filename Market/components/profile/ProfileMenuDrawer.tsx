@@ -11,6 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Href, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BASE_MENU_ITEMS, ProfileGridItem } from './ProfileMenuGrid';
+import { useMyPromoHistory } from '../../hooks/useMyPromoHistory';
 
 interface ProfileMenuDrawerProps {
   visible: boolean;
@@ -28,8 +29,10 @@ export default function ProfileMenuDrawer({
   side = 'right',
 }: ProfileMenuDrawerProps) {
   const router = useRouter();
+  const { data: promoHistoryData } = useMyPromoHistory({ page: 1, limit: 1 });
+  const unusedCreditsCount = promoHistoryData?.summary?.unusedCreditsCount ?? 0;
 
-   const allItems: ProfileGridItem[] = [
+  const allItems: ProfileGridItem[] = [
     ...BASE_MENU_ITEMS,
     {
       id: 13,
@@ -57,7 +60,6 @@ export default function ProfileMenuDrawer({
         ]
       : []),
   ];
-
 
   const handleNavigate = (action: Href) => {
     onClose();
@@ -99,6 +101,7 @@ export default function ProfileMenuDrawer({
           >
             {allItems.map((item) => {
               const isNotificationItem = item.id === 1;
+              const isPaymentsItem = item.id === 6;
 
               return (
                 <TouchableOpacity
@@ -115,7 +118,7 @@ export default function ProfileMenuDrawer({
                   </View>
 
                   <Text
-                    className="text-xs font-semibold text-gray-900 mr-1.5"
+                    className="text-xs font-semibold text-gray-900 mr-1.5 flex-1"
                     numberOfLines={1}
                   >
                     {item.title}
@@ -125,6 +128,14 @@ export default function ProfileMenuDrawer({
                     <View className="bg-red-500 min-w-[18px] h-[18px] rounded-full items-center justify-center px-1 mr-1">
                       <Text className="text-white text-[10px] font-bold">
                         {unreadCount}
+                      </Text>
+                    </View>
+                  )}
+
+                  {isPaymentsItem && unusedCreditsCount > 0 && (
+                    <View className="bg-amber-500 min-w-[18px] h-[18px] rounded-full items-center justify-center px-1 mr-1">
+                      <Text className="text-white text-[10px] font-bold">
+                        {unusedCreditsCount}
                       </Text>
                     </View>
                   )}

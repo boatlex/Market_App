@@ -9,7 +9,7 @@ import {
     ScrollView,
     Keyboard,
 } from 'react-native';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { useUpsertJobSeekerProfile } from '../../hooks/useUpsertJobSeekerProfile';
 import { SeekJobFormFields } from './SeekJobFormFields';
@@ -17,7 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { FlatListPickerModal } from '../FlatListPickerModal';
 import { useAuth } from '../../contexts/authContext';
 import { usePromoSelection } from '../../hooks/usePromoSelection';
-import { usePaystackPromo } from '../../hooks/usePaystackPromo';
+import { usePaystackPromo, usePromoQuota, useUnconsumedPromo } from '../../hooks/usePaystackPromo';
 import { ListingPromoSelector } from '../promo/ListingPromoSelecter';
 import {
     GHANA_DISTRICTS_BY_REGION,
@@ -68,15 +68,32 @@ const SeekJobForm = ({
     pickResume,
     removeResume,
 }: SeekJobFormProps) => {
+        const isEditing = Boolean(editingJob);
     const router = useRouter();
     const { user } = useAuth();
     const { mutateAsync, isPending } = useUpsertJobSeekerProfile();
 
-    const promo = usePromoSelection('seekJob');
+    const { data: promoQuota } = usePromoQuota({
+        listingType: 'seekJob',
+        excludeListingId: editingJob?._id || '',
+        enabled: showModal,
+    });
+
+    const canPostWithoutPaying = useMemo(
+        () => !promoQuota?.none?.isLimitReached,
+        [promoQuota?.none?.isLimitReached]
+    );
+
+    const promo = usePromoSelection('seekJob', canPostWithoutPaying);
     const { payForPromo, isProcessing, checkoutUrl, verifyAndComplete, closeCheckout } =
         usePaystackPromo((reference) => {
             promo.markPromoPaid(reference);
         });
+
+    const { data: unconsumedData } = useUnconsumedPromo(
+        'seekJob',
+        showModal && !promo.isPromoPaid
+    );
 
 
     const [educationList, setEducationList] = useState<EducationItem[]>([]);
@@ -169,6 +186,25 @@ const SeekJobForm = ({
         }
     }, [editingJob]);
 
+    // Unconsumed Promo credit cash
+    // Restore paid, unconsumed 'seekJob' promo credit if app closed before submitting
+    useEffect(() => {
+        const credit = unconsumedData?.latestCredit;
+        if (credit && !promo.isPromoPaid) {
+            promo.hydratePromo({
+                promoTier: credit.promoTier,
+                promoDays: credit.promoDays,
+                isPromoPaid: true,
+                paymentReference: credit.reference,
+            });
+            showNotice(
+                'Unused Promo Credit Found',
+                `We restored your paid ${credit.promoDays}-day ${credit.promoTier.toUpperCase()} promo (GHS ${credit.amountGhs}). Complete your profile details to publish.`
+            );
+        }
+    }, [unconsumedData?.latestCredit?.reference, promo.isPromoPaid]);
+
+
     const resetForm = () => {
         setFormData({
             professionalHeadline: '',
@@ -252,6 +288,7 @@ const SeekJobForm = ({
                 email: user?.email || '',
                 amountGhs: promo.totalPromoCost,
                 listingType: 'seekJob',
+                ...(editingJob?._id && { excludeListingId: editingJob._id }),
                 promoTier: promo.selectedPromo.id,
                 promoDays: promo.promoDays,
             },
@@ -260,6 +297,7 @@ const SeekJobForm = ({
             }
         );
     };
+
 
     const handleSubmit = async () => {
         if (!formData.professionalHeadline.trim()) {
@@ -469,7 +507,7 @@ const SeekJobForm = ({
                         )}
                     </TouchableOpacity>
                 </View>
-                    {/*  Terms and Condition*/}
+                {/*  Terms and Condition*/}
                 <View className="mt-3 px-1">
                     <Text className="text-xs text-gray-500 text-center pb-6 leading-relaxed">
                         By clicking on Publis Profil, you accept the {' '}

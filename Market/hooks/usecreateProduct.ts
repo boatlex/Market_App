@@ -277,6 +277,10 @@ export const useCreateProduct = () => {
                 queryClient.invalidateQueries({ queryKey: ["products"] }),
                 queryClient.invalidateQueries({ queryKey: ["products", "my-listings"] }),
                 queryClient.invalidateQueries({ queryKey: ["my-all-ads"] }),
+                queryClient.invalidateQueries({ queryKey: ['promo-quota'] }),
+                queryClient.invalidateQueries({ queryKey: ['unconsumed-promo'] }),
+                queryClient.invalidateQueries({ queryKey: ["my-promo-history"] }),
+
             ]);
         },
     });

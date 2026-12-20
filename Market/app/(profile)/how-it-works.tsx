@@ -171,8 +171,7 @@ const HowItWorksScreen = () => {
                   </Text>
                 </View>
               </View>
-
-            {/* Direct Action Button */}
+              {/* Direct Action Button */}
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={() => router.push(currentGuide.ctaRoute as unknown as Href)}
@@ -188,6 +187,28 @@ const HowItWorksScreen = () => {
                 </Text>
               </TouchableOpacity>
             </View>
+
+            {/* Promo Packages & Category Limits Card */}
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => router.push('/promo-pricing' as Href)}
+              className="mt-5 bg-gray-900 p-5 rounded-2xl border border-gray-800 flex-row items-center justify-between shadow-sm"
+            >
+              <View className="flex-row items-center flex-1 pr-3">
+                <View className="w-11 h-11 rounded-2xl bg-amber-400/20 items-center justify-center mr-3.5">
+                  <Ionicons name="rocket-outline" size={22} color="#FBBF24" />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-white font-extrabold text-sm">
+                    Promos & Free Category Limits
+                  </Text>
+                  <Text className="text-gray-300 text-xs mt-0.5 leading-4">
+                    Compare 7, 14 & 30-day Regular & Premium rates and free category slots.
+                  </Text>
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color="#FBBF24" />
+            </TouchableOpacity>
           </View>
         </ScrollView>
 
