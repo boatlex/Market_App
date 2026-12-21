@@ -23,9 +23,9 @@ const STATUS_BADGES: Record<string, { bg: string; text: string; label: string }>
 
 const TYPE_INFO: Record<string, { label: string; route: string }> = {
   product: { label: 'Product Promo', route: '/sell' },
-  job: { label: 'Job Vacancy Promo', route: '/create-job' },
-  service: { label: 'Service Profile Promo', route: '/create-service' },
-  seekJob: { label: 'Job Seeker Promo', route: '/seek-job' },
+  job: { label: 'Job Vacancy Promo', route: '/post-jobs' },
+  service: { label: 'Service Profile Promo', route: '/post-service' },
+  seekJob: { label: 'Job Seeker Promo', route: '/apply-for-job' },
   advert: { label: 'Advert Banner', route: '/admin' },
 };
 
@@ -254,7 +254,7 @@ export default function UserPaymentHistoryScreen() {
                   <Text className="text-xs text-gray-500 mt-3">Loading receipts...</Text>
                 </View>
               ) : (
-                               <View className="py-16 items-center bg-white rounded-3xl border border-gray-100">
+                   <View className="py-16 items-center bg-white rounded-3xl border border-gray-100">
                   <Ionicons name="receipt-outline" size={36} color="#9CA3AF" />
                   <Text className="text-sm text-gray-500 mt-2">
                     No promo payments found

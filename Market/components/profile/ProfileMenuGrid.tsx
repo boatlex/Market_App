@@ -18,11 +18,12 @@ export const BASE_MENU_ITEMS: ProfileGridItem[] = [
   { id: 3, icon: 'people-outline', title: 'Followers', color: '#F59E0B', action: '/(profile)/followers' as Href },
   { id: 4, icon: 'bulb-outline', title: 'How It Works', color: '#8B5CF6', action: '/(profile)/how-it-works' as unknown as Href },
   { id: 5, icon: 'megaphone-outline', title: 'My Ads', color: '#3B82F6', action: '/(profile)/my-adds' as Href },
-  { id: 6, icon: 'card-outline', title: 'Payments', color: '#059669', action: '/(profile)/payment-history' as Href },
+  { id: 6, icon: 'card-outline', title: 'Payments', color: '#059669', action: '/payment-history' as Href },
   { id: 7, icon: 'help-circle-outline', title: 'FAQ', color: '#3B82F6', action: '/(profile)/faq' as Href },
   { id: 8, icon: 'game-controller-outline', title: 'Play Game', color: '#3B82F6', action: '/(profile)/game-center' as Href },
   { id: 9, icon: 'document-text-outline', title: 'My Applications', color: '#3B82F6', action: '/(profile)/my-job-applications' as Href },
   { id: 10, icon: 'flag-outline', title: 'My Reports', color: '#EF4444', action: '/(profile)/my-reports' as Href },
+  { id: 14, icon: 'rocket-outline', title: 'Promos & Pricing', color: '#D97706', action: '/promo-pricing' as Href },
 ];
 
 interface ProfileMenuGridProps {

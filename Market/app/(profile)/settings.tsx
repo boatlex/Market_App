@@ -6,15 +6,65 @@ import {
   ScrollView,
   ActivityIndicator,
   Platform,
+  Linking,
 } from 'react-native';
 import React, { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
 import SafeScreen from '../../components/SafeScreen';
 import { useAuth } from '../../contexts/authContext';
-import { useRouter } from 'expo-router';
+import { useRouter, Href } from 'expo-router';
 import { useDeleteAccount } from '../../hooks/useDeleteAccount';
 import useNotifications from '../../hooks/useNotifications';
 import ProfileMenuDrawer from '../../components/profile/ProfileMenuDrawer';
+
+const SUPPORT_EMAIL = 'support@ghanamarketplace.com';
+const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
+
+interface SettingsLinkItem {
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  route?: Href;
+  url?: string;
+}
+
+const ABOUT_AND_LEGAL_LINKS: SettingsLinkItem[] = [
+  {
+    label: 'About Didwa',
+    icon: 'information-circle-outline',
+    route: '/about-us' as Href,
+  },
+  {
+    label: 'Send Feedback',
+    icon: 'chatbox-ellipses-outline',
+    route: '/(profile)/feedback' as Href,
+  },
+  {
+    label: 'Contact Support',
+    icon: 'mail-outline',
+    url: `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Didwa App Support')}`,
+  },
+  {
+    label: 'Seller & Boost Pricing',
+    icon: 'pricetag-outline',
+    route: '/billing-policy' as Href,
+  },
+  {
+    label: 'Terms & Conditions',
+    icon: 'document-text-outline',
+    route: '/terms-and-condition' as Href,
+  },
+  {
+    label: 'Privacy Policy',
+    icon: 'shield-outline',
+    route: '/privacy-policy' as Href,
+  },
+  {
+    label: 'Copyright & Cookie Policies',
+    icon: 'reader-outline',
+    route: '/copyright-policy' as Href,
+  },
+];
 
 const SettingsScreen = () => {
   const { user, logout } = useAuth();
@@ -56,6 +106,26 @@ const SettingsScreen = () => {
     ]);
   };
 
+  const handleLinkPress = async (item: SettingsLinkItem) => {
+    if (item.url) {
+      try {
+        const supported = await Linking.canOpenURL(item.url);
+        if (supported) {
+          await Linking.openURL(item.url);
+        } else {
+          Alert.alert('Contact Support', `Email us at ${SUPPORT_EMAIL}`);
+        }
+      } catch {
+        Alert.alert('Contact Support', `Email us at ${SUPPORT_EMAIL}`);
+      }
+      return;
+    }
+
+    if (item.route) {
+      router.push(item.route);
+    }
+  };
+
   return (
     <SafeScreen>
       <View
@@ -63,34 +133,34 @@ const SettingsScreen = () => {
         style={Platform.OS === 'web' ? { height: '100vh' as any } : undefined}
       >
         {/* Full-Width Top Bar with Centered Desktop Content */}
-        <View className="w-full bg-white border-b border-gray-100">
-          <View className="w-full max-w-2xl self-center px-5 pt-12 md:pt-4 pb-4 flex-row items-center justify-between">
-            <View className="flex-row items-center flex-1 pr-3">
-              <TouchableOpacity
-                onPress={handleSafeBack}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                className="mr-3 p-1"
-              >
-                <Ionicons name="arrow-back" size={24} color="#111827" />
-              </TouchableOpacity>
-              <Text className="text-xl font-bold text-gray-900" numberOfLines={1}>
-                Settings
-              </Text>
-            </View>
-
+        {/* Full-Width Header (Spans Extreme Left & Right on Laptop/Desktop) */}
+        <View className="flex-row w-full pt-3 md:pt-5 pb-3.5 px-4 md:px-8 items-center justify-between border-b border-gray-100 bg-white">
+          <View className="flex-row items-center flex-1 pr-3">
             <TouchableOpacity
-              onPress={() => setIsMenuOpen(true)}
-              activeOpacity={0.75}
-              style={{ width: 42, height: 42 }}
-              className="bg-gray-900 rounded-xl items-center justify-center relative"
+              onPress={handleSafeBack}
+              activeOpacity={0.7}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              className="w-9 h-9 rounded-full bg-gray-100 items-center justify-center mr-3"
             >
-              <Ionicons name="menu" size={24} color="#FFFFFF" />
-              {unreadCount > 0 && (
-                <View className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-red-500 border border-white" />
-              )}
+              <Ionicons name="arrow-back" size={20} color="#111827" />
             </TouchableOpacity>
+            <Text className="text-xl font-extrabold text-gray-900" numberOfLines={1}>
+              Settings
+            </Text>
           </View>
+
+          <TouchableOpacity
+            onPress={() => setIsMenuOpen(true)}
+            activeOpacity={0.8}
+            className="w-9 h-9 rounded-full bg-gray-700 items-center justify-center relative"
+          >
+            <Ionicons name="menu-outline" size={20} color="#ffffff" />
+            {unreadCount > 0 && (
+              <View className="w-2.5 h-2.5 rounded-full bg-red-500 absolute top-1.5 right-1.5" />
+            )}
+          </TouchableOpacity>
         </View>
+
 
         {/* Full-Width ScrollView so Desktop Scrollbar Sits on Right Edge */}
         <ScrollView
@@ -106,9 +176,13 @@ const SettingsScreen = () => {
           {/* Centered Settings Column */}
           <View className="w-full max-w-2xl self-center">
             {/* General Settings Card */}
-            <View className="bg-white mx-4 rounded-3xl p-2 shadow-sm mb-8">
+            <Text className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2 ml-6">
+              Account & Preferences
+            </Text>
+            <View className="bg-white mx-4 rounded-3xl p-2 shadow-sm mb-6">
               <TouchableOpacity
                 className="flex-row items-center justify-between p-4 border-b border-gray-100"
+                activeOpacity={0.7}
                 onPress={() => router.push('/(profile)/account-settings')}
               >
                 <View className="flex-row items-center gap-3">
@@ -122,6 +196,7 @@ const SettingsScreen = () => {
 
               <TouchableOpacity
                 className="flex-row items-center justify-between p-4 border-b border-gray-100"
+                activeOpacity={0.7}
                 onPress={() => router.push('/(profile)/notifications')}
               >
                 <View className="flex-row items-center gap-3">
@@ -146,6 +221,36 @@ const SettingsScreen = () => {
                 </View>
                 <Ionicons name="chevron-forward" size={20} color="#000" />
               </TouchableOpacity>
+            </View>
+
+            {/* About, Support & Legal Card */}
+            <Text className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2 ml-6">
+              About & Legal
+            </Text>
+            <View className="bg-white mx-4 rounded-3xl p-2 shadow-sm mb-8">
+              {ABOUT_AND_LEGAL_LINKS.map((item, index) => (
+                <TouchableOpacity
+                  key={item.label}
+                  className={`flex-row items-center justify-between p-4 ${index !== ABOUT_AND_LEGAL_LINKS.length - 1
+                      ? 'border-b border-gray-100'
+                      : ''
+                    }`}
+                  activeOpacity={0.7}
+                  onPress={() => handleLinkPress(item)}
+                >
+                  <View className="flex-row items-center gap-3">
+                    <Ionicons name={item.icon} size={22} color="#4B5563" />
+                    <Text className="text-base font-medium text-black">
+                      {item.label}
+                    </Text>
+                  </View>
+                  <Ionicons
+                    name={item.url ? 'open-outline' : 'chevron-forward'}
+                    size={18}
+                    color="#000"
+                  />
+                </TouchableOpacity>
+              ))}
             </View>
 
             {/* Sign Out Button */}
@@ -195,7 +300,7 @@ const SettingsScreen = () => {
             </View>
 
             <Text className="mt-2 mx-6 text-xs text-gray-500 text-center">
-              Version 1.0.0
+              Didwa Ghana Marketplace • Version {APP_VERSION}
             </Text>
           </View>
         </ScrollView>
@@ -214,3 +319,4 @@ const SettingsScreen = () => {
 };
 
 export default SettingsScreen;
+

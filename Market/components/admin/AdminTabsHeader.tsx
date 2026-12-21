@@ -17,6 +17,7 @@ import {
   DashboardStatsResponse,
 } from '../../types';
 
+// 1. Add 'advert' to AdminTab
 export type AdminTab =
   | 'review'
   | 'reports'
@@ -28,8 +29,9 @@ export type AdminTab =
   | 'users'
   | 'ads'
   | 'payment'
-  
+  | 'advert';
 
+// 2. Add the Advert Payments tab button
 const ADMIN_TABS: { key: AdminTab; label: string }[] = [
   { key: 'review', label: 'Review Listings' },
   { key: 'reports', label: 'Reports' },
@@ -39,9 +41,11 @@ const ADMIN_TABS: { key: AdminTab; label: string }[] = [
   { key: 'jobs', label: 'Jobs' },
   { key: 'jobseekers', label: 'Job Seekers' },
   { key: 'users', label: 'Users' },
-    { key: 'ads', label: 'Ads' },
-    { key: 'payment', label: 'Payments' },
+  { key: 'ads', label: 'Ads' },
+  { key: 'payment', label: 'Payments' },
+  { key: 'advert', label: 'Advert Payments' },
 ];
+
 
 const REVIEW_TYPE_FILTERS: { label: string; value: ListingModerationType }[] = [
   { label: 'Products', value: 'product' },
@@ -181,16 +185,14 @@ export default function AdminTabsHeader({
                   <TouchableOpacity
                     key={opt.value}
                     onPress={() => onChangeReviewType(opt.value)}
-                    className={`px-3.5 py-1.5 rounded-xl border ${
-                      isSelected
+                    className={`px-3.5 py-1.5 rounded-xl border ${isSelected
                         ? 'bg-gray-900 border-gray-900'
                         : 'bg-white border-gray-200'
-                    }`}
+                      }`}
                   >
                     <Text
-                      className={`text-xs font-semibold ${
-                        isSelected ? 'text-white' : 'text-gray-700'
-                      }`}
+                      className={`text-xs font-semibold ${isSelected ? 'text-white' : 'text-gray-700'
+                        }`}
                     >
                       {opt.label}
                     </Text>
@@ -211,16 +213,14 @@ export default function AdminTabsHeader({
                   <TouchableOpacity
                     key={opt.value}
                     onPress={() => onChangeReviewStatus(opt.value)}
-                    className={`px-3.5 py-1.5 rounded-full border ${
-                      isSelected
+                    className={`px-3.5 py-1.5 rounded-full border ${isSelected
                         ? 'bg-blue-600 border-blue-600'
                         : 'bg-white border-gray-200'
-                    }`}
+                      }`}
                   >
                     <Text
-                      className={`text-xs font-semibold ${
-                        isSelected ? 'text-white' : 'text-gray-700'
-                      }`}
+                      className={`text-xs font-semibold ${isSelected ? 'text-white' : 'text-gray-700'
+                        }`}
                     >
                       {opt.label}
                     </Text>
@@ -245,16 +245,14 @@ export default function AdminTabsHeader({
                 <TouchableOpacity
                   key={filter.label}
                   onPress={() => onChangeReportStatus(filter.value)}
-                  className={`px-3.5 py-1.5 rounded-full border ${
-                    isSelected
+                  className={`px-3.5 py-1.5 rounded-full border ${isSelected
                       ? 'bg-blue-600 border-blue-600'
                       : 'bg-white border-gray-200'
-                  }`}
+                    }`}
                 >
                   <Text
-                    className={`text-xs font-semibold ${
-                      isSelected ? 'text-white' : 'text-gray-700'
-                    }`}
+                    className={`text-xs font-semibold ${isSelected ? 'text-white' : 'text-gray-700'
+                      }`}
                   >
                     {filter.label}
                   </Text>
@@ -278,16 +276,14 @@ export default function AdminTabsHeader({
                 <TouchableOpacity
                   key={filter.label}
                   onPress={() => onChangeFeedbackStatus(filter.value)}
-                  className={`px-3.5 py-1.5 rounded-full border ${
-                    isSelected
+                  className={`px-3.5 py-1.5 rounded-full border ${isSelected
                       ? 'bg-blue-600 border-blue-600'
                       : 'bg-white border-gray-200'
-                  }`}
+                    }`}
                 >
                   <Text
-                    className={`text-xs font-semibold ${
-                      isSelected ? 'text-white' : 'text-gray-700'
-                    }`}
+                    className={`text-xs font-semibold ${isSelected ? 'text-white' : 'text-gray-700'
+                      }`}
                   >
                     {filter.label}
                   </Text>
@@ -319,20 +315,18 @@ export default function AdminTabsHeader({
                 { label: 'Unverified', value: 'false' as const },
               ].map((opt) => {
                 const isSelected = providerVerified === opt.value;
-                              return (
+                return (
                   <TouchableOpacity
                     key={opt.label}
                     onPress={() => onChangeProviderVerified(opt.value)}
-                    className={`px-3.5 py-1.5 rounded-full border ${
-                      isSelected
+                    className={`px-3.5 py-1.5 rounded-full border ${isSelected
                         ? 'bg-blue-600 border-blue-600'
                         : 'bg-white border-gray-200'
-                    }`}
+                      }`}
                   >
                     <Text
-                      className={`text-xs font-semibold ${
-                        isSelected ? 'text-white' : 'text-gray-700'
-                      }`}
+                      className={`text-xs font-semibold ${isSelected ? 'text-white' : 'text-gray-700'
+                        }`}
                     >
                       {opt.label}
                     </Text>
@@ -363,12 +357,14 @@ export default function AdminTabsHeader({
           onChangeUserSearch,
           'Search users by name or email...'
         );
-        
-     
-        case 'ads':
+
+
+      case 'ads':
       case 'payment':
+      case 'advert':
       default:
         return null;
+
     }
   };
 
@@ -384,7 +380,7 @@ export default function AdminTabsHeader({
         </Text>
       </View>
 
-         {/* Overview Stats Strip */}
+      {/* Overview Stats Strip */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={Platform.OS === 'web'}
@@ -457,7 +453,7 @@ export default function AdminTabsHeader({
       {/* Navigation Tabs */}
       <ScrollView
         horizontal
-        showsHorizontalScrollIndicator={Platform.OS==='web'}
+        showsHorizontalScrollIndicator={Platform.OS === 'web'}
         className="mb-3"
         contentContainerStyle={{ gap: 8 }}
       >
@@ -467,16 +463,14 @@ export default function AdminTabsHeader({
             <TouchableOpacity
               key={tab.key}
               onPress={() => onSelectTab(tab.key)}
-              className={`px-4 py-2 rounded-full border ${
-                isActive
+              className={`px-4 py-2 rounded-full border ${isActive
                   ? 'bg-blue-600 border-blue-600'
                   : 'bg-white border-gray-200'
-              }`}
+                }`}
             >
               <Text
-                className={`text-xs font-semibold ${
-                  isActive ? 'text-white' : 'text-gray-700'
-                }`}
+                className={`text-xs font-semibold ${isActive ? 'text-white' : 'text-gray-700'
+                  }`}
               >
                 {tab.label}
               </Text>

@@ -93,6 +93,9 @@ export default function AdminScreen() {
     const [paymentStatus, setPaymentStatus] = useState<PaymentStatusFilter>('all');
     const [paymentType, setPaymentType] = useState<PaymentTypeFilter>('all');
 
+    const [advertPaymentPage, setAdvertPaymentPage] = useState(1);
+    const [advertPaymentSearch, setAdvertPaymentSearch] = useState('');
+    const [advertPaymentStatus, setAdvertPaymentStatus] = useState<PaymentStatusFilter>('all');
 
     const [userPage, setUserPage] = useState(1);
     const [userSearch, setUserSearch] = useState('');
@@ -262,6 +265,19 @@ export default function AdminScreen() {
         enabled: activeTab === 'payment',
     });
 
+    const {
+        data: advertHistoryData,
+        isLoading: isLoadingAdvertPayments,
+        refetch: refetchAdverts, // Matches your handleRefresh call!
+    } = useAdminPromoHistory({
+        page: advertPaymentPage,
+        limit: 10,
+        status: advertPaymentStatus,
+        listingType: 'advert',
+        search: advertPaymentSearch,
+        enabled: activeTab === 'advert',
+    });
+
     // 3. Auth & Role Guard
     if (isAuthLoading) {
         return (
@@ -301,6 +317,7 @@ export default function AdminScreen() {
                 activeTab === 'users' ? refetchUsers() : Promise.resolve(),
                 activeTab === 'ads' ? refetchAds() : Promise.resolve(),
                 activeTab === 'payment' ? refetchPayments() : Promise.resolve(),
+                activeTab === 'advert' ? refetchAdverts() : Promise.resolve(),
 
             ]);
         } finally {
@@ -411,6 +428,20 @@ export default function AdminScreen() {
                         : 'No promo payments recorded yet.',
                 };
 
+
+            case 'advert':
+                return {
+                    data: advertHistoryData?.payments || [],
+                    isLoading: isLoadingAdvertPayments,
+                    pagination: advertHistoryData?.pagination,
+                    page: advertPaymentPage,
+                    setPage: setAdvertPaymentPage,
+                    emptyMessage: advertPaymentSearch
+                        ? 'No matching advert payment records found.'
+                        : 'No advert payments recorded yet.',
+                };
+
+
         }
     };
 
@@ -517,6 +548,9 @@ export default function AdminScreen() {
                 case 'payment':
                     return <AdminPromoPaymentCard payment={item} />;
 
+                // Inside renderItem switch(activeTab):
+                case 'advert':
+                    return <AdminPromoPaymentCard payment={item} />;
 
                 default:
                     return null;
@@ -717,6 +751,25 @@ export default function AdminScreen() {
                                     }}
                                 />
                             )}
+
+                            {activeTab === 'advert' && (
+                                <AdminPromoPaymentsHeader
+                                    summary={advertHistoryData?.summary}
+                                    search={advertPaymentSearch}
+                                    onChangeSearch={(text) => {
+                                        setAdvertPaymentSearch(text);
+                                        setAdvertPaymentPage(1);
+                                    }}
+                                    status={advertPaymentStatus}
+                                    onChangeStatus={(nextStatus) => {
+                                        setAdvertPaymentStatus(nextStatus);
+                                        setAdvertPaymentPage(1);
+                                    }}
+                                    listingType="advert"
+                                    onChangeListingType={() => { }}
+                                />
+                            )}
+
 
                         </View>
                     }

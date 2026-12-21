@@ -76,6 +76,8 @@ export default function RegionalStatsScreen() {
 
   const { data, isLoading, isError, refetch } = useAdminRegionalStats();
 
+   const webInputReset = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : undefined
+   
   const { rawRegions, summaryData } = useMemo(() => {
     const payload = (data as any)?.data ?? data;
     if (!payload) {
@@ -120,6 +122,8 @@ export default function RegionalStatsScreen() {
     const jobsArr = Array.isArray(payload.jobsByRegion) ? payload.jobsByRegion : [];
     const usersArr = Array.isArray(payload.usersByRegion) ? payload.usersByRegion : [];
 
+
+
     productsArr.forEach((entry: any) => {
       const reg = getOrCreateRegion(entry._id);
       const count = Number(entry.count ?? 0);
@@ -153,36 +157,36 @@ export default function RegionalStatsScreen() {
       total: reg.products + reg.services + reg.jobs + reg.jobSeekers,
     }));
 
-    const summary = merged.reduce(
+       const summary = merged.reduce(
       (acc, r) => {
         acc.totalRegions += 1;
-        acc.totalProducts += r.products;
+        acc.totalDistricts += Array.isArray(r.districts) ? r.districts.length : 0;
+        acc.products += r.products;
         acc.availableProducts += r.availableProducts;
-        acc.totalServices += r.services;
+        acc.services += r.services;
         acc.availableServices += r.availableServices;
-        acc.totalJobs += r.jobs;
+        acc.jobs += r.jobs;
         acc.openJobs += r.openJobs;
-        acc.totalJobSeekers += r.jobSeekers;
+        acc.jobSeekers += r.jobSeekers;
         acc.activeJobSeekers += r.activeJobSeekers;
-        acc.totalActivity += r.total;
+        acc.total += r.total;
         return acc;
       },
       {
         totalRegions: 0,
         totalDistricts: 0,
-        totalProducts: 0,
+        total: 0,
+        products: 0,
         availableProducts: 0,
-        totalServices: 0,
+        services: 0,
         availableServices: 0,
-        totalJobs: 0,
+        jobs: 0,
         openJobs: 0,
-        totalJobSeekers: 0,
+        jobSeekers: 0,
         activeJobSeekers: 0,
-        totalActivity: 0,
       }
     );
-
-    return { rawRegions: merged, summaryData: summary };
+   return { rawRegions: merged, summaryData: summary };
   }, [data]);
 
   const filteredRegions = useMemo(() => {
@@ -213,9 +217,43 @@ export default function RegionalStatsScreen() {
         }
 
         const regionMatches = (region.region ?? '').toLowerCase().includes(q);
-        const matchingDistricts = sortedDistricts.filter((d) =>
-          (d.district ?? '').toLowerCase().includes(q)
-        );
+
+        const matchingDistricts = sortedDistricts
+          .map((d: any) => {
+            const districtMatches = (d.district ?? '').toLowerCase().includes(q);
+            const allLocations = Array.isArray(d.locations) ? d.locations : [];
+
+            const matchingLocations = allLocations.filter((loc: any) => {
+              const locMatches = (loc.location ?? '').toLowerCase().includes(q);
+              const subOrItemMatches = Array.isArray(loc.subcategories)
+                ? loc.subcategories.some((sub: any) => {
+                    const subNameMatches = (sub.name ?? '').toLowerCase().includes(q);
+                    const itemNameMatches = Array.isArray(sub.items)
+                      ? sub.items.some((it: any) =>
+                          (it.name ?? '').toLowerCase().includes(q)
+                        )
+                      : false;
+                    return subNameMatches || itemNameMatches;
+                  })
+                : false;
+
+              return locMatches || subOrItemMatches;
+            });
+
+            if (districtMatches) {
+              return d;
+            }
+
+            if (matchingLocations.length > 0) {
+              return {
+                ...d,
+                locations: matchingLocations,
+              };
+            }
+
+            return null;
+          })
+          .filter(Boolean);
 
         if (regionMatches) {
           if (activeOnly && getMetricValue(region, 'total', true) === 0) {
@@ -243,6 +281,7 @@ export default function RegionalStatsScreen() {
           getMetricValue(a, sortBy, activeOnly)
       );
   }, [rawRegions, search, sortBy, activeOnly]);
+
 
   if (isAuthLoading) {
     return (
@@ -304,9 +343,10 @@ export default function RegionalStatsScreen() {
       </View>
 
       {/* National Summary Banner */}
-      {data?.summary && (
-        <RegionalSummaryCard summary={data.summary} activeOnly={activeOnly} />
+      {summaryData && (
+        <RegionalSummaryCard summary={summaryData} activeOnly={activeOnly} />
       )}
+
 
       {/* Collapsible Regional Chart */}
       {filteredRegions.length > 0 && (
@@ -350,8 +390,9 @@ export default function RegionalStatsScreen() {
         <TextInput
           value={search}
           onChangeText={setSearch}
-          placeholder="Search region or district (e.g. Greater Accra, Kumasi)..."
+          placeholder="Search region, district, community, category, or item..."
           placeholderTextColor="#9CA3AF"
+           style={webInputReset}
           autoCorrect={false}
           className="flex-1 ml-2.5 text-sm text-gray-900"
         />
@@ -486,7 +527,9 @@ export default function RegionalStatsScreen() {
               <View className="w-full max-w-2xl self-center px-4">
                 <RegionStatCard
                   region={item}
-                  isExpanded={Boolean(expandedRegions[item.region])}
+                  isExpanded={
+                    search.trim().length > 0 || Boolean(expandedRegions[item.region])
+                  }
                   activeOnly={activeOnly}
                   onToggle={() => toggleRegion(item.region)}
                 />
