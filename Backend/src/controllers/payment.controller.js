@@ -425,6 +425,130 @@ export const getUnconsumedPromoPayments = async (req, res) => {
   }
 };
 // GET /api/payments/admin/promo-history?page=1&limit=20&status=success&listingType=product&search=PROMO_
+// export const adminGetPromoPayments = async (req, res) => {
+//   try {
+//     if (req.user?.role !== 'admin') {
+//       return res.status(403).json({ success: false, message: 'Admin access required.' });
+//     }
+
+//     const {
+//       page = 1,
+//       limit = 20,
+//       status,
+//       listingType,
+//       promoTier,
+//       isConsumed,
+//       search,
+//     } = req.query;
+
+//     const parsedPage = Math.max(1, Number(page) || 1);
+//     const parsedLimit = Math.min(100, Math.max(1, Number(limit) || 20));
+//     const skip = (parsedPage - 1) * parsedLimit;
+
+//     const filter = {};
+
+//     if (status && ['pending', 'success', 'failed'].includes(String(status))) {
+//       filter.status = String(status);
+//     }
+
+//     if (
+//       listingType &&
+//       ['product', 'job', 'service', 'seekJob', 'advert'].includes(String(listingType))
+//     ) {
+//       filter.listingType = String(listingType);
+//     }
+
+//     if (promoTier && ['regular', 'premium'].includes(String(promoTier))) {
+//       filter.promoTier = String(promoTier);
+//     }
+
+//     if (isConsumed === 'true' || isConsumed === 'false') {
+//       filter.isConsumed = isConsumed === 'true';
+//     }
+
+//     if (search && String(search).trim()) {
+//       const term = String(search).trim();
+//       const regex = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+
+//       // Find matching users by name or email so admins can search by customer too
+//       const matchingUsers = await User.find({
+//         $or: [{ firstName: regex }, { lastName: regex }, { email: regex }],
+//       })
+//         .select('_id')
+//         .lean();
+
+//       const userIds = matchingUsers.map((u) => u._id);
+
+//       filter.$or = [
+//         { reference: regex },
+//         ...(userIds.length > 0 ? [{ user: { $in: userIds } }] : []),
+//       ];
+//     }
+
+//     const [payments, totalCount, summaryAgg] = await Promise.all([
+//       PromoPayment.find(filter)
+//         .populate('user', 'firstName lastName email phoneNumber profilePicture')
+//         .populate('consumedListingId', 'name title businessName professionalHeadline images jobImage imageUrl')
+//         .sort({ createdAt: -1 })
+//         .skip(skip)
+//         .limit(parsedLimit)
+//         .lean(),
+//       PromoPayment.countDocuments(filter),
+//       PromoPayment.aggregate([
+//         {
+//           $group: {
+//             _id: null,
+//             totalRevenueGhs: {
+//               $sum: { $cond: [{ $eq: ['$status', 'success'] }, '$amountGhs', 0] },
+//             },
+//             successfulCount: {
+//               $sum: { $cond: [{ $eq: ['$status', 'success'] }, 1, 0] },
+//             },
+//             pendingCount: {
+//               $sum: { $cond: [{ $eq: ['$status', 'pending'] }, 1, 0] },
+//             },
+//             unconsumedPaidCount: {
+//               $sum: {
+//                 $cond: [
+//                   { $and: [{ $eq: ['$status', 'success'] }, { $eq: ['$isConsumed', false] }] },
+//                   1,
+//                   0,
+//                 ],
+//               },
+//             },
+//           },
+//         },
+//       ]),
+//     ]);
+
+//     const summary = summaryAgg[0] || {
+//       totalRevenueGhs: 0,
+//       successfulCount: 0,
+//       pendingCount: 0,
+//       unconsumedPaidCount: 0,
+//     };
+
+//     return res.status(200).json({
+//       success: true,
+//       payments,
+//       summary,
+//       pagination: {
+//         page: parsedPage,
+//         limit: parsedLimit,
+//         totalCount,
+//         totalPages: Math.ceil(totalCount / parsedLimit) || 1,
+//       },
+//     });
+//   } catch (error) {
+//     console.error('Admin promo payment history error:', error);
+//     return res.status(500).json({
+//       success: false,
+//       message: 'Failed to load promo payment history.',
+//     });
+//   }
+// };
+
+// GET /api/payments/admin/promo-history?page=1&limit=20&status=success&listingType=advert&search=PROMO_
 export const adminGetPromoPayments = async (req, res) => {
   try {
     if (req.user?.role !== 'admin') {
@@ -446,6 +570,7 @@ export const adminGetPromoPayments = async (req, res) => {
     const skip = (parsedPage - 1) * parsedLimit;
 
     const filter = {};
+    const summaryMatch = {};
 
     if (status && ['pending', 'success', 'failed'].includes(String(status))) {
       filter.status = String(status);
@@ -456,10 +581,12 @@ export const adminGetPromoPayments = async (req, res) => {
       ['product', 'job', 'service', 'seekJob', 'advert'].includes(String(listingType))
     ) {
       filter.listingType = String(listingType);
+      summaryMatch.listingType = String(listingType); // Scope KPI summary to selected listingType (e.g. 'advert')
     }
 
     if (promoTier && ['regular', 'premium'].includes(String(promoTier))) {
       filter.promoTier = String(promoTier);
+      summaryMatch.promoTier = String(promoTier);
     }
 
     if (isConsumed === 'true' || isConsumed === 'false') {
@@ -470,7 +597,6 @@ export const adminGetPromoPayments = async (req, res) => {
       const term = String(search).trim();
       const regex = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
 
-      // Find matching users by name or email so admins can search by customer too
       const matchingUsers = await User.find({
         $or: [{ firstName: regex }, { lastName: regex }, { email: regex }],
       })
@@ -488,13 +614,17 @@ export const adminGetPromoPayments = async (req, res) => {
     const [payments, totalCount, summaryAgg] = await Promise.all([
       PromoPayment.find(filter)
         .populate('user', 'firstName lastName email phoneNumber profilePicture')
-        .populate('consumedListingId', 'name title businessName professionalHeadline images jobImage imageUrl')
+        .populate(
+          'consumedListingId',
+          'name title businessName professionalHeadline images jobImage imageUrl isActive clicks expiresAt'
+        )
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(parsedLimit)
         .lean(),
       PromoPayment.countDocuments(filter),
       PromoPayment.aggregate([
+        ...(Object.keys(summaryMatch).length > 0 ? [{ $match: summaryMatch }] : []),
         {
           $group: {
             _id: null,
@@ -521,6 +651,7 @@ export const adminGetPromoPayments = async (req, res) => {
       ]),
     ]);
 
+    const totalPages = Math.ceil(totalCount / parsedLimit) || 1;
     const summary = summaryAgg[0] || {
       totalRevenueGhs: 0,
       successfulCount: 0,
@@ -533,10 +664,13 @@ export const adminGetPromoPayments = async (req, res) => {
       payments,
       summary,
       pagination: {
+        currentPage: parsedPage,
         page: parsedPage,
         limit: parsedLimit,
+        totalItems: totalCount,
         totalCount,
-        totalPages: Math.ceil(totalCount / parsedLimit) || 1,
+        totalPages,
+        hasNextPage: parsedPage < totalPages,
       },
     });
   } catch (error) {
@@ -547,6 +681,7 @@ export const adminGetPromoPayments = async (req, res) => {
     });
   }
 };
+
 // GET /api/payments/promo/my-history?page=1&limit=15&status=all&listingType=all
 export const getMyPromoPayments = async (req, res) => {
   try {

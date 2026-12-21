@@ -12,7 +12,7 @@ import { Feedback } from "../models/feedback.model.js";
 
 // Returns an array of ObjectIds for all currently suspended users
 export const getSuspendedUserIds = async () => {
-  return User.distinct("_id", { isSuspended: true });
+    return User.distinct("_id", { isSuspended: true });
 };
 const deleteCloudinaryAssets = async (urls = []) => {
     const validUrls = urls.filter((url) => typeof url === "string" && url.includes("/upload/"));
@@ -125,45 +125,370 @@ export const getDashboardStats = async (req, res, next) => {
 };
 
 
+// Helper to safely extract location/community from common schema fields (location, town, community, address)
+const buildLocationGroupStage = (subcategoryExpr, extraFields = {}) => ({
+    $group: {
+        _id: {
+            region: {
+                $cond: [
+                    { $eq: [{ $trim: { input: { $ifNull: ["$region", ""] } } }, ""] },
+                    "Unspecified",
+                    { $trim: { input: "$region" } },
+                ],
+            },
+            district: {
+                $cond: [
+                    { $eq: [{ $trim: { input: { $ifNull: ["$district", ""] } } }, ""] },
+                    "Unspecified",
+                    { $trim: { input: "$district" } },
+                ],
+            },
+            location: {
+                $cond: [
+                    { $eq: [{ $trim: { input: { $ifNull: ["$location", ""] } } }, ""] },
+                    "Unspecified",
+                    { $trim: { input: "$location" } },
+                ],
+            },
+            subcategory: {
+                $let: {
+                    vars: {
+                        rawSub: { $trim: { input: { $ifNull: [subcategoryExpr, ""] } } },
+                    },
+                    in: {
+                        $cond: [{ $eq: ["$$rawSub", ""] }, "General", "$$rawSub"],
+                    },
+                },
+            },
+        },
+        count: { $sum: 1 },
+        ...extraFields,
+    },
+});
+
 export const getRegionalStats = async (req, res, next) => {
     try {
-        const [usersByRegion, productsByRegion, providersByRegion, jobsByRegion] = await Promise.all([
-            User.aggregate([
-                { $match: { role: { $ne: "admin" }, region: { $exists: true, $ne: "" } } },
-                { $group: { _id: "$region", count: { $sum: 1 } } },
-                { $sort: { count: -1 } },
-            ]),
+
+        const [productAgg, providerAgg, jobAgg, seekerAgg] = await Promise.all([
+            // 1. Products -> uses `productType` (+ `subSubCategory` when present), `isAvailable` & `name`
             Product.aggregate([
                 { $match: { region: { $exists: true, $ne: "" } } },
-                { $group: { _id: "$region", count: { $sum: 1 } } },
-                { $sort: { count: -1 } },
+                buildLocationGroupStage(
+                    {
+                        $cond: [
+                            {
+                                $gt: [
+                                    { $strLenCP: { $trim: { input: { $ifNull: ["$subSubCategory", ""] } } } },
+                                    0,
+                                ],
+                            },
+                            {
+                                $concat: [
+                                    { $ifNull: ["$productType", "$category"] },
+                                    " • ",
+                                    { $trim: { input: "$subSubCategory" } },
+                                ],
+                            },
+                            { $ifNull: ["$productType", "$category"] },
+                        ],
+                    },
+                    {
+                        availableCount: {
+                            $sum: { $cond: [{ $eq: ["$isAvailable", true] }, 1, 0] },
+                        },
+                        sampleNames: { $push: "$name" },
+                    }
+                ),
             ]),
+
+            // 2. Service Providers -> uses `serviceType` (falls back to `category`), `availabilityStatus` & `businessName`
             ServiceProvider.aggregate([
                 { $match: { region: { $exists: true, $ne: "" } } },
-                { $group: { _id: "$region", count: { $sum: 1 } } },
-                { $sort: { count: -1 } },
+                buildLocationGroupStage(
+                    { $ifNull: ["$serviceType", "$category"] },
+                    {
+                        availableCount: {
+                            $sum: {
+                                $cond: [{ $eq: ["$availabilityStatus", "Available"] }, 1, 0],
+                            },
+                        },
+                        sampleNames: { $push: "$businessName" },
+                    }
+                ),
             ]),
+
+            // 3. Jobs -> uses `category`, `isOpen` & `title`
             Job.aggregate([
                 { $match: { region: { $exists: true, $ne: "" } } },
-                { $group: { _id: "$region", count: { $sum: 1 } } },
-                { $sort: { count: -1 } },
+                buildLocationGroupStage("$category", {
+                    openCount: {
+                        $sum: { $cond: [{ $eq: ["$isOpen", true] }, 1, 0] },
+                    },
+                    sampleNames: { $push: "$title" },
+                }),
+            ]),
+
+            // 4. Job Seekers -> uses `category` (falls back to `professionalHeadline`), `isSearchingForJob` & `professionalHeadline`
+            JobSeekerProfile.aggregate([
+                { $match: { region: { $exists: true, $ne: "" } } },
+                buildLocationGroupStage(
+                    { $ifNull: ["$category", { $ifNull: ["$professionalHeadline", "Job Seeker"] }] },
+                    {
+                        activeCount: {
+                            $sum: { $cond: [{ $eq: ["$isSearchingForJob", true] }, 1, 0] },
+                        },
+                        sampleNames: { $push: "$professionalHeadline" },
+                    }
+                ),
             ]),
         ]);
 
+        const regionMap = new Map();
+
+        const createMetrics = () => ({
+            total: 0,
+            products: 0,
+            availableProducts: 0,
+            services: 0,
+            availableServices: 0,
+            jobs: 0,
+            openJobs: 0,
+            jobSeekers: 0,
+            activeJobSeekers: 0,
+        });
+
+        const getOrCreateNodes = (regionName, districtName, locationName) => {
+            if (!regionMap.has(regionName)) {
+                regionMap.set(regionName, {
+                    region: regionName,
+                    ...createMetrics(),
+                    _nameCounts: {
+                        products: new Map(),
+                        services: new Map(),
+                        jobs: new Map(),
+                        jobSeekers: new Map(),
+                    },
+                    _districtsMap: new Map(),
+                });
+            }
+            const regNode = regionMap.get(regionName);
+
+            if (!regNode._districtsMap.has(districtName)) {
+                regNode._districtsMap.set(districtName, {
+                    district: districtName,
+                    ...createMetrics(),
+                    _locationsMap: new Map(),
+                });
+            }
+            const distNode = regNode._districtsMap.get(districtName);
+
+            if (!distNode._locationsMap.has(locationName)) {
+                distNode._locationsMap.set(locationName, {
+                    location: locationName,
+                    ...createMetrics(),
+                    _subcategoriesMap: new Map(),
+                });
+            }
+            const locNode = distNode._locationsMap.get(locationName);
+
+            return { regNode, distNode, locNode };
+        };
+
+        const applyCounts = (rows, totalKey, activeKey, sourceActiveField, typeLabel) => {
+            for (const row of rows) {
+                const { region, district, location, subcategory } = row._id;
+                const count = Number(row.count || 0);
+                const activeCount = Number(row[sourceActiveField] ?? count);
+
+                const { regNode, distNode, locNode } = getOrCreateNodes(
+                    region,
+                    district,
+                    location
+                );
+
+                for (const target of [regNode, distNode, locNode]) {
+                    target[totalKey] += count;
+                    target[activeKey] += activeCount;
+                    target.total += count;
+                }
+
+                // Collect top specific item names per region for MetricBadge
+                if (Array.isArray(row.sampleNames) && regNode._nameCounts[totalKey]) {
+                    const nameMap = regNode._nameCounts[totalKey];
+                    for (const rawName of row.sampleNames) {
+                        const cleanName = String(rawName || "").trim();
+                        if (!cleanName) continue;
+                        nameMap.set(cleanName, (nameMap.get(cleanName) || 0) + 1);
+                    }
+                }
+
+                const subName = subcategory || "General";
+                const subKey = `${typeLabel}:${subName.toLowerCase()}`;
+                if (!locNode._subcategoriesMap.has(subKey)) {
+                    locNode._subcategoriesMap.set(subKey, {
+                        name: subName,
+                        type: typeLabel, // 'product' | 'service' | 'job' | 'seekJob'
+                        total: 0,
+                        activeCount: 0,
+                        _itemCounts: new Map(),
+                    });
+                }
+                const subEntry = locNode._subcategoriesMap.get(subKey);
+                subEntry.total += count;
+                subEntry.activeCount += activeCount;
+
+                // Collect specific product/service/job/seeker names per community subcategory
+                if (Array.isArray(row.sampleNames)) {
+                    for (const rawName of row.sampleNames) {
+                        const cleanName = String(rawName || "").trim();
+                        if (!cleanName) continue;
+                        subEntry._itemCounts.set(
+                            cleanName,
+                            (subEntry._itemCounts.get(cleanName) || 0) + 1
+                        );
+                    }
+                }
+            }
+        };
+
+        applyCounts(productAgg, "products", "availableProducts", "availableCount", "product");
+        applyCounts(providerAgg, "services", "availableServices", "availableCount", "service");
+        applyCounts(jobAgg, "jobs", "openJobs", "openCount", "job");
+        applyCounts(seekerAgg, "jobSeekers", "activeJobSeekers", "activeCount", "seekJob");
+
+        const getTopItems = (map, limit = 3) =>
+            Array.from(map.entries())
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, limit)
+                .map(([name, count]) => ({ name, count }));
+
+        let totalDistricts = 0;
+        let totalLocations = 0;
+
+        const regions = Array.from(regionMap.values())
+            .map(({ _districtsMap, _nameCounts, ...reg }) => {
+                const districts = Array.from(_districtsMap.values())
+                    .map(({ _locationsMap, ...dist }) => {
+                        const locations = Array.from(_locationsMap.values())
+                            .map(({ _subcategoriesMap, ...loc }) => ({
+                                ...loc,
+                                subcategories: Array.from(_subcategoriesMap.values())
+                                    .map(({ _itemCounts, ...sub }) => ({
+                                        ...sub,
+                                        items: getTopItems(_itemCounts, 10),
+                                    }))
+                                    .sort((a, b) => b.total - a.total),
+                            }))
+                            .sort((a, b) => b.total - a.total);
+
+                        totalLocations += locations.filter(
+                            (l) => l.location !== "Unspecified"
+                        ).length;
+
+                        return {
+                            ...dist,
+                            locations,
+                        };
+                    })
+                    .sort((a, b) => b.total - a.total);
+
+                totalDistricts += districts.filter(
+                    (d) => d.district !== "Unspecified"
+                ).length;
+
+                return {
+                    ...reg,
+                    topProducts: getTopItems(_nameCounts.products),
+                    topServices: getTopItems(_nameCounts.services),
+                    topJobs: getTopItems(_nameCounts.jobs),
+                    topSeekers: getTopItems(_nameCounts.jobSeekers),
+                    districts,
+                };
+            })
+            .sort((a, b) => b.total - a.total);
+
+        const summary = regions.reduce(
+            (acc, r) => {
+                acc.totalRegions += 1;
+                acc.products += r.products;
+                acc.availableProducts += r.availableProducts;
+                acc.services += r.services;
+                acc.availableServices += r.availableServices;
+                acc.jobs += r.jobs;
+                acc.openJobs += r.openJobs;
+                acc.jobSeekers += r.jobSeekers;
+                acc.activeJobSeekers += r.activeJobSeekers;
+                acc.total += r.total;
+                return acc;
+            },
+            {
+                totalRegions: 0,
+                totalDistricts,
+                totalLocations,
+                total: 0,
+                products: 0,
+                availableProducts: 0,
+                services: 0,
+                availableServices: 0,
+                jobs: 0,
+                openJobs: 0,
+                jobSeekers: 0,
+                activeJobSeekers: 0,
+            }
+        );
+
         return res.status(200).json({
             success: true,
-            regionalStats: {
-                usersByRegion,
-                productsByRegion,
-                providersByRegion,
-                jobsByRegion,
-            },
+            summary,
+            regions,
         });
     } catch (error) {
         console.error("Error Fetching Regional Stats:", error);
         next(error);
     }
+
 };
+
+
+// export const getRegionalStats = async (req, res, next) => {
+//     try {
+//         const [usersByRegion, productsByRegion, providersByRegion, jobsByRegion] = await Promise.all([
+//             User.aggregate([
+//                 { $match: { role: { $ne: "admin" }, region: { $exists: true, $ne: "" } } },
+//                 { $group: { _id: "$region", count: { $sum: 1 } } },
+//                 { $sort: { count: -1 } },
+//             ]),
+//             Product.aggregate([
+//                 { $match: { region: { $exists: true, $ne: "" } } },
+//                 { $group: { _id: "$region", count: { $sum: 1 } } },
+//                 { $sort: { count: -1 } },
+//             ]),
+//             ServiceProvider.aggregate([
+//                 { $match: { region: { $exists: true, $ne: "" } } },
+//                 { $group: { _id: "$region", count: { $sum: 1 } } },
+//                 { $sort: { count: -1 } },
+//             ]),
+//             Job.aggregate([
+//                 { $match: { region: { $exists: true, $ne: "" } } },
+//                 { $group: { _id: "$region", count: { $sum: 1 } } },
+//                 { $sort: { count: -1 } },
+//             ]),
+//         ]);
+
+//         return res.status(200).json({
+//             success: true,
+//             regionalStats: {
+//                 usersByRegion,
+//                 productsByRegion,
+//                 providersByRegion,
+//                 jobsByRegion,
+//             },
+//         });
+//     } catch (error) {
+//         console.error("Error Fetching Regional Stats:", error);
+//         next(error);
+//     }
+// };
 
 // ==========================================
 // 2. PRE-PUBLISH LISTING REVIEW (4 MODELS)
@@ -311,7 +636,7 @@ export const getAllUsers = async (req, res, next) => {
             User.countDocuments(query),
         ]);
 
-      return res.status(200).json({
+        return res.status(200).json({
             success: true,
             users,
             pagination: buildPagination(totalUsers, page, limit),
@@ -389,11 +714,11 @@ export const adminDeleteUser = async (req, res, next) => {
             Comment.deleteMany({ $or: [{ user: id }, { product: { $in: productIds } }] }),
             ...(provider
                 ? [
-                      ServiceProviderReview.deleteMany({
-                          $or: [{ provider: provider._id }, { user: id }],
-                      }),
-                      ServiceProvider.findByIdAndDelete(provider._id),
-                  ]
+                    ServiceProviderReview.deleteMany({
+                        $or: [{ provider: provider._id }, { user: id }],
+                    }),
+                    ServiceProvider.findByIdAndDelete(provider._id),
+                ]
                 : [ServiceProviderReview.deleteMany({ user: id })]),
             Job.deleteMany({ employer: id }),
             JobSeekerProfile.deleteMany({ user: id }),
@@ -657,7 +982,7 @@ export const getAllJobs = async (req, res, next) => {
         const search = req.query.search?.trim() || "";
         const skip = (page - 1) * limit;
 
-     query = { moderationStatus: "approved" }
+        query = { moderationStatus: "approved" }
         if (search) {
             query.$or = [
                 { title: { $regex: search, $options: "i" } },
@@ -820,7 +1145,7 @@ export const updateFeedbackStatus = async (req, res, next) => {
         const item = await Feedback.findByIdAndUpdate(
             id,
             { status },
-            {returnDocument: 'after', runValidators: true }
+            { returnDocument: 'after', runValidators: true }
         ).populate("user", "firstName lastName email");
 
         if (!item) {
