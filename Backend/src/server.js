@@ -5,6 +5,7 @@ import { clerkMiddleware } from '@clerk/express';
 import { ENV } from "./config/env.js";
 import { connectDB } from "./config/db.js";
 import { initializeSocket } from "./socket/socket.js"; 
+import { startDeletedMessagesCleanupJob } from "./jobs/cleanupDeletedMessages.js";
 
 import userRoutes from "./routes/user.routes.js";
 import authRoutes from "./routes/auth.routes.js";
@@ -88,6 +89,7 @@ app.use((err, req, res, next) => {
 const connectServer = async () => {
   try {
     await connectDB();
+    startDeletedMessagesCleanupJob();
     // CRITICAL: Always listen on httpServer so WebSockets work natively on Sevalla
     httpServer.listen(PORT, () => console.log(`🚀 Server + WebSockets running on port: ${PORT}`));
   } catch (error) {
@@ -98,6 +100,3 @@ const connectServer = async () => {
 connectServer();
 
 export default app;
-
-
-

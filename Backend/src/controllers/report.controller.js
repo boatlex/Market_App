@@ -2,6 +2,39 @@ import mongoose from "mongoose";
 import { Report } from "../models/report.model.js";
 import cloudinary from "cloudinary";
 
+const resolveReportedUserId = async (targetType, targetId) => {
+  if (targetType === "User") return targetId;
+
+  try {
+    const TargetModel = mongoose.model(targetType);
+    const doc = await TargetModel.findById(targetId)
+      .select(
+        "seller sellerId user userId provider providerId owner ownerId author authorId employer employerId"
+      )
+      .lean();
+
+    if (!doc) return null;
+
+    return (
+      doc.seller ||
+      doc.sellerId ||
+      doc.user ||
+      doc.userId ||
+      doc.provider ||
+      doc.providerId ||
+      doc.owner ||
+      doc.ownerId ||
+      doc.author ||
+      doc.authorId ||
+      doc.employer ||
+      doc.employerId ||
+      null
+    );
+  } catch {
+    return null;
+  }
+};
+
 export const createReport = async (req, res, next) => {
   try {
     const reporterId = req.user._id;
@@ -17,6 +50,15 @@ export const createReport = async (req, res, next) => {
 
     if (targetType === "User" && targetId.toString() === reporterId.toString()) {
       return res.status(400).json({ success: false, message: "You cannot report your own account." });
+    }
+
+    const reportedUserId = await resolveReportedUserId(targetType, targetId);
+
+    if (reportedUserId && String(reportedUserId) === String(reporterId)) {
+      return res.status(400).json({
+        success: false,
+        message: "You cannot report your own content.",
+      });
     }
 
     const existingReport = await Report.findOne({
@@ -58,6 +100,7 @@ export const createReport = async (req, res, next) => {
       reporterId,
       targetType,
       targetId,
+      reportedUserId,
       reason,
       description,
       audioUrl: uploadedAudioUrl,
@@ -73,6 +116,78 @@ export const createReport = async (req, res, next) => {
     next(error);
   }
 };
+
+// export const createReport = async (req, res, next) => {
+//   try {
+//     const reporterId = req.user._id;
+//     const { targetType, targetId, reason, description, audioDuration } = req.body;
+
+//     if (!targetType || !targetId || !reason) {
+//       return res.status(400).json({ success: false, message: "Missing required fields." });
+//     }
+
+//     if (!mongoose.Types.ObjectId.isValid(targetId)) {
+//       return res.status(400).json({ success: false, message: "Invalid target ID." });
+//     }
+
+//     if (targetType === "User" && targetId.toString() === reporterId.toString()) {
+//       return res.status(400).json({ success: false, message: "You cannot report your own account." });
+//     }
+
+//     const existingReport = await Report.findOne({
+//       reporterId,
+//       targetType,
+//       targetId,
+//       status: "pending",
+//     });
+
+//     if (existingReport) {
+//       return res.status(409).json({
+//         success: false,
+//         message: "You already have a pending report for this item.",
+//       });
+//     }
+
+//     // Upload optional voice note attachment to Cloudinary
+//     let uploadedAudioUrl = null;
+//     if (req.file) {
+//       try {
+//         const base64File = `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`;
+
+//         const uploadResponse = await cloudinary.v2.uploader.upload(base64File, {
+//           folder: "marketplace_report_attachments",
+//           resource_type: "video",
+//         });
+
+//         uploadedAudioUrl = uploadResponse.secure_url;
+//       } catch (uploadError) {
+//         console.error("Cloudinary Report Audio Upload Error:", uploadError.message);
+//         return res.status(500).json({
+//           success: false,
+//           message: "Failed to process voice note attachment upload.",
+//         });
+//       }
+//     }
+
+//     const newReport = await Report.create({
+//       reporterId,
+//       targetType,
+//       targetId,
+//       reason,
+//       description,
+//       audioUrl: uploadedAudioUrl,
+//       audioDuration: uploadedAudioUrl ? Number(audioDuration) || 0 : 0,
+//     });
+
+//     return res.status(201).json({
+//       success: true,
+//       message: "Report submitted successfully. Our team will review it.",
+//       report: newReport,
+//     });
+//   } catch (error) {
+//     next(error);
+//   }
+// };
 
 // 4. USER: Fetch current user's submitted reports
 export const getMyReports = async (req, res, next) => {

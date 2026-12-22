@@ -13,7 +13,7 @@ const signToken = (userId, role) =>
   jwt.sign({ userId, role }, ENV.JWT_SECRET, { expiresIn: '7d' });
 
 const generateAndEmailOTP = async (user) => {
-  const new_otp = generate(4, {
+  const new_otp = generate(6, {
     upperCaseAlphabets: false,
     lowerCaseAlphabets: false,
     specialChars: false,

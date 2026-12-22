@@ -2,31 +2,37 @@ import mongoose from "mongoose";
 
 const reportSchema = new mongoose.Schema(
   {
-    reporterId: { 
-      type: mongoose.Schema.Types.ObjectId, 
-      ref: "User", 
+    reporterId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
       required: true,
-      index: true 
+      index: true,
     },
-    targetType: { 
-      type: String, 
-      enum: ["Product", "User", "Comment", "Service", "Job", "JobSeeker"], 
-      required: true 
-    },
-    targetId: { 
-      type: mongoose.Schema.Types.ObjectId, 
+    targetType: {
+      type: String,
+      enum: ["Product", "User", "Comment", "Service", "Job", "JobSeeker"],
       required: true,
-      refPath: "targetType" 
     },
-    reason: { 
-      type: String, 
-      enum: ["scam", "inappropriate_content", "fake_item", "harassment", "other"], 
-      required: true 
+    targetId: {
+      type: mongoose.Schema.Types.ObjectId,
+      required: true,
+      refPath: "targetType",
     },
-    description: { 
-      type: String, 
+    reportedUserId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+      index: true,
+    },
+    reason: {
+      type: String,
+      enum: ["scam", "inappropriate_content", "fake_item", "harassment", "other"],
+      required: true,
+    },
+    description: {
+      type: String,
       trim: true,
-      maxLength: 500 
+      maxLength: 500,
     },
     audioUrl: {
       type: String,
@@ -37,11 +43,11 @@ const reportSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
-    status: { 
-      type: String, 
-      enum: ["pending", "under_review", "resolved", "dismissed"], 
+    status: {
+      type: String,
+      enum: ["pending", "under_review", "resolved", "dismissed"],
       default: "pending",
-      index: true
+      index: true,
     },
   },
   { timestamps: true }
