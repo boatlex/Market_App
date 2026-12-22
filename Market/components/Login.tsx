@@ -7,16 +7,13 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
-  Linking,
   Keyboard,
 } from 'react-native';
 import React, { useState, useRef } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../contexts/authContext';
-
-const SUPPORT_WHATSAPP = '233XXXXXXXXX'; // Replace with your support number in 233 format (no +)
-const SUPPORT_EMAIL = 'support@ghanamarketplace.com'; // Replace with your official support email
+import SupportButton from './auth/SupportButton';
 
 const Login = () => {
   const [isEmailFocus, setIsEmailFocus] = useState(false);
@@ -30,7 +27,8 @@ const Login = () => {
   const passwordRef = useRef('');
   const passwordInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
-  const webInputReset = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : undefined;
+  const webInputReset =
+    Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : undefined;
 
   const showAlert = (title: string, message: string, onOk?: () => void) => {
     if (Platform.OS === 'web') {
@@ -39,37 +37,6 @@ const Login = () => {
     } else {
       Alert.alert(title, message, [{ text: 'OK', onPress: onOk }]);
     }
-  };
-
-  const handleNeedHelp = () => {
-    const message = 'Hello, I need help signing in to my account on the app.';
-    const whatsappUrl = `https://wa.me{SUPPORT_WHATSAPP}?text=${encodeURIComponent(message)}`;
-    const mailUrl = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Login Help')}&body=${encodeURIComponent(message)}`;
-
-    if (Platform.OS === 'web') {
-      window.open(whatsappUrl, '_blank');
-      return;
-    }
-
-    Alert.alert(
-      'Need Some Help?',
-      'Contact our support team for assistance with signing in.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'WhatsApp Support',
-          onPress: () => {
-            Linking.canOpenURL(whatsappUrl)
-              .then((supported) => Linking.openURL(supported ? whatsappUrl : mailUrl))
-              .catch(() => Linking.openURL(mailUrl));
-          },
-        },
-        {
-          text: 'Send Email',
-          onPress: () => Linking.openURL(mailUrl),
-        },
-      ]
-    );
   };
 
   const handleLogin = () => {
@@ -126,17 +93,17 @@ const Login = () => {
           </Text>
         </View>
 
-        <TouchableOpacity
-          onPress={handleNeedHelp}
-          activeOpacity={0.7}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          className="flex-row items-center gap-1 pt-1.5"
-        >
-          <Ionicons name="help-circle-outline" size={18} color="#4B5563" />
-          <Text className="text-gray-600 font-medium text-xs underline">
-            Need Help?
-          </Text>
-        </TouchableOpacity>
+        <SupportButton
+          title="Need Help Signing In?"
+          description="Contact our support team for assistance accessing your account."
+          message={() => {
+            const typedEmail = emailRef.current.trim();
+            return `Hello, I need help signing in to my account${typedEmail ? ` (${typedEmail})` : ''}.`;
+          }}
+          emailSubject="Login Help"
+          containerClassName="pt-1.5"
+          disabled={isPending}
+        />
       </View>
 
       {/* Email Input Field */}
@@ -233,31 +200,11 @@ const Login = () => {
           <Text className="font-bold text-blue-600 text-sm">Sign Up Here</Text>
         </Pressable>
       </View>
-
-      {/* Legal Footer Links */}
-      <Text className="text-center text-xs text-gray-400 mt-5 leading-5 px-2">
-        By signing in, you agree to our{' '}
-        <Text
-          onPress={() => router.push('/terms-and-condition' as any)}
-          className="text-gray-600 font-semibold underline"
-        >
-          Terms & Conditions
-        </Text>{' '}
-        and{' '}
-        <Text
-          onPress={() => router.push('/privacy-policy' as any)}
-          className="text-gray-600 font-semibold underline"
-        >
-          Privacy Policy
-        </Text>
-        .
-      </Text>
     </View>
   );
 };
 
 export default Login;
-
 
 
 

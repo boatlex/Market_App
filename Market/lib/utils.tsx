@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, View, Alert, Platform, Linking} from "react-native";
 import { useAuth as useClerkAuth, useUser as useClerkUser } from "@clerk/expo";
 import { setClerkTokenGetter } from "./api"; 
 import { useAuth as useCustomAuth } from "../contexts/authContext"; 
@@ -117,4 +117,46 @@ export const formatChatDateHeader = (dateString?: string) => {
   });
 };
 
+
+
+export const SUPPORT_WHATSAPP = '233XXXXXXXXX'; // Replace with your active 12-digit Ghana WhatsApp number (e.g., 233241234567)
+export const SUPPORT_EMAIL = 'support@ghanamarketplace.com';
+
+interface SupportOptions {
+  title?: string;
+  description?: string;
+  message: string;
+  emailSubject: string;
+}
+
+export const openSupportOptions = ({
+  title = 'Need Help?',
+  description = 'Contact our support team for assistance.',
+  message,
+  emailSubject,
+}: SupportOptions) => {
+  const whatsappUrl = `https://wa.me/{SUPPORT_WHATSAPP}?text=${encodeURIComponent(message)}`;
+  const mailUrl = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(message)}`;
+
+  if (Platform.OS === 'web') {
+    window.open(whatsappUrl, '_blank');
+    return;
+  }
+
+  Alert.alert(title, description, [
+    { text: 'Cancel', style: 'cancel' },
+    {
+      text: 'WhatsApp Support',
+      onPress: () => {
+        Linking.canOpenURL(whatsappUrl)
+          .then((supported) => Linking.openURL(supported ? whatsappUrl : mailUrl))
+          .catch(() => Linking.openURL(mailUrl));
+      },
+    },
+    {
+      text: 'Send Email',
+      onPress: () => Linking.openURL(mailUrl),
+    },
+  ]);
+};
 

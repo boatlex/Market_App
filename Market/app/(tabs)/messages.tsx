@@ -17,7 +17,9 @@ import { useOnlineUsers } from '../../hooks/useOnlineUsers';
 import { useAuth } from '../../contexts/authContext';
 import useNotifications from '../../hooks/useNotifications';
 import ProfileMenuDrawer from '../../components/profile/ProfileMenuDrawer';
-import { capitalizeFirstLetter, formatDate } from '../../lib/utils';
+import { capitalizeFirstLetter, formatDate } from '../../lib/utils'
+import ChatSafetyNotice from '../../components/chat/ChatSafetyNotice';
+
 
 export default function MessagesScreen() {
   const { user } = useAuth();
@@ -131,9 +133,8 @@ export default function MessagesScreen() {
               </View>
               <Text
                 numberOfLines={1}
-                className={`text-xs ${
-                  unreadCount > 0 ? 'text-gray-900 font-semibold' : 'text-gray-500'
-                }`}
+                className={`text-xs ${unreadCount > 0 ? 'text-gray-900 font-semibold' : 'text-gray-500'
+                  }`}
               >
                 {item?.lastMessage?.content || 'No messages yet'}
               </Text>
@@ -143,9 +144,8 @@ export default function MessagesScreen() {
           {/* Right Layer: Timestamp & Unread Badge */}
           <View className="items-end justify-center shrink-0">
             <Text
-              className={`text-[10px] mb-1 ${
-                unreadCount > 0 ? 'text-blue-600 font-semibold' : 'text-gray-400'
-              }`}
+              className={`text-[10px] mb-1 ${unreadCount > 0 ? 'text-blue-600 font-semibold' : 'text-gray-400'
+                }`}
             >
               {item?.lastMessage?.createdAt ? formatDate(item.lastMessage.createdAt) : ''}
             </Text>
@@ -233,31 +233,39 @@ export default function MessagesScreen() {
           <ActivityIndicator size="small" color="#2563EB" />
         </View>
       ) : (
-        <FlatList
-          className="flex-1 w-full"
-          data={filteredConversations}
-          keyExtractor={(item, index) => item?._id || item?.user?._id || String(index)}
-          renderItem={renderChatItem}
-          showsVerticalScrollIndicator={Platform.OS === 'web'}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            paddingTop: Platform.OS === 'web' ? 12 : 0,
-            paddingBottom: insets.bottom + 24,
-            flexGrow: 1,
-          }}
-          onRefresh={refetch}
-          refreshing={isLoading}
-          ListEmptyComponent={            <View className="w-full max-w-2xl self-center flex-1 items-center justify-center pt-20 px-6">
-              <Ionicons name="chatbubbles-outline" size={40} color="#D1D5DB" />
-              <Text className="text-sm text-gray-400 font-medium mt-2 text-center">
-                {searchQuery
-                  ? `No conversations matching "${searchQuery}"`
-                  : 'No active conversations yet.'}
-              </Text>
-            </View>
-          }
-        />
+        <View className="flex-1 w-full">
+          <View className="w-full max-w-2xl self-center">
+            <ChatSafetyNotice compact />
+          </View>
+
+          <FlatList
+            className="flex-1 w-full"
+            data={filteredConversations}
+            keyExtractor={(item, index) => item?._id || item?.user?._id || String(index)}
+            renderItem={renderChatItem}
+            showsVerticalScrollIndicator={Platform.OS === 'web'}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{
+              paddingTop: Platform.OS === 'web' ? 12 : 0,
+              paddingBottom: insets.bottom + 24,
+              flexGrow: 1,
+            }}
+            onRefresh={refetch}
+            refreshing={isLoading}
+            ListEmptyComponent={
+              <View className="w-full max-w-2xl self-center flex-1 items-center justify-center pt-20 px-6">
+                <Ionicons name="chatbubbles-outline" size={40} color="#D1D5DB" />
+                <Text className="text-sm text-gray-400 font-medium mt-2 text-center">
+                  {searchQuery
+                    ? `No conversations matching "${searchQuery}"`
+                    : 'No active conversations yet.'}
+                </Text>
+              </View>
+            }
+          />
+        </View>
       )}
+
 
       {/* Column Slide-Out Menu Drawer */}
       <ProfileMenuDrawer

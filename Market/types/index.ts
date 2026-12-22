@@ -210,19 +210,22 @@ export interface ReplyMessage {
 
 
 export interface Message {
-    _id: string;
-    conversationId: string;
-    senderId: string;
-    content?: string;
-    attachment?: string;
-    fileName?: string;
-    messageType: 'text' | 'image' | 'voice' | 'document';
-    voiceDuration?: number;
-    read?: boolean;
-    replyTo?: ReplyMessage | null;
-    createdAt: string;
-    updatedAt: string;
+  _id: string;
+  conversationId: string;
+  senderId: string;
+  content?: string;
+  attachment?: string;
+  fileName?: string;
+  messageType: 'text' | 'image' | 'voice' | 'document';
+  voiceDuration?: number;
+  read?: boolean;
+  replyTo?: ReplyMessage | null;
+  isDeleted?: boolean;
+  deletedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
+
 
 
 export interface Notification {

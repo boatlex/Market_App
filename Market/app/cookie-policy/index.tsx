@@ -12,7 +12,7 @@ import { useRouter, Href } from 'expo-router';
 import SafeScreen from '../../components/SafeScreen';
 import { useAuth } from '../../contexts/authContext';
 
-const LAST_UPDATED = 'December 18, 2026';
+const LAST_UPDATED = 'December 22, 2026';
 const APP_NAME = 'Didwa';
 const SUPPORT_EMAIL = 'privacy@ghanamarketplace.com';
 
@@ -131,7 +131,7 @@ const CookiePolicy = () => {
             </Paragraph>
             <BulletItem
               label="Clerk Authentication"
-              text="Manages secure sign-in sessions and Google Sign-In authentication."
+              text="Manages secure sign-in sessions as well as Google and Apple Sign-In authentication."
             />
             <BulletItem
               label="Paystack"
@@ -143,11 +143,12 @@ const CookiePolicy = () => {
             />
           </PolicySection>
 
-          <PolicySection number="4" title="Managing Your Cookie Settings">
+          <PolicySection number="4" title="Managing Your Cookie & Storage Settings">
             <Paragraph>
-              You can view, block, or delete cookies at any time in your web browser settings (such as Chrome, Safari, Edge, or Firefox). Note that blocking strictly necessary cookies or clearing browser storage will sign you out of your {APP_NAME} account and reset saved search filters.
+              You can view, block, or delete cookies at any time in your web browser settings (such as Chrome, Safari, Edge, or Firefox), or clear app storage in your iOS or Android device settings. Note that blocking strictly necessary cookies or clearing local storage will sign you out of your {APP_NAME} account and reset saved search filters.
             </Paragraph>
           </PolicySection>
+
 
           <PolicySection number="5" title="Contact Us">
             <Paragraph>

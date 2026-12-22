@@ -16,7 +16,6 @@ import { usePublicUserProfile } from '../../hooks/usePublicUserProfile';
 import { useOnlineUsers } from '../../hooks/useOnlineUsers';
 import { useAuth } from '../../contexts/authContext';
 import useNotifications from '../../hooks/useNotifications';
-import ProfileMenuDrawer from '../../components/profile/ProfileMenuDrawer';
 import { getSocket } from '../../sockets/sockets';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
@@ -43,6 +42,7 @@ import ChatMenuDrawer from '../../components/chat/ChatMenueDrawer';
 import { useReportModalStore } from '../../stores/useReportModalStore';
 import { useBlockUser } from '../../hooks/useBlockedUsers';
 import * as DocumentPicker from 'expo-document-picker';
+import ChatSafetyNotice from '../../components/chat/ChatSafetyNotice';
 
 
 
@@ -71,11 +71,11 @@ export default function ChatScreen() {
   const [selectedMessage, setSelectedMessage] = useState<any | null>(null);
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const { isBlockedByMe, hasBlockedMe, toggleBlockUser } = useBlockUser(targetUserId);
-  
+
   const socketInstance = getSocket();
   const socket = socketInstance?.socket || socketInstance;
 
-  const { messages, sendMessage, isSending, deleteMessage,clearChat } = useMessages(
+  const { messages, sendMessage, isSending, deleteMessage, clearChat } = useMessages(
     targetUserId || ''
   );
   const { isPeerTyping } = useRealTimeMessages(targetUserId || '');
@@ -210,7 +210,8 @@ export default function ChatScreen() {
           fileType: pendingAttachment.fileType,
           content: text.trim() || undefined,
           replyTo: replyId,
-        });      } else if (pendingAttachment.type === 'voice') {
+        });
+      } else if (pendingAttachment.type === 'voice') {
         sendMessage({
           type: 'voice',
           fileUri: pendingAttachment.fileUri,
@@ -257,7 +258,7 @@ export default function ChatScreen() {
     setPendingAttachment({ type: 'meme', meme });
   };
 
-   const launchGallery = async () => {
+  const launchGallery = async () => {
     if (!targetUserId) {
       Alert.alert('Error', 'Recipient user ID is missing.');
       return;
@@ -339,7 +340,7 @@ export default function ChatScreen() {
     ]);
   };
 
-   const handlePickDocument = async () => {
+  const handlePickDocument = async () => {
     if (!targetUserId) {
       Alert.alert('Error', 'Recipient user ID is missing.');
       return;
@@ -445,8 +446,6 @@ export default function ChatScreen() {
     }
   };
 
- 
-
   return (
     <View
       style={[
@@ -515,13 +514,19 @@ export default function ChatScreen() {
           keyExtractor={(item, index) => item._id || String(index)}
           showsVerticalScrollIndicator={true}
           style={{ flex: 1 }}
-            contentContainerStyle={{
+          contentContainerStyle={{
             paddingVertical: 12,
             flexGrow: 1,
             width: '100%',
             maxWidth: Platform.OS === 'web' ? 900 : undefined,
             alignSelf: 'center',
           }}
+          ListHeaderComponent={
+            <ChatSafetyNotice
+              recipientName={peerName !== 'Conversation' ? peerName : undefined}
+              compact={messages.length > 0}
+            />
+          }
           onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
           onLayout={() => flatListRef.current?.scrollToEnd({ animated: false })}
           onScrollToIndexFailed={(info) => {
@@ -594,9 +599,11 @@ export default function ChatScreen() {
                   ? '📷 Photo'
                   : replyingTo.messageType === 'voice'
                     ? '🎤 Voice message'
-                    : replyingTo.content?.startsWith('[MEME]|')
-                      ? '🎭 Meme'
-                      : replyingTo.content}
+                    : replyingTo.messageType === 'document'
+                      ? `📄 ${replyingTo.fileName || 'Document'}`
+                      : replyingTo.content?.startsWith('[MEME]|')
+                        ? '🎭 Meme'
+                        : replyingTo.content}
               </Text>
             </View>
 
@@ -618,7 +625,7 @@ export default function ChatScreen() {
             </Text>
           </View>
         ) : (
-                    <ChatInputBar
+          <ChatInputBar
             text={text}
             onChangeText={handleTextChange}
             onSend={handleSend}
@@ -636,7 +643,6 @@ export default function ChatScreen() {
             bottomInset={insets.bottom}
           />
         )}
-
       </Animated.View>
 
       {/* Modals & Drawers */}
@@ -669,8 +675,6 @@ export default function ChatScreen() {
             : undefined
         }
       />
-
-
     </View>
   );
 }

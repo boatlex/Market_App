@@ -12,8 +12,8 @@ import { useRouter } from 'expo-router';
 import SafeScreen from '../../components/SafeScreen';
 import { useAuth } from '../../contexts/authContext';
 
-const LAST_UPDATED = 'December 20, 2026';
-const APP_NAME = 'Didwa'; 
+const LAST_UPDATED = 'December 22, 2026';
+const APP_NAME = 'Didwa';
 const SUPPORT_EMAIL = 'privacy@ghanamarketplace.com';
 
 interface SectionProps {
@@ -115,7 +115,7 @@ const PrivacyPolicy = () => {
             </Paragraph>
             <BulletItem
               label="Account & Authentication Data"
-              text="Your first and last name, email address, phone number, profile photo, hashed password (for manual email sign-up), and Google account identifier/email (when signing in with Google via Clerk)."
+              text="Your first and last name, email address, phone number, profile photo, hashed password (for manual email sign-up), and Google or Apple account identifiers/email—including Apple's Hide My Email relay address if selected—when signing in via Clerk."
             />
             <BulletItem
               label="Location Information"
@@ -129,14 +129,13 @@ const PrivacyPolicy = () => {
               label="Communications & Activity"
               text="Real-time in-app chat messages, ratings, reviews, saved wishlist items, recently viewed listings, advert banner click metrics, and safety reports."
             />
-              <BulletItem
+            <BulletItem
               label="Payment & Promotion Records"
               text="When you pay for a promotional package or sponsored advert banner (Regular or Premium) via Paystack, we store your transaction reference, selected tier, duration, amount paid in GHS, payment status, and whether the credit has been applied to a listing so you can view receipts and recover unused credits under Payment History. We never receive or store your MoMo PIN or full card numbers."
             />
-
             <BulletItem
-              label="Device & Technical Logs"
-              text="Device type, operating system, IP address, push notification tokens, and crash diagnostics used to maintain security and app performance."
+              label="Device, Storage & Cookies"
+              text="Device type, operating system, IP address, push notification tokens, crash diagnostics, local session storage (AsyncStorage), and essential web cookies used to maintain login sessions and platform security."
             />
           </PolicySection>
 
@@ -144,7 +143,7 @@ const PrivacyPolicy = () => {
             <Paragraph>
               We process your personal data strictly for legitimate platform operations:
             </Paragraph>
-            <BulletItem text="To create, verify (via email OTP or Google Sign-In), and secure your account against unauthorized access or duplicate profiles." />
+            <BulletItem text="To create, verify (via email OTP, Google Sign-In, or Apple Sign-In), and secure your account against unauthorized access or duplicate profiles." />
             <BulletItem text="To publish and moderate your products, services, job openings, candidate profiles, and sponsored advert banners across Ghana." />
             <BulletItem text="To enable direct communication between buyers, sellers, service providers, employers, and job seekers via in-app chat, phone, or WhatsApp." />
             <BulletItem text="To personalize your feed with relevant and trending listings based on your selected region and activity, and to measure aggregate advert banner clicks." />
@@ -191,24 +190,30 @@ const PrivacyPolicy = () => {
             />
           </PolicySection>
 
-          <PolicySection number="5" title="Data Retention & Security">
+          <PolicySection number="5" title="Data Retention, Security & Breach Notice">
             <Paragraph>
-              We protect your personal data using encrypted connections (HTTPS/TLS), hashed passwords, token-based session security, and role-based access controls.
+              We protect your personal data using encrypted connections (HTTPS/TLS), AES-256 encryption at rest for in-app chat messages, hashed passwords, token-based session security, and role-based access controls.
             </Paragraph>
             <Paragraph>
-              We retain your account information and listings for as long as your account remains active. If you delete a listing, advert, resume, or account, we remove it from public view immediately and purge associated records within a reasonable operational timeframe, unless retention is required by law.
+              We retain your account information and listings for as long as your account remains active. When you delete an individual chat message or clear a conversation, it is removed from user view immediately; however, encrypted message records and attachments are retained for up to 90 days (or until an active safety report is resolved) to support fraud and dispute investigations before permanent deletion.
+            </Paragraph>
+            <Paragraph>
+              For deleted listings, adverts, resumes, or accounts, we remove them from public view immediately and purge associated records within a reasonable operational timeframe, except where transaction records are required for statutory tax or audit compliance, or where hashed identifiers of suspended accounts are retained to prevent repeat fraud.
+            </Paragraph>
+            <Paragraph>
+              In the unlikely event of a security breach posing a high risk to your rights, we will notify the Data Protection Commission of Ghana and affected users in accordance with Act 843.
             </Paragraph>
           </PolicySection>
+
 
           <PolicySection number="6" title="Your Rights Under Ghana's Data Protection Act (Act 843)">
             <Paragraph>
               As a user in Ghana, you have the right to:
             </Paragraph>
-              <BulletItem
+            <BulletItem
               label="Access & Correction"
               text="View and update your profile details, phone number, listings, payment receipts, and privacy settings at any time inside the app."
             />
-
             <BulletItem
               label="Control Visibility"
               text="Toggle whether your phone number is shown on posts, whether your online status is visible, and whether users can message you directly."
@@ -216,6 +221,10 @@ const PrivacyPolicy = () => {
             <BulletItem
               label="Account & Data Deletion"
               text="Request permanent deletion of your account and personal data through Account Settings or by contacting our privacy team."
+            />
+            <BulletItem
+              label="Lodge a Complaint"
+              text="Contact our Data Protection Officer directly with any privacy concern, or lodge a formal complaint with the Data Protection Commission of Ghana."
             />
           </PolicySection>
 

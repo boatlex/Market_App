@@ -12,7 +12,7 @@ import { useRouter, Href } from 'expo-router';
 import SafeScreen from '../../components/SafeScreen';
 import { useAuth } from '../../contexts/authContext';
 
-const LAST_UPDATED = 'December 18, 2026';
+const LAST_UPDATED = 'December 22, 2026';
 const APP_NAME = 'Didwa';
 const BILLING_EMAIL = 'billing@ghanamarketplace.com';
 
@@ -109,6 +109,10 @@ const BillingPolicy = () => {
               text="Optional upgrades that pin or prioritize your product, service, or job listing higher in search results and category feeds for a chosen duration (such as 7, 14, or 30 days)."
             />
             <BulletItem
+              label="Free Quotas & Paid-Only Categories"
+              text="Standard categories include free active listing slots. Once your free quota is reached—or when posting in paid-only categories such as Enterprise, Cars & SUVs, Buses & MicroBuses, Trucks & Trailers, or Sponsored Adverts—a paid Regular or Premium package (7, 14, or 30 days) is required."
+            />
+            <BulletItem
               label="Sponsored Advert Banners (Regular & Premium)"
               text="Display banner campaigns available in Regular Feed placement or Premium Home Screen Hero placement, billed upfront according to the selected tier and campaign duration."
             />
@@ -116,6 +120,11 @@ const BillingPolicy = () => {
               label="Premium Listing Categories"
               text="Certain high-value commercial categories (where indicated before publishing) may require a one-time posting fee."
             />
+            <BulletItem
+              label="Fee & Package Changes"
+              text={`${APP_NAME} reserves the right, in its sole discretion, to review, update, or modify package prices, free posting quotas, and accepted payment methods at any time without prior notice or user consultation. Updated rates apply only to new purchases and do not affect already active promotions.`}
+            />
+
           </PolicySection>
 
           <PolicySection number="2" title="Accepted Payment Methods & Paystack Security">
@@ -142,7 +151,7 @@ const BillingPolicy = () => {
             </Paragraph>
             <BulletItem
               label="No Auto-Renewal"
-              text="{APP_NAME} does not automatically charge your Mobile Money wallet or bank card when a promotional period ends. To extend visibility, you must manually initiate a new payment."
+              text={`${APP_NAME} does not automatically charge your Mobile Money wallet or bank card when a promotional period ends. To extend visibility, you must manually initiate a new payment.`}
             />
           </PolicySection>
 
@@ -171,9 +180,11 @@ const BillingPolicy = () => {
           </PolicySection>
 
           <PolicySection number="6" title="Billing Support & Receipts">
+
             <Paragraph>
-              If a Paystack deduction occurred without activating your promotion, please email our billing team with your Paystack transaction reference and account email:
+              You can view all completed transactions and apply any unused paid credits from the Payment History section in your profile. If a Paystack deduction occurred without recording your credit or activating your promotion, email our billing team with your Paystack transaction reference and account email:
             </Paragraph>
+
             <View className="flex-row items-start pl-1">
               <Text className="text-emerald-600 font-bold mr-2">•</Text>
               <Text className="flex-1 text-sm text-gray-600 leading-relaxed">

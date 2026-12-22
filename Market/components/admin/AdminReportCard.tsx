@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Report, ReportStatus } from '../../types';
-import { ChatAudioMessage } from '../chat/ChatAudioMessage'; // Adjust import path if needed
+import { ChatAudioMessage } from '../chat/ChatAudioMessage';
+import AdminChatAuditModal from './AdminChatAuditModal';
 
 interface AdminReportCardProps {
   report: Report;
@@ -22,16 +24,67 @@ const getStatusBadgeClasses = (status: ReportStatus) => {
   }
 };
 
+const extractId = (val: any): string | undefined => {
+  if (!val) return undefined;
+  if (typeof val === 'string') return val;
+  return val._id ? String(val._id) : val.id ? String(val.id) : undefined;
+};
+
 export default function AdminReportCard({
   report,
   onUpdateStatus,
   isBusy,
 }: AdminReportCardProps) {
+  const [isAuditOpen, setIsAuditOpen] = useState(false);
+
   const badge = getStatusBadgeClasses(report.status);
   const reporter =
     typeof report.reporterId === 'object' && report.reporterId !== null
       ? `${report.reporterId.firstName} ${report.reporterId.lastName}`
       : 'Unknown User';
+
+  const reporterUserId = useMemo(
+    () => extractId(report.reporterId),
+    [report.reporterId]
+  );
+
+
+   // Resolve the reported user's ID (prefer stored reportedUserId, fallback to targetId)
+  const reportedUserId = useMemo(() => {
+    const directId = extractId((report as any).reportedUserId);
+    if (directId) return directId;
+
+    const target = report.targetId as any;
+    if (!target) return undefined;
+
+    if (report.targetType === 'User') {
+      return extractId(target);
+    }
+
+    if (typeof target === 'object') {
+      return (
+        extractId(target.seller) ||
+        extractId(target.sellerId) ||
+        extractId(target.user) ||
+        extractId(target.userId) ||
+        extractId(target.provider) ||
+        extractId(target.providerId) ||
+        extractId(target.owner) ||
+        extractId(target.ownerId) ||
+        extractId(target.author) ||
+        extractId(target.authorId) ||
+        extractId(target.employer) ||
+        extractId(target.employerId)
+      );
+    }
+
+    return undefined;
+  }, [report]);
+
+
+  const canInspectChat = Boolean(
+    reporterUserId && reportedUserId && reporterUserId !== reportedUserId
+  );
 
   const renderTargetPreview = () => {
     const target = report.targetId;
@@ -90,12 +143,13 @@ export default function AdminReportCard({
     );
   };
 
-  return (
+   return (
     <View className="bg-white rounded-2xl p-3.5 mb-3 border border-gray-200">
       <View className="flex-row justify-between items-center mb-2">
         <View className="bg-gray-100 px-2.5 py-1 rounded-md">
           <Text className="text-[11px] font-bold text-gray-700">{report.targetType}</Text>
         </View>
+
         <View className={`px-2.5 py-1 rounded-full ${badge.container}`}>
           <Text className={`text-[11px] font-bold ${badge.text}`}>{badge.label}</Text>
         </View>
@@ -126,7 +180,20 @@ export default function AdminReportCard({
         Reported by {reporter} • {new Date(report.createdAt).toLocaleDateString()}
       </Text>
 
-      <View className="flex-row gap-2 mt-3">
+      <View className="flex-row flex-wrap gap-2 mt-3">
+        {canInspectChat && (
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={() => setIsAuditOpen(true)}
+            className="flex-row items-center justify-center px-3 py-2 rounded-lg bg-slate-900"
+          >
+            <Ionicons name="chatbox-ellipses-outline" size={14} color="#FFFFFF" />
+            <Text className="text-xs font-bold text-white ml-1.5">
+              Inspect Chat
+            </Text>
+          </TouchableOpacity>
+        )}
+
         {report.status !== 'under_review' && (
           <TouchableOpacity
             className="flex-1 py-2 rounded-lg items-center bg-blue-50"
@@ -157,6 +224,16 @@ export default function AdminReportCard({
           </TouchableOpacity>
         )}
       </View>
+
+      {canInspectChat && (
+        <AdminChatAuditModal
+          visible={isAuditOpen}
+          onClose={() => setIsAuditOpen(false)}
+          userAId={reporterUserId}
+          userBId={reportedUserId}
+          title={`Chat Log • ${reporter}`}
+        />
+      )}
     </View>
   );
 }

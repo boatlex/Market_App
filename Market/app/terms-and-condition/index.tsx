@@ -12,8 +12,8 @@ import { useRouter } from 'expo-router';
 import SafeScreen from '../../components/SafeScreen';
 import { useAuth } from '../../contexts/authContext';
 
-const LAST_UPDATED = 'December 20, 2026';
-const APP_NAME = 'Didwa'; // Update if using a different official brand name
+const LAST_UPDATED = 'December 22, 2026';
+const APP_NAME = 'Didwa';
 const SUPPORT_EMAIL = 'support@ghanamarketplace.com';
 
 interface SectionProps {
@@ -112,7 +112,7 @@ const TermsAndCondition = () => {
             />
             <BulletItem
               label="Account Registration & Security"
-              text="Whether you sign up via email/password (with OTP verification) or Google Sign-In, you agree to provide accurate details and keep your login credentials secure. You are responsible for all activity under your account."
+              text="Whether you sign up via email/password (with OTP verification), Google Sign-In, or Apple Sign-In, you agree to provide accurate details and keep your login credentials secure. You are responsible for all activity under your account."
             />
             <BulletItem
               label="Listing Moderation"
@@ -128,7 +128,10 @@ const TermsAndCondition = () => {
               label="Direct User Transactions"
               text="All negotiations, inspections, service appointments, employment contracts, and item payments take place directly between users. We are not a party to any agreement between buyers and sellers, clients and service providers, or employers and applicants."
             />
-
+            <BulletItem
+              label="No Warranties"
+              text={`All platform features are provided on an "as is" and "as available" basis without warranties regarding item condition, seller reliability, or continuous uptime.`}
+            />
           </PolicySection>
 
           <PolicySection number="3" title="Marketplace Listings (Products, Vehicles, Property & Food)">
@@ -169,7 +172,6 @@ const TermsAndCondition = () => {
               label="Independent Contractors"
               text={`Service providers operate as independent businesses or individuals and are not employees, agents, or representatives of ${APP_NAME}.`}
             />
-
           </PolicySection>
 
           <PolicySection number="5" title="Jobs, Applications & Job Seeker Profiles">
@@ -189,6 +191,7 @@ const TermsAndCondition = () => {
               text="All job vacancies must represent genuine opportunities compliant with the Ghana Labour Act, 2003 (Act 651), free from unlawful discrimination or deceptive schemes."
             />
           </PolicySection>
+
           <PolicySection number="6" title="Free Posting Limits, Paid Packages & Sponsored Adverts">
             <Paragraph>
               {APP_NAME} offers free standard posting allowances across eligible categories, alongside paid Regular and Premium promotional packages for higher visibility and expanded posting capacity.
@@ -206,15 +209,18 @@ const TermsAndCondition = () => {
               text="All fees are processed securely in Ghana Cedis (GHS) via Paystack using Mobile Money (MTN MoMo, Telecel Cash, ATMoney) or bank cards. If a payment succeeds before your listing is submitted, the paid credit remains saved in your account (under Payment History) to apply to an eligible listing."
             />
             <BulletItem
-              label="Advert Links & Creative Standards"
-              text="Sponsored advert banners and their internal app routes or external destination URLs must be accurate, lawful, and free from malware, phishing, or deceptive redirects."
+              label="Advert Links & Third-Party Destinations"
+              text="Sponsored advert banners and their internal app routes or external destination URLs must be accurate, lawful, and free from malware or deceptive redirects. Any third-party website you visit via an advert link is governed by that third party's own terms and privacy policy."
+            />
+            <BulletItem
+              label="Right to Modify Fees & Quotas"
+              text={`We reserve the right, in our sole discretion, to adjust package pricing, free category slot limits, and supported payment methods at any time without prior notice or user consultation. Any price change applies prospectively to future transactions only.`}
             />
             <BulletItem
               label="No Refunds on Activated Services"
-              text="Once a promotional boost or advert banner is activated and published, fees are non-refundable—including if an item sells early, a job closes ahead of schedule, or content is paused/removed for violating our Platform Rules."
+              text="Once a promotional boost or advert banner is activated and published, fees are non-refundable—including if an item sells early, a job closes ahead of schedule, or content is paused or removed for violating our Platform Rules."
             />
           </PolicySection>
-
 
           <PolicySection number="7" title="Prohibited Items & Activities">
             <Paragraph>
@@ -244,7 +250,12 @@ const TermsAndCondition = () => {
               label="Reporting Misconduct"
               text="Use the in-app 'Report' feature immediately to flag suspicious listings, scam attempts, or policy violations for admin review."
             />
+            <BulletItem
+              label="Chat Moderation & Evidence Retention"
+              text="To protect users against scams and harassment, in-app messages are encrypted at rest and may be decrypted and reviewed by authorized Didwa administrators when a safety report is submitted—including messages deleted or cleared within the 90-day retention window."
+            />
           </PolicySection>
+
 
           <PolicySection number="9" title="User Content & Intellectual Property">
             <Paragraph>
@@ -253,6 +264,10 @@ const TermsAndCondition = () => {
             <Paragraph>
               All platform branding, logos, software code, and UI designs remain the exclusive intellectual property of {APP_NAME}.
             </Paragraph>
+            <BulletItem
+              label="Copyright & IP Takedown Requests"
+              text={`If you believe a listing infringes your copyright or trademark, email ${SUPPORT_EMAIL} with proof of ownership and the specific listing URL or ID so we can review and remove unauthorized content promptly.`}
+            />
           </PolicySection>
 
           <PolicySection number="10" title="Privacy & Data Protection (Act 843)">
@@ -284,15 +299,27 @@ const TermsAndCondition = () => {
             <BulletItem text="The accuracy of job postings, candidate CVs, or employment outcomes." />
             <BulletItem text="Financial losses resulting from off-platform MoMo transfers, scams, or user disputes." />
             <BulletItem text="Temporary service interruptions, network outages, or unauthorized access to your account." />
+            <BulletItem
+              label="Aggregate Liability Cap"
+              text={`In all cases, our total aggregate liability for any claim arising out of your use of ${APP_NAME} shall not exceed the lesser of the total fees you paid to us in the six (6) months preceding the claim or GHS 500.`}
+            />
           </PolicySection>
-
           <PolicySection number="13" title="Governing Law & Dispute Resolution">
             <Paragraph>
               These Terms and Conditions are governed by and construed in accordance with the laws of the Republic of Ghana, including the Electronic Transactions Act, 2008 (Act 772). Any disputes arising under these Terms shall first be resolved amicably, failing which they shall be submitted to the competent courts of Ghana.
             </Paragraph>
           </PolicySection>
 
-          <PolicySection number="14" title="Contact Us">
+          <PolicySection number="14" title="Changes to These Terms">
+            <Paragraph>
+              We reserve the right, in our sole discretion, to revise, update, or replace any part of these Terms and Conditions at any time without prior consultation. When changes are made, we will update the "Last Updated" date at the top of this page and, for material updates, may notify users via the app or email.
+            </Paragraph>
+            <Paragraph>
+              Your continued access to or use of {APP_NAME} after any revised Terms are published constitutes your acceptance of the updated Terms. If you do not agree to the changes, you must stop using the platform.
+            </Paragraph>
+          </PolicySection>
+
+          <PolicySection number="15" title="Contact Us">
             <Paragraph>
               If you have questions about these Terms and Conditions, billing, or safety reports, please contact our support team:
             </Paragraph>
@@ -310,6 +337,7 @@ const TermsAndCondition = () => {
             </View>
             <BulletItem label="Jurisdiction" text="Accra, Republic of Ghana" />
           </PolicySection>
+
         </ScrollView>
       </View>
     </SafeScreen>
@@ -317,3 +345,4 @@ const TermsAndCondition = () => {
 };
 
 export default TermsAndCondition;
+
