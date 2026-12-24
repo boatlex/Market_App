@@ -9,10 +9,12 @@ import {
     ScrollView,
     Keyboard,
 } from 'react-native';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { useUpsertJobSeekerProfile } from '../../hooks/useUpsertJobSeekerProfile';
 import { SeekJobFormFields } from './SeekJobFormFields';
+import { validateSeekJobForm } from './ValidateSeekJobForm';
+import { FormValidationBanner } from '../product/FormValidationBanner';
 import { Ionicons } from '@expo/vector-icons';
 import { FlatListPickerModal } from '../FlatListPickerModal';
 import { useAuth } from '../../contexts/authContext';
@@ -36,7 +38,7 @@ interface FileAttachmentMeta {
     type: string;
     name: string;
     isRemote: boolean;
-    file?: File | Blob
+    file?: File | Blob;
 }
 
 interface SeekJobFormProps {
@@ -68,9 +70,10 @@ const SeekJobForm = ({
     pickResume,
     removeResume,
 }: SeekJobFormProps) => {
-        const isEditing = Boolean(editingJob);
+    const isEditing = Boolean(editingJob);
     const router = useRouter();
     const { user } = useAuth();
+    const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
     const { mutateAsync, isPending } = useUpsertJobSeekerProfile();
 
     const { data: promoQuota } = usePromoQuota({
@@ -95,7 +98,6 @@ const SeekJobForm = ({
         showModal && !promo.isPromoPaid
     );
 
-
     const [educationList, setEducationList] = useState<EducationItem[]>([]);
     const [showAddEducationModal, setShowAddEducationModal] = useState(false);
     const [editingEducationIndex, setEditingEducationIndex] = useState<number | null>(null);
@@ -106,7 +108,15 @@ const SeekJobForm = ({
     const [showDistrictModal, setShowDistrictModal] = useState(false);
     const [showWorkModeModal, setShowWorkModeModal] = useState(false);
 
+    const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
     const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+    const validationErrors = useMemo(
+        () => Object.values(fieldErrors).filter(Boolean),
+        [fieldErrors]
+    );
+
+    const clearValidationErrors = () => setFieldErrors({});
 
     const [formData, setFormData] = useState({
         professionalHeadline: '',
@@ -132,6 +142,17 @@ const SeekJobForm = ({
             Alert.alert(title, message);
         }
     };
+
+    // Clear image error immediately once a photo is selected
+    useEffect(() => {
+        if (images && images.length > 0 && fieldErrors.images) {
+            setFieldErrors((prev) => {
+                const next = { ...prev };
+                delete next.images;
+                return next;
+            });
+        }
+    }, [images, fieldErrors.images]);
 
     useEffect(() => {
         const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -167,11 +188,16 @@ const SeekJobForm = ({
                 bio: editingJob.bio || '',
                 category: editingJob.category || '',
                 seekJobType: editingJob.seekJobType || '',
-                preferredJobTypes: Array.isArray(editingJob.preferredJobTypes) ? editingJob.preferredJobTypes : [],
+                preferredJobTypes: Array.isArray(editingJob.preferredJobTypes)
+                    ? editingJob.preferredJobTypes
+                    : [],
                 skillsString: editingJob.skills ? editingJob.skills.join(', ') : '',
-                expectedSalaryMin: editingJob.expectedSalary?.min ? String(editingJob.expectedSalary.min) : '',
+                expectedSalaryMin: editingJob.expectedSalary?.min
+                    ? String(editingJob.expectedSalary.min)
+                    : '',
                 expectedSalaryCurrency: editingJob.expectedSalary?.currency || 'GHS',
-                isSearchingForJob: editingJob.isSearchingForJob !== undefined ? editingJob.isSearchingForJob : true,
+                isSearchingForJob:
+                    editingJob.isSearchingForJob !== undefined ? editingJob.isSearchingForJob : true,
                 region: editingJob.region || '',
                 district: editingJob.district || '',
                 location: editingJob.location || '',
@@ -180,13 +206,15 @@ const SeekJobForm = ({
             });
 
             setEducationList(editingJob.education || []);
-            setImages(editingJob.profilePicture ? [{ uri: editingJob.profilePicture, isRemote: true }] : []);
+            setImages(
+                editingJob.profilePicture ? [{ uri: editingJob.profilePicture, isRemote: true }] : []
+            );
+            setFieldErrors({});
         } else {
             resetForm();
         }
     }, [editingJob]);
 
-    // Unconsumed Promo credit cash
     // Restore paid, unconsumed 'seekJob' promo credit if app closed before submitting
     useEffect(() => {
         const credit = unconsumedData?.latestCredit;
@@ -203,7 +231,6 @@ const SeekJobForm = ({
             );
         }
     }, [unconsumedData?.latestCredit?.reference, promo.isPromoPaid]);
-
 
     const resetForm = () => {
         setFormData({
@@ -228,6 +255,7 @@ const SeekJobForm = ({
         setEducationList([]);
         setEditingEducationIndex(null);
         setShowDistrictModal(false);
+        setFieldErrors({});
     };
 
     const handleCloseModal = () => {
@@ -256,6 +284,13 @@ const SeekJobForm = ({
                 updated.seekJobType = '';
             }
             return updated;
+        });
+
+             setFieldErrors((prev) => {
+            if (!prev[field]) return prev;
+            const next = { ...prev };
+            delete next[field];
+            return next;
         });
     };
 
@@ -298,30 +333,14 @@ const SeekJobForm = ({
         );
     };
 
-
     const handleSubmit = async () => {
-        if (!formData.professionalHeadline.trim()) {
-            showNotice('Missing Information', 'Professional headline is required.');
+        const errors = validateSeekJobForm(formData, images, false);
+        if (Object.keys(errors).length > 0) {
+            setFieldErrors(errors);
             return;
         }
 
-        if (!formData.category) {
-            showNotice('Missing Information', 'Please select a job category.');
-            return;
-        }
-
-        if (!formData.seekJobType) {
-            showNotice('Missing Information', 'Please select a job subcategory.');
-            return;
-        }
-
-        if (!formData.phoneNumber || !/^0\d{9}$/.test(formData.phoneNumber.trim())) {
-            showNotice(
-                'Invalid Phone Number',
-                'Please enter a valid 10-digit Ghana phone number (e.g. 0241234567).'
-            );
-            return;
-        }
+        setFieldErrors({});
 
         if (promo.isPostBlockedByPromo) {
             showNotice(
@@ -404,12 +423,13 @@ const SeekJobForm = ({
 
     if (!showModal) return null;
 
-    return (
+       return (
         <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             className="flex-1 bg-white"
         >
             <ScrollView
+                ref={scrollViewRef}
                 className="flex-1 px-5 py-4 bg-white"
                 keyboardShouldPersistTaps="handled"
                 automaticallyAdjustKeyboardInsets={true}
@@ -439,6 +459,13 @@ const SeekJobForm = ({
                         </TouchableOpacity>
                     </View>
 
+                    {validationErrors.length > 0 && (
+                        <FormValidationBanner
+                            errors={validationErrors}
+                            onDismiss={clearValidationErrors}
+                        />
+                    )}
+
                     <SeekJobFormFields
                         formData={formData}
                         handleInputChange={handleInputChange}
@@ -465,12 +492,14 @@ const SeekJobForm = ({
                         openCategoryPicker={() => setShowCategoryModal(true)}
                         openJobTypePicker={() => {
                             if (!formData.category) {
-                                showNotice('Select Category', 'Please choose a category first.');
+                                showNotice('Select Category', 'Please choose a job category first.');
                                 return;
                             }
                             setShowJobTypeModal(true);
                         }}
                         openWorkModePicker={() => setShowWorkModeModal(true)}
+                        fieldErrors={fieldErrors}
+                        scrollViewRef={scrollViewRef}
                     />
 
                     {/* Reusable Promo Tier & Duration Selector */}
@@ -480,6 +509,8 @@ const SeekJobForm = ({
                         promoDays={promo.promoDays}
                         isPromoPaid={promo.isPromoPaid}
                         isProcessingPayment={isProcessing}
+                        allowFreePost={canPostWithoutPaying}
+                        quota={promoQuota}
                         onSelectTier={promo.selectTier}
                         onClearPromo={promo.clearPromo}
                         onSelectDays={promo.selectDays}
@@ -491,8 +522,9 @@ const SeekJobForm = ({
                         onPress={handleSubmit}
                         disabled={isPending || promo.isPostBlockedByPromo}
                         activeOpacity={0.85}
-                        className={`mt-4 py-4 rounded-xl items-center justify-center ${isPending || promo.isPostBlockedByPromo ? 'bg-gray-400' : 'bg-gray-900'
-                            }`}
+                        className={`mt-4 py-4 rounded-xl items-center justify-center ${
+                            isPending || promo.isPostBlockedByPromo ? 'bg-gray-400' : 'bg-gray-900'
+                        }`}
                     >
                         {isPending ? (
                             <ActivityIndicator color="#FFFFFF" />
@@ -507,10 +539,11 @@ const SeekJobForm = ({
                         )}
                     </TouchableOpacity>
                 </View>
-                {/*  Terms and Condition*/}
+
+                {/* Terms and Condition */}
                 <View className="mt-3 px-1">
                     <Text className="text-xs text-gray-500 text-center pb-6 leading-relaxed">
-                        By clicking on Publis Profil, you accept the {' '}
+                        By clicking on Publish Profile, you accept the{' '}
                         <Text
                             onPress={() => router.push('/terms-and-condition' as any)}
                             className="text-green-600 font-bold underline"
@@ -520,7 +553,6 @@ const SeekJobForm = ({
                         and confirm that you will abide by the Safety Tips and declare that this posting does not include any Prohibited Item or image.
                     </Text>
                 </View>
-
             </ScrollView>
 
             {/* Education Modal */}
@@ -612,9 +644,6 @@ const SeekJobForm = ({
 };
 
 export default SeekJobForm;
-
-
-
 
 
 

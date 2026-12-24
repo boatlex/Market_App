@@ -329,54 +329,54 @@ const CreateProductForm = ({
         }
     };
 
-    const handleInputChange = (field: string, value: any) => {
-        setFormData((prev) => {
-            if (field === 'category') {
-                return {
-                    ...prev,
-                    category: value,
-                    productType: '',
-                    subschemaDetails: {},
-                };
-            }
-            if (field === 'productType') {
-                return {
-                    ...prev,
-                    productType: value,
-                    subschemaDetails: {},
-                };
-            }
-            if (field === 'region') {
-                return {
-                    ...prev,
-                    region: value,
-                    district: '',
-                };
-            }
-            return {
-                ...prev,
-                [field]: value,
-            };
-        });
+    // const handleInputChange = (field: string, value: any) => {
+    //     setFormData((prev) => {
+    //         if (field === 'category') {
+    //             return {
+    //                 ...prev,
+    //                 category: value,
+    //                 productType: '',
+    //                 subschemaDetails: {},
+    //             };
+    //         }
+    //         if (field === 'productType') {
+    //             return {
+    //                 ...prev,
+    //                 productType: value,
+    //                 subschemaDetails: {},
+    //             };
+    //         }
+    //         if (field === 'region') {
+    //             return {
+    //                 ...prev,
+    //                 region: value,
+    //                 district: '',
+    //             };
+    //         }
+    //         return {
+    //             ...prev,
+    //             [field]: value,
+    //         };
+    //     });
 
-        if (fieldErrors[field]) {
-            setFieldErrors((prev) => {
-                const next = { ...prev };
-                delete next[field];
-                return next;
-            });
-        }
-    };
+    //     if (fieldErrors[field]) {
+    //         setFieldErrors((prev) => {
+    //             const next = { ...prev };
+    //             delete next[field];
+    //             return next;
+    //         });
+    //     }
+    // };
 
-    const handleSubschemaChange = (detailField: string, value: any) => {
-        setFormData((prev) => ({
-            ...prev,
-            subschemaDetails: {
-                ...prev.subschemaDetails,
-                [detailField]: value,
-            },
-        }));
-    };
+    // const handleSubschemaChange = (detailField: string, value: any) => {
+    //     setFormData((prev) => ({
+    //         ...prev,
+    //         subschemaDetails: {
+    //             ...prev.subschemaDetails,
+    //             [detailField]: value,
+    //         },
+    //     }));
+    // };
 
     const handlePaystackPromo = () => {
         if (!promo.selectedPromo || promo.totalPromoCost <= 0) return;
@@ -405,6 +405,92 @@ const CreateProductForm = ({
         );
     };
 
+    // const parseNumericInput = (val: string | number | undefined) => {
+    //     const cleaned = String(val ?? '').replace(/,/g, '').trim();
+    //     return cleaned ? Number(cleaned) : 0;
+    // };
+
+
+
+
+    const validationErrors = useMemo(
+        () => Object.values(fieldErrors).filter(Boolean),
+        [fieldErrors]
+    );
+
+    const clearValidationErrors = () => setFieldErrors({});
+
+    const handleInputChange = (field: string, value: any) => {
+        setFormData((prev) => {
+            if (field === 'category') {
+                return {
+                    ...prev,
+                    category: value,
+                    productType: '',
+                    subSubCategory: '',
+                    condition: '',
+                    conditions: [],
+                    subschemaDetails: {},
+                };
+            }
+            if (field === 'productType') {
+                return {
+                    ...prev,
+                    productType: value,
+                    subSubCategory: '',
+                    subschemaDetails: {},
+                };
+            }
+            if (field === 'region') {
+                return {
+                    ...prev,
+                    region: value,
+                    district: '',
+                };
+            }
+            return {
+                ...prev,
+                [field]: value,
+            };
+        });
+
+        setFieldErrors((prev) => {
+            const next = { ...prev };
+            delete next[field];
+            if (field === 'price' || field === 'priceType') {
+                delete next.price;
+                delete next.maxPrice;
+            }
+            if (field === 'conditions') {
+                delete next.condition;
+            }
+            if (field === 'category') {
+                delete next.productType;
+                delete next.condition;
+                delete next.unitOfMeasurement;
+            }
+            return next;
+        });
+    };
+
+    const handleSubschemaChange = (detailField: string, value: any) => {
+        setFormData((prev) => ({
+            ...prev,
+            subschemaDetails: {
+                ...prev.subschemaDetails,
+                [detailField]: value,
+            },
+        }));
+
+        if (fieldErrors[detailField]) {
+            setFieldErrors((prev) => {
+                const next = { ...prev };
+                delete next[detailField];
+                return next;
+            });
+        }
+    };
+
     const parseNumericInput = (val: string | number | undefined) => {
         const cleaned = String(val ?? '').replace(/,/g, '').trim();
         return cleaned ? Number(cleaned) : 0;
@@ -419,14 +505,27 @@ const CreateProductForm = ({
         if (!formData.name.trim()) {
             errors.name = 'Product title is required.';
         }
-        if (!formData.description.trim()) {
-            errors.description = 'Product description is required.';
-        }
         if (!formData.category) {
             errors.category = 'Please select a category.';
         }
         if (!formData.productType) {
             errors.productType = 'Please select a subcategory.';
+        }
+        if (
+            formData.category === 'Foods' &&
+            !formData.subschemaDetails?.unitOfMeasurement?.trim()
+        ) {
+            errors.unitOfMeasurement = 'Please select a unit of measurement.';
+        }
+        if (formData.category === 'Enterprise') {
+            if (!Array.isArray(formData.conditions) || formData.conditions.length === 0) {
+                errors.condition = 'Select at least one stocked condition.';
+            }
+        } else if (!formData.condition?.trim()) {
+            errors.condition = 'Please select a condition.';
+        }
+        if (!formData.description.trim()) {
+            errors.description = 'Product description is required.';
         }
         if (formData.priceType !== 'contact') {
             const numericPrice = parseNumericInput(formData.price);
@@ -447,6 +546,13 @@ const CreateProductForm = ({
         if (!formData.phoneNumber || !/^0\d{9}$/.test(formData.phoneNumber.trim())) {
             errors.phoneNumber = 'Enter a valid 10-digit Ghana phone number.';
         }
+        if (
+            formData.whatsappNumber &&
+            formData.whatsappNumber.trim() !== '' &&
+            !/^0\d{9}$/.test(formData.whatsappNumber.trim())
+        ) {
+            errors.whatsappNumber = 'WhatsApp number must be 10 digits (e.g. 0244000000).';
+        }
         if (!formData.region) {
             errors.region = 'Please select a region.';
         }
@@ -460,6 +566,7 @@ const CreateProductForm = ({
         setFieldErrors(errors);
         return Object.keys(errors).length === 0;
     };
+
 
     const handleSubmit = async () => {
         if (!validateForm()) {
@@ -557,7 +664,9 @@ const CreateProductForm = ({
 
     if (!showModal) return null;
 
-    return (
+
+
+        return (
         <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             className="flex-1 bg-white"
@@ -590,6 +699,8 @@ const CreateProductForm = ({
                     showDiscountConfig={showDiscountConfig}
                     setShowDiscountConfig={setShowDiscountConfig}
                     fieldErrors={fieldErrors}
+                    validationErrors={validationErrors}
+                    clearValidationErrors={clearValidationErrors}
                     promoSection={
                         <ListingPromoSelector
                             listingType="product"
@@ -674,6 +785,12 @@ const CreateProductForm = ({
                         condition: val,
                         conditions: [val],
                     }));
+                    setFieldErrors((prev) => {
+                        if (!prev.condition) return prev;
+                        const next = { ...prev };
+                        delete next.condition;
+                        return next;
+                    });
                     setShowConditionModal(false);
                 }}
                 onClose={() => setShowConditionModal(false)}
@@ -728,6 +845,179 @@ const CreateProductForm = ({
 };
 
 export default CreateProductForm;
+
+
+//     return (
+//         <KeyboardAvoidingView
+//             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+//             className="flex-1 bg-white"
+//         >
+//             <View className="flex-1">
+//                 <ProductFormFields
+//                     formData={formData}
+//                     handleInputChange={handleInputChange}
+//                     handleDetailChange={handleSubschemaChange}
+//                     activeDetailKey={activeDetailKey}
+//                     images={images}
+//                     pickImages={pickImages}
+//                     takePhoto={takePhoto}
+//                     handleCloseModal={handleCloseModal}
+//                     removeImage={removeImage}
+//                     setShowCategoryModal={setShowCategoryModal}
+//                     setShowSubCategoryModal={setShowSubCategoryModal}
+//                     setShowConditionModal={setShowConditionModal}
+//                     setShowRegionModal={setShowRegionModal}
+//                     setShowDistrictModal={setShowDistrictModal}
+//                     setShowSubSubCategoryModal={setShowSubSubCategoryModal}
+//                     setShowFoodUnitModal={setShowFoodUnitModal}
+//                     handleSubmit={handleSubmit}
+//                     isSubmitting={isSubmitting}
+//                     isEditing={isEditing}
+//                     showDeliveryConfig={showDeliveryConfig}
+//                     setShowDeliveryConfig={setShowDeliveryConfig}
+//                     showWarrantyConfig={showWarrantyConfig}
+//                     setShowWarrantyConfig={setShowWarrantyConfig}
+//                     showDiscountConfig={showDiscountConfig}
+//                     setShowDiscountConfig={setShowDiscountConfig}
+//                     fieldErrors={fieldErrors}
+//                     promoSection={
+//                         <ListingPromoSelector
+//                             listingType="product"
+//                             promoTier={promo.promoTier}
+//                             promoDays={promo.promoDays}
+//                             isPromoPaid={promo.isPromoPaid}
+//                             isProcessingPayment={isProcessing}
+//                             allowFreePost={canPostWithoutPaying}
+//                             quota={promoQuota}
+//                             onSelectTier={promo.selectTier}
+//                             onClearPromo={promo.clearPromo}
+//                             onSelectDays={promo.selectDays}
+//                             onPayPress={handlePaystackPromo}
+//                         />
+//                     }
+//                     isPromoBlocked={promo.isPostBlockedByPromo}
+//                     promoBlockedAmount={promo.totalPromoCost}
+//                 />
+//             </View>
+
+//             {/* Picker Modals */}
+//             <FlatListPickerModal
+//                 visible={showRegionModal}
+//                 title="Select Region"
+//                 data={GHANA_REGIONS}
+//                 selectedValue={formData.region}
+//                 onSelect={(val) => {
+//                     handleInputChange('region', val);
+//                     setShowRegionModal(false);
+//                 }}
+//                 onClose={() => setShowRegionModal(false)}
+//             />
+
+//             <FlatListPickerModal
+//                 visible={showDistrictModal}
+//                 title="Select District"
+//                 data={districtOptions}
+//                 selectedValue={formData.district}
+//                 onSelect={(val) => {
+//                     handleInputChange('district', val);
+//                     setShowDistrictModal(false);
+//                 }}
+//                 onClose={() => setShowDistrictModal(false)}
+//             />
+
+//             <FlatListPickerModal
+//                 visible={showCategoryModal}
+//                 title="Select Category"
+//                 data={LISTING_PRODUCT_CATEGORIES}
+//                 selectedValue={formData.category}
+//                 onSelect={(val) => {
+//                     handleInputChange('category', val);
+//                     setShowCategoryModal(false);
+//                 }}
+//                 onClose={() => setShowCategoryModal(false)}
+//             />
+
+//             <FlatListPickerModal
+//                 visible={showSubCategoryModal}
+//                 title="Select Subcategory"
+//                 data={subCategoryOptions}
+//                 selectedValue={formData.productType}
+//                 onSelect={(val) => {
+//                     handleInputChange('productType', val);
+//                     setShowSubCategoryModal(false);
+//                 }}
+//                 onClose={() => setShowSubCategoryModal(false)}
+//             />
+
+//             <FlatListPickerModal
+//                 visible={showConditionModal}
+//                 title={formData.category === 'Foods' ? 'Select Food Source / State' : 'Select Condition'}
+//                 data={
+//                     formData.category === 'Foods'
+//                         ? [...FOOD_CONDITIONS]
+//                         : [...PRODUCT_CONDITIONS]
+//                 }
+//                 selectedValue={formData.condition}
+//                 onSelect={(val: string) => {
+//                     setFormData((prev) => ({
+//                         ...prev,
+//                         condition: val,
+//                         conditions: [val],
+//                     }));
+//                     setShowConditionModal(false);
+//                 }}
+//                 onClose={() => setShowConditionModal(false)}
+//             />
+
+//             {/* Sub-Sub-Category Picker Modal */}
+//             <FlatListPickerModal
+//                 visible={showSubSubCategoryModal}
+//                 title={`Select ${formData.productType || 'Item'} Type`}
+//                 data={SUB_SUB_CATEGORIES_BY_SUBCATEGORY[formData.productType] || []}
+//                 selectedValue={formData.subSubCategory}
+//                 onSelect={(val: string) => {
+//                     setFormData((prev) => ({ ...prev, subSubCategory: val }));
+//                     setShowSubSubCategoryModal(false);
+//                 }}
+//                 onClose={() => setShowSubSubCategoryModal(false)}
+//             />
+
+//             {/* Ghana Food Local Measurement Picker Modal */}
+//             <FlatListPickerModal
+//                 visible={showFoodUnitModal}
+//                 title="Select Ghana Local Measurement"
+//                 data={[...GHANA_FOOD_MEASUREMENTS]}
+//                 selectedValue={formData.subschemaDetails?.unitOfMeasurement || ''}
+//                 onSelect={(selectedUnit: string) => {
+//                     setFormData((prev) => ({
+//                         ...prev,
+//                         subschemaDetails: {
+//                             ...prev.subschemaDetails,
+//                             unitOfMeasurement: selectedUnit,
+//                         },
+//                     }));
+//                     setFieldErrors((prev) => {
+//                         const next = { ...prev };
+//                         delete next.unitOfMeasurement;
+//                         delete next['subschemaDetails.unitOfMeasurement'];
+//                         return next;
+//                     });
+//                     setShowFoodUnitModal(false);
+//                 }}
+//                 onClose={() => setShowFoodUnitModal(false)}
+//             />
+
+//             {/* Paystack In-App Checkout Modal */}
+//             <PaystackCheckoutModal
+//                 checkoutUrl={checkoutUrl}
+//                 onSuccessRedirect={verifyAndComplete}
+//                 onClose={closeCheckout}
+//             />
+//         </KeyboardAvoidingView>
+//     );
+// };
+
+// export default CreateProductForm;
 
 
 

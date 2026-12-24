@@ -28,12 +28,18 @@ const AccountSettingsScreen = () => {
   const isAdmin = user?.role === 'admin';
 
   const handleBack = () => {
-    if (router.canGoBack()) {
+    const canGoBack =
+      Platform.OS === 'web'
+        ? typeof window !== 'undefined' && window.history.length > 1 && router.canGoBack()
+        : router.canGoBack();
+
+    if (canGoBack) {
       router.back();
     } else {
       router.replace('/(profile)/settings');
     }
   };
+
 
   const scrollToBottom = () => {
     setTimeout(() => {
@@ -74,11 +80,13 @@ const AccountSettingsScreen = () => {
         </TouchableOpacity>
       </View>
 
-      <KeyboardAvoidingView
+        <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        enabled={Platform.OS !== 'web'}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 25}
         className="flex-1"
       >
+
         <ScrollView
           ref={scrollViewRef}
           className="flex-1"

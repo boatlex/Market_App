@@ -51,14 +51,15 @@ const ResetPasswordScreen = () => {
       return;
     }
 
-    const isStrongPassword = /^(?=.*[0-9])(?=.*[^A-Za-z0-9]).{8,}$/.test(newPassword);
+    const isStrongPassword = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[\W_]).{8,}$/.test(newPassword);
     if (!isStrongPassword) {
       showAlert(
         'Weak Password',
-        'Password must be at least 8 characters long and include at least 1 number and 1 special character.'
+        'Password must be at least 8 characters long and include letters, at least 1 number, and 1 special character.'
       );
       return;
     }
+
 
     if (newPassword !== confirmNewPassword) {
       showAlert('Error', 'Passwords do not match.');
@@ -83,7 +84,7 @@ const ResetPasswordScreen = () => {
           showAlert(
             'Success',
             data.message || 'Your password has been successfully reset!',
-            () => router.replace('/')
+            () => router.replace('/(tabs)')
           );
         },
         onError: (error: any) => {
@@ -204,9 +205,8 @@ const ResetPasswordScreen = () => {
 
               {/* Action Button */}
               <TouchableOpacity
-                className={`h-12 rounded-lg justify-center items-center mb-5 ${
-                  isPending ? 'bg-blue-300' : 'bg-blue-600 active:bg-blue-700'
-                }`}
+                className={`h-12 rounded-lg justify-center items-center mb-5 ${isPending ? 'bg-blue-300' : 'bg-blue-600 active:bg-blue-700'
+                  }`}
                 onPress={handleResetPassword}
                 disabled={isPending}
               >

@@ -661,15 +661,11 @@ export interface User {
     lastName: string;
     email: string;
     clerkId?: string;
-    password?: string;
     verified: boolean;
+    tokenVersion?: number;
     isSuspended?: boolean;
     suspendedAt?: string;
     suspensionReason?: string;
-    resetPasswordToken?: string;
-    resetPasswordExpires?: string;
-    otp?: string;
-    otp_expiry_time?: string;
     profilePicture: string;
     role: UserRole;
     wishList: string[];
@@ -680,6 +676,7 @@ export interface User {
     createdAt: string;
     updatedAt: string;
 }
+
 
 export interface PaginationMeta {
     totalItems: number;

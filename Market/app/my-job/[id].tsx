@@ -25,6 +25,7 @@ import ItemReviewsSection from '../../components/reviews/ItemsReviewsSection';
 import RelatedJobCard from '../../components/createJob/RelatedJobCard';
 import { useGetJobs } from '../../hooks/useGetJobs';
 import useFollow from '../../hooks/useFollow';
+import SafetyTipsCard from '../../components/common/SafetyTipsCard';
 
 const { width } = Dimensions.get('window');
 
@@ -522,7 +523,27 @@ const JobDetailsScreen = () => {
             </View>
           )
           }
+             
 
+              {/* Contextual Job Seeker Safety Warning + Report Link */}
+          {!owner && (
+            <SafetyTipsCard
+              context="job"
+              recipientName={employerDisplayName !== 'Employer' ? employerDisplayName : undefined}
+              dismissible
+              containerClassName="mb-4"
+              onReportPress={() => {
+                if (!user) {
+                  router.push('/(auth)');
+                  return;
+                }
+                openReportModal('Job', String(job._id));
+              }}
+              reportLabel="Report this job posting"
+            />
+          )}
+
+          
 
           {/*clean Trust & Safety report block directly below the content wrapper */}
           {!owner && (

@@ -130,21 +130,29 @@ export const ProductFormFields = ({
     }, []);
 
     // Automatically scroll directly to the topmost missing or invalid field
-    useEffect(() => {
+       useEffect(() => {
         if (!fieldErrors || Object.keys(fieldErrors).length === 0) return;
+        if (!scrollViewRef.current) return;
+
+        const errorKeys = Object.keys(fieldErrors).filter((k) => Boolean(fieldErrors[k]));
+        if (errorKeys.length > 1) {
+            scrollViewRef.current.scrollTo({ y: 0, animated: true });
+            return;
+        }
 
         const firstInvalidKey =
             PRODUCT_FIELD_ORDER.find((key) => Boolean(fieldErrors[key])) ||
-            Object.keys(fieldErrors)[0];
+            errorKeys[0];
 
         const targetY = fieldPositions.current[firstInvalidKey];
-        if (targetY !== undefined && scrollViewRef.current) {
+        if (targetY !== undefined) {
             scrollViewRef.current.scrollTo({
                 y: Math.max(targetY - 24, 0),
                 animated: true,
             });
         }
     }, [fieldErrors]);
+
 
     const toggleEnterpriseCondition = (cond: string) => {
         const existing: string[] = Array.isArray(formData.conditions) ? formData.conditions : [];
@@ -250,6 +258,15 @@ export const ProductFormFields = ({
                     </TouchableOpacity>
                 </View>
 
+                   {/* Top Validation Error Banner */}
+                {validationErrors.length > 0 && (
+                    <FormValidationBanner
+                        errors={validationErrors}
+                        onDismiss={clearValidationErrors}
+                    />
+                )}
+
+
                 {/* Media Picker Section */}
                 <ValidatedField
                     fieldKey="images"
@@ -304,6 +321,10 @@ export const ProductFormFields = ({
                                     </View>
                                 ))}
                         </ScrollView>
+                        <Text className="mt-1.5 text-xs leading-4 text-gray-500">
+                            First picture is the cover photo. Supported formats: JPEG, JPG, PNG, and WEBP (max 5 MB each).
+                        </Text>
+
                     </View>
                 </ValidatedField>
 
@@ -322,7 +343,16 @@ export const ProductFormFields = ({
                         }
                         value={formData.name}
                         onChangeText={(text) => handleInputChange('name', text)}
+                        maxLength={70}
                     />
+                    <View className='flex-row items-center justify-between'>
+                        <Text className="mt-1.5 text-xs leading-4 text-gray-500">
+                            Please write a clear title for your product
+                        </Text>
+                        <Text className="text-xs text-gray-400">
+                            {(formData.name ?? '').length}/70
+                        </Text>
+                    </View>
                 </ValidatedField>
 
                 <ValidatedField
@@ -439,23 +469,36 @@ export const ProductFormFields = ({
                     )}
                 </ValidatedField>
 
-
                 {/* Description */}
                 <ValidatedField
                     fieldKey="description"
                     error={fieldErrors.description}
                     onRegisterY={handleRegisterY}
                 >
-                    <FormInput
-                        label="Description *"
-                        placeholder="Describe features, defects, specs, and reason for selling..."
-                        value={formData.description}
-                        onChangeText={(text) => handleInputChange('description', text)}
-                        multiline
-                        numberOfLines={4}
-                        style={{ minHeight: 100, textAlignVertical: 'top' }}
-                    />
+                    <View className="gap-1.5">
+                        <FormInput
+                            label="Description *"
+                            placeholder="Describe features, defects, specs, and reason for selling..."
+                            value={formData.description}
+                            onChangeText={(text) => handleInputChange('description', text)}
+                            multiline
+                            numberOfLines={4}
+                            maxLength={1000}
+                            style={{ minHeight: 100, textAlignVertical: 'top' }}
+                        />
+
+                        <View className="flex-row items-start justify-between ">
+                            <Text className="flex-1 text-xs text-gray-500">
+                                Please provide a detailed description. Providing as many details as possible
+                                will make your product more appealing to buyers.
+                            </Text>
+                            <Text className="text-xs text-gray-400">
+                                {(formData.description ?? '').length}/1000
+                            </Text>
+                        </View>
+                    </View>
                 </ValidatedField>
+
 
                 {/* Price Type Selector & Price Inputs */}
                 <ValidatedField

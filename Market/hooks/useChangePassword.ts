@@ -8,9 +8,10 @@ export interface ChangePasswordPayload {
   confirmNewPassword: string;
 }
 
-interface ChangePasswordResponse {
+export interface ChangePasswordResponse {
   success: boolean;
   message: string;
+  token?: string;
 }
 
 interface ApiErrorResponse {

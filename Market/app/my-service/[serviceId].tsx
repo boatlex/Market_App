@@ -28,6 +28,7 @@ import RelatedServiceCard from '../../components/createService/RelatedServiceCar
 import { ServiceProvider } from '../../types';
 import { WriteReviewModal } from '../../components/reviews/WriteReviewModal';
 import useFollow from '../../hooks/useFollow';
+ import SafetyTipsCard from '../../components/common/SafetyTipsCard';
 
 const ServiceDetailsScreen = () => {
   const { serviceId } = useLocalSearchParams<{ serviceId: string }>();
@@ -435,6 +436,17 @@ const handleOpenReviewModal = () => {
               {(provider as any).description}
             </Text>
           </View>
+        )}
+
+           {!isOwner && (
+          <SafetyTipsCard
+            context="service"
+            recipientName={provider.businessName}
+            dismissible
+            containerClassName="mb-5"
+            onReportPress={() => openReportModal('Service', String(provider._id))}
+            reportLabel="Report this service"
+          />
         )}
 
         {/* Owner Delete or Customer Review Action */}

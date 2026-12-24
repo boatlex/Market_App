@@ -14,6 +14,7 @@ import ItemReviewsSection from '../../components/reviews/ItemsReviewsSection';
 import RelatedJobSeekerCard from '../../components/lookForJob/RelatedJobseekerCard';
 import { useGetRelatedJobSeekers } from '../../hooks/useGetRelatedJobSeekers';
 import useFollow from '../../hooks/useFollow';
+import SafetyTipsCard from '../../components/common/SafetyTipsCard';
 
 const { width } = Dimensions.get("window");
 
@@ -516,6 +517,24 @@ const SeekJobDetailsScreen = () => {
                 )}
               </TouchableOpacity>
             </View>
+          )}
+
+          {/* Contextual Employer Verification Warning */}
+          {!owner && (
+            <SafetyTipsCard
+              context="candidate"
+              recipientName={displayName !== 'Job Seeker' ? displayName : undefined}
+              dismissible
+              containerClassName="mb-5"
+              onReportPress={() => {
+                if (!user) {
+                  router.push('/(auth)');
+                  return;
+                }
+                openReportModal('JobSeeker', String(product._id));
+              }}
+              reportLabel="Report this candidate profile"
+            />
           )}
 
           {/* Resume Download / Preview */}

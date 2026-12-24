@@ -3,7 +3,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useMutation, UseMutationResult, useQueryClient } from '@tanstack/react-query';
 import { useClerk } from '@clerk/expo';
 import { User } from '../types';
-import { api, setSuspendedAccountHandler } from '../lib/api';
+import {
+  api,
+  setSuspendedAccountHandler,
+  setSessionExpiredHandler,
+} from '../lib/api';
+import { disconnectSocket } from '../sockets/sockets';
 
 interface AuthContextType {
   user: User | null;
@@ -13,9 +18,9 @@ interface AuthContextType {
   loginMutation: UseMutationResult<any, any, any, any>;
   resetPasswordMutation: UseMutationResult<any, any, any, any>;
   forgotPasswordMutation: UseMutationResult<any, any, string, any>;
-  verifyOTPMutation: UseMutationResult<any, any, { email: string; otp: string }, any>; 
+  verifyOTPMutation: UseMutationResult<any, any, { email: string; otp: string }, any>;
   logout: () => Promise<void>;
-  setOAuthUser: (user: User | null, token: string | null) => Promise<void>; 
+  setOAuthUser: (user: User | null, token: string | null) => Promise<void>;
   updateUser: (updatedFields: Partial<User>) => Promise<void>;
 }
 
@@ -25,6 +30,46 @@ interface AuthProviderProps {
   children: ReactNode;
 }
 
+const decodeBase64 = (base64: string): string => {
+  if (typeof globalThis.atob === 'function') {
+    return globalThis.atob(base64);
+  }
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=';
+  let output = '';
+  for (let i = 0; i < base64.length; i += 4) {
+    const enc1 = chars.indexOf(base64[i]);
+    const enc2 = chars.indexOf(base64[i + 1]);
+    const enc3 = chars.indexOf(base64[i + 2]);
+    const enc4 = chars.indexOf(base64[i + 3]);
+
+    const chr1 = (enc1 << 2) | (enc2 >> 4);
+    const chr2 = ((enc2 & 15) << 4) | (enc3 >> 2);
+    const chr3 = ((enc3 & 3) << 6) | enc4;
+
+    output += String.fromCharCode(chr1);
+    if (enc3 !== 64 && enc3 !== -1) output += String.fromCharCode(chr2);
+    if (enc4 !== 64 && enc4 !== -1) output += String.fromCharCode(chr3);
+  }
+  return output;
+};
+
+const isJwtExpired = (token: string): boolean => {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return false; // Non-JWT token format, let backend verify
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const decoded = decodeBase64(padded);
+    const payload = JSON.parse(decoded);
+    if (!payload?.exp) return false;
+    // Treat token as expired 30 seconds before exact cutoff
+    return Date.now() >= payload.exp * 1000 - 30_000;
+  } catch {
+    return false;
+  }
+};
+
+
 export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [user, setUser] = useState<User | null>(null);
   const [authToken, setAuthToken] = useState<string | null>(null);
@@ -33,7 +78,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const { signOut } = useClerk();
   const queryClient = useQueryClient();
 
-  // Sync state with AsyncStorage on boot
+  // Sync state with AsyncStorage on boot and purge expired 7-day JWTs
   useEffect(() => {
     const loadStoredSession = async () => {
       try {
@@ -41,11 +86,16 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         const storedUser = await AsyncStorage.getItem('user_session');
 
         if (storedToken && storedUser) {
-          setAuthToken(storedToken);
-          setUser(JSON.parse(storedUser));
+          if (isJwtExpired(storedToken)) {
+            await AsyncStorage.multiRemove(['manual_token', 'user_session']);
+            disconnectSocket();
+          } else {
+            setAuthToken(storedToken);
+            setUser(JSON.parse(storedUser));
+          }
         }
       } catch (error) {
-        console.error("Failed to load user session:", error);
+        console.error('Failed to load user session:', error);
       } finally {
         setIsInitializing(false);
       }
@@ -53,9 +103,10 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     loadStoredSession();
   }, []);
 
-  // Logout Action clearing all instances (manual + Clerk OAuth + cached queries)
+  // Logout Action clearing all instances (manual + Clerk OAuth + Socket + cached queries)
   const logout = useCallback(async () => {
     try {
+      disconnectSocket();
       await AsyncStorage.multiRemove(['manual_token', 'user_session']);
       setAuthToken(null);
       setUser(null);
@@ -64,15 +115,17 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       // Also terminate active Clerk session if user signed in via Google/Apple
       await signOut().catch(() => {});
     } catch (error) {
-      console.error("Logout failed:", error);
+      console.error('Logout failed:', error);
     }
   }, [signOut, queryClient]);
 
-  // Register global 403 ACCOUNT_SUSPENDED handler with Axios interceptor
+  // Register global 403 ACCOUNT_SUSPENDED & 401 Session Expired handlers with Axios
   useEffect(() => {
     setSuspendedAccountHandler(logout);
+    setSessionExpiredHandler(logout);
     return () => {
       setSuspendedAccountHandler(null);
+      setSessionExpiredHandler(null);
     };
   }, [logout]);
 
@@ -81,7 +134,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     mutationFn: async (userData: any) => {
       const response = await api.post('/auths/register', userData);
       return response.data;
-    }
+    },
   });
 
   // TanStack Query Mutation for Manual Login
@@ -96,23 +149,27 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
       setAuthToken(data.token);
       setUser(data.user);
-    }
+    },
   });
 
   // resetPasswordMutation
   const resetPasswordMutation = useMutation({
-    mutationFn: async (resetData: { token: string; newPassword: string; confirmNewPassword: string }) => {
+    mutationFn: async (resetData: {
+      token: string;
+      newPassword: string;
+      confirmNewPassword: string;
+    }) => {
       const response = await api.post('/auths/reset-password', resetData);
-      return response.data; 
-    }
+      return response.data;
+    },
   });
 
   // forgot password mutation
   const forgotPasswordMutation = useMutation({
     mutationFn: async (email: string) => {
       const response = await api.post('/auths/forgot-password', { email });
-      return response.data; 
-    }
+      return response.data;
+    },
   });
 
   // verifyOTPMutation
@@ -139,12 +196,13 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         setAuthToken(oauthToken);
         setUser(oauthUser);
       } else {
+        disconnectSocket();
         await AsyncStorage.multiRemove(['manual_token', 'user_session']);
         setAuthToken(null);
         setUser(null);
       }
     } catch (error) {
-      console.error("Failed to sync OAuth token to AsyncStorage:", error);
+      console.error('Failed to sync OAuth token to AsyncStorage:', error);
     }
   };
 
@@ -165,19 +223,21 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   };
 
   return (
-    <AuthContext.Provider value={{
-      user,
-      authToken,
-      isInitializing,
-      registerMutation,
-      loginMutation,
-      resetPasswordMutation,
-      forgotPasswordMutation,
-      verifyOTPMutation,
-      logout,
-      setOAuthUser,
-      updateUser
-    }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        authToken,
+        isInitializing,
+        registerMutation,
+        loginMutation,
+        resetPasswordMutation,
+        forgotPasswordMutation,
+        verifyOTPMutation,
+        logout,
+        setOAuthUser,
+        updateUser,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
@@ -190,7 +250,6 @@ export const useAuth = () => {
   }
   return context;
 };
-
 
 
 

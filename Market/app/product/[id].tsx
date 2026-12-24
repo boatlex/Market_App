@@ -24,6 +24,8 @@ import { ProductSpecificationsCard } from '../../components/product/ProductSpeci
 import { formatProductPrice } from '../../components/ProductCard'
 import { BulkOrderModal, BulkOptionItem } from '../../components/product/BulkOrderModal';
 import { formatDate } from '../../lib/utils'
+import SafetyTipsCard from '../../components/common/SafetyTipsCard';
+
 
 
 // const { width } = Dimensions.get("window")
@@ -441,8 +443,10 @@ const ProductDetailsScreen = () => {
   if (isError || !product || Object.keys(product).length === 0) {
     return <ErrorUi />
   }
+const isHighValue = ['Vehicles', 'Electronics', 'Property', 'Real Estate'].includes(product.category);
 
   const validImages = product.images && product.images.length > 0 ? product.images : [];
+
   return (
     <SafeScreen>
       <KeyboardAvoidingView
@@ -623,15 +627,6 @@ const ProductDetailsScreen = () => {
             {/* Product Name */}
             <Text className="text-gray-900 text-2xl font-bold mb-2">{product.name}</Text>
 
-            {/* Price (Supports Fixed Price, Price Range, and Contact for Price) */}
-            <View className="flex-row items-center mb-5">
-              <Text
-                className={`text-3xl font-black ${product.priceType === 'contact' ? 'text-teal-700' : 'text-green-600'
-                  }`}
-              >
-                {formatProductPrice(product)}
-              </Text>
-            </View>
 
             {/* Price (Supports Fixed Price, Price Range, and Contact for Price) */}
             <View className="mb-5">
@@ -826,18 +821,32 @@ const ProductDetailsScreen = () => {
               </View>
             )}
 
-            {/* Chat Seller */}
-            {!owner && product.priceType !== 'contact' && (
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={handleChatProvider}
-                className="flex-1 bg-blue-600 py-3.5 rounded-xl flex-row items-center justify-center gap-1.5"
-              >
-                <Ionicons name="chatbubble-ellipses" size={18} color="#FFFFFF" />
-                <Text className="text-white font-bold text-sm">Chat</Text>
-              </TouchableOpacity>
-            )}
+            
+         {/* Chat Seller */}
+         {!owner && product.priceType !== 'contact' && (
+           <TouchableOpacity
+             activeOpacity={0.85}
+             onPress={handleChatProvider}
+             className="mb-4 bg-blue-600 py-3.5 rounded-xl flex-row items-center justify-center gap-1.5"
+           >
+             <Ionicons name="chatbubble-ellipses" size={18} color="#FFFFFF" />
+             <Text className="text-white font-bold text-sm">Chat</Text>
+           </TouchableOpacity>
+         )}
 
+
+
+            {/* Contextual Buyer Safety Warning */}
+            {!owner && (
+              <SafetyTipsCard
+                context={isHighValue ? 'highValueProduct' : 'product'}
+                recipientName={sellerDisplayName !== 'Seller' ? sellerDisplayName : undefined}
+                containerClassName="mb-6"
+                dismissible
+                onReportPress={() => openReportModal('Product', String(product._id))}
+                reportLabel="Report this listing"
+              />
+            )}
 
 
             {/* Product Reviews Section */}
