@@ -2,6 +2,7 @@ import React, { createContext, useState, useEffect, useCallback, ReactNode } fro
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useMutation, UseMutationResult, useQueryClient } from '@tanstack/react-query';
 import { useClerk } from '@clerk/expo';
+import { useRouter } from 'expo-router';
 import { User } from '../types';
 import {
   api,
@@ -56,19 +57,17 @@ const decodeBase64 = (base64: string): string => {
 const isJwtExpired = (token: string): boolean => {
   try {
     const parts = token.split('.');
-    if (parts.length !== 3) return false; // Non-JWT token format, let backend verify
+    if (parts.length !== 3) return false;
     const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
     const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
     const decoded = decodeBase64(padded);
     const payload = JSON.parse(decoded);
     if (!payload?.exp) return false;
-    // Treat token as expired 30 seconds before exact cutoff
     return Date.now() >= payload.exp * 1000 - 30_000;
   } catch {
     return false;
   }
 };
-
 
 export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [user, setUser] = useState<User | null>(null);
@@ -77,8 +76,9 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
   const { signOut } = useClerk();
   const queryClient = useQueryClient();
+  const router = useRouter();
 
-  // Sync state with AsyncStorage on boot and purge expired 7-day JWTs
+  // Sync state with AsyncStorage on boot and purge expired JWTs
   useEffect(() => {
     const loadStoredSession = async () => {
       try {
@@ -103,7 +103,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     loadStoredSession();
   }, []);
 
-  // Logout Action clearing all instances (manual + Clerk OAuth + Socket + cached queries)
+  // Logout Action clearing all instances and redirecting to login
   const logout = useCallback(async () => {
     try {
       disconnectSocket();
@@ -112,24 +112,30 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       setUser(null);
       queryClient.clear();
 
-      // Also terminate active Clerk session if user signed in via Google/Apple
       await signOut().catch(() => {});
+
+      router.replace('/(auth)');
     } catch (error) {
       console.error('Logout failed:', error);
     }
-  }, [signOut, queryClient]);
+  }, [signOut, queryClient, router]);
 
   // Register global 403 ACCOUNT_SUSPENDED & 401 Session Expired handlers with Axios
-  useEffect(() => {
-    setSuspendedAccountHandler(logout);
-    setSessionExpiredHandler(logout);
-    return () => {
-      setSuspendedAccountHandler(null);
-      setSessionExpiredHandler(null);
-    };
-  }, [logout]);
+ const handleSessionExpired = useCallback(async () => {
+  if (!user && !authToken) return;
+  await logout();
+}, [user, authToken, logout]);
 
-  // TanStack Query Mutation for Registration
+useEffect(() => {
+  setSuspendedAccountHandler(logout);
+  setSessionExpiredHandler(handleSessionExpired);
+  return () => {
+    setSuspendedAccountHandler(null);
+    setSessionExpiredHandler(null);
+  };
+}, [logout, handleSessionExpired]);
+
+
   const registerMutation = useMutation({
     mutationFn: async (userData: any) => {
       const response = await api.post('/auths/register', userData);
@@ -137,7 +143,6 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     },
   });
 
-  // TanStack Query Mutation for Manual Login
   const loginMutation = useMutation({
     mutationFn: async (credentials: any) => {
       const response = await api.post('/auths/login-manual', credentials);
@@ -152,7 +157,6 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     },
   });
 
-  // resetPasswordMutation
   const resetPasswordMutation = useMutation({
     mutationFn: async (resetData: {
       token: string;
@@ -164,7 +168,6 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     },
   });
 
-  // forgot password mutation
   const forgotPasswordMutation = useMutation({
     mutationFn: async (email: string) => {
       const response = await api.post('/auths/forgot-password', { email });
@@ -172,7 +175,6 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     },
   });
 
-  // verifyOTPMutation
   const verifyOTPMutation = useMutation({
     mutationFn: async (otpData: { email: string; otp: string }) => {
       const response = await api.post('/auths/verify-otp', otpData);
@@ -187,11 +189,11 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     },
   });
 
-  // Handles syncing both dynamic Clerk token and OAuth user to state and disk storage
+  // Do NOT save short-lived Clerk tokens into 'manual_token'—let getClerkTokenInstance() fetch fresh tokens
   const setOAuthUser = async (oauthUser: User | null, oauthToken: string | null) => {
     try {
       if (oauthUser && oauthToken) {
-        await AsyncStorage.setItem('manual_token', oauthToken);
+        await AsyncStorage.removeItem('manual_token');
         await AsyncStorage.setItem('user_session', JSON.stringify(oauthUser));
         setAuthToken(oauthToken);
         setUser(oauthUser);
@@ -202,11 +204,10 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         setUser(null);
       }
     } catch (error) {
-      console.error('Failed to sync OAuth token to AsyncStorage:', error);
+      console.error('Failed to sync OAuth session:', error);
     }
   };
 
-  // Updates user in both React state and AsyncStorage so changes persist across app restarts
   const updateUser = async (updatedFields: Partial<User>) => {
     try {
       setUser((prev) => {
@@ -250,8 +251,6 @@ export const useAuth = () => {
   }
   return context;
 };
-
-
 
 // import React, { createContext, useState, useEffect, ReactNode } from 'react';
 // import AsyncStorage from '@react-native-async-storage/async-storage';

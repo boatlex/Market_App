@@ -113,19 +113,20 @@ api.interceptors.response.use(
     }
 
     // 2. Handle Expired / Invalid 7-day JWT (401) outside login/register routes
+       // 2. Handle Expired / Invalid JWT or Clerk session (401) outside auth routes
     const isAuthEndpoint =
-      requestUrl.includes("/auth/login") ||
-      requestUrl.includes("/auth/register") ||
-      requestUrl.includes("/auth/google");
+      requestUrl.includes("/auths/login") ||
+      requestUrl.includes("/auths/register") ||
+      requestUrl.includes("/auths/verify-otp") ||
+      requestUrl.includes("/auths/google");
 
     if (status === 401 && !isAuthEndpoint && !isHandlingSessionExpiry) {
       isHandlingSessionExpiry = true;
 
       try {
-        const hadManualToken = await AsyncStorage.getItem("manual_token");
         await AsyncStorage.removeItem("manual_token");
 
-        if (hadManualToken && onSessionExpiredInstance) {
+        if (onSessionExpiredInstance) {
           await onSessionExpiredInstance();
         }
       } catch (expiryErr) {
@@ -136,6 +137,7 @@ api.interceptors.response.use(
         }, 2000);
       }
     }
+
 
     return Promise.reject(error);
   }

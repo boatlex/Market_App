@@ -14,7 +14,7 @@ import { useAuth } from '../../contexts/authContext';
 
 const LAST_UPDATED = 'December 22, 2026';
 const APP_NAME = 'Didwa';
-const BILLING_EMAIL = 'billing@ghanamarketplace.com';
+const BILLING_EMAIL = 'billing2026didwa@gmail.com';
 
 const PolicySection: React.FC<{
   number: string;

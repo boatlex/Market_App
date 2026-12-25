@@ -19,7 +19,7 @@ import { useAuth } from '../../contexts/authContext';
 import useNotifications from '../../hooks/useNotifications';
 
 const APP_NAME = 'Didwa';
-const SUPPORT_EMAIL = 'support@ghanamarketplace.com';
+const SUPPORT_EMAIL = 'support2026didwa@gmail.com';
 const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
 
 const PILLARS: {

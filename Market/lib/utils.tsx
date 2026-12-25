@@ -120,7 +120,7 @@ export const formatChatDateHeader = (dateString?: string) => {
 
 
 export const SUPPORT_WHATSAPP = '233XXXXXXXXX'; // Replace with your active 12-digit Ghana WhatsApp number (e.g., 233241234567)
-export const SUPPORT_EMAIL = 'support@ghanamarketplace.com';
+export const SUPPORT_EMAIL = 'support2026didwa@gmail.com';
 
 interface SupportOptions {
   title?: string;

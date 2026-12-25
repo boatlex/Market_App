@@ -141,10 +141,12 @@ export default function RootLayout() {
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <GestureHandlerRootView style={{ flex: 1 }}>
+          <GestureHandlerRootView style={{ flex: 1, width: '100%' }}>
             <StatusBar hidden={false} style="dark" />
             <RootApp />
-            <NavigationGuard />
+            <View style={{ flex: 1, width: '100%' }}>
+              <NavigationGuard />
+            </View>
             <GlobalReportModal />
           </GestureHandlerRootView>
         </AuthProvider>
@@ -152,4 +154,21 @@ export default function RootLayout() {
     </ClerkProvider>
   );
 }
+
+// export default function RootLayout() {
+//   return (
+//     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
+//       <QueryClientProvider client={queryClient}>
+//         <AuthProvider>
+//           <GestureHandlerRootView style={{ flex: 1 }}>
+//             <StatusBar hidden={false} style="dark" />
+//             <RootApp />
+//             <NavigationGuard />
+//             <GlobalReportModal />
+//           </GestureHandlerRootView>
+//         </AuthProvider>
+//       </QueryClientProvider>
+//     </ClerkProvider>
+//   );
+// }
 
